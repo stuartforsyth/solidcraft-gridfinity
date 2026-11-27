@@ -194,9 +194,13 @@ x0 y0                                             # placement: 0, or -body_x/2
    `offset: "foot_h"`, extruded `body_h - foot_h`, joined.
 4. **Interior.** Rounded rect inset `wall`, r `corner_r - wall`, extrude-cut down
    from the rim to `floor_h`.
-5. **Lip.** Full outline extruded up `lip_h` as a slab, then one tapered
-   extrude-cut from the top down for the inner face, leaving the 0.7/1.8/1.9
-   profile and a `lip_ledge` flat instead of a knife edge.
+5. **Lip.** Measured in Phase 0a, and simpler than the plan assumed: the lip's
+   mating cavity **is the foot profile** — 0.8 / 1.8 / 2.15 — because it is the
+   socket the next bin's foot drops into. So it derives from `foot_c1`,
+   `foot_wall` and `foot_c2` with no constants of its own, approached by a
+   1.75 45° transition off the wall and a 1.2 vertical. Crucially **it does not
+   change the bin's external height**, so the lip toggle is a pure suppression
+   with no height arithmetic attached.
 6. **Holes.** One sketch on the bottom face: four circles at `(±mag_offset,
    ±mag_offset)` from the first cell's centre, then `sketch.pattern.rectangular`
    with `count: "grid_x"` / `count2: "grid_y"`, spacing `pitch`. Then
@@ -287,10 +291,11 @@ a line of Rust.
 - **0a** Write `spec/DIMENSIONS.md` from the the written source drawings, `const.py` and
   kennetek's `constants.md`. Record each number with **source and confidence**,
   and flag every disagreement rather than silently picking one. Known ones:
-  - baseplate top chamfer: `2.15` (haashimrehan) vs `1.75 + 0.4` ledge (the written source)
-  - whether `grid_z` height units include the stacking lip (Zack's
-    `bin_total_height.svg` settles it; kennetek's `gridz_define` sidesteps it)
-  - lip tip: sharp vs rounded — the written source documents both as acceptable
+  **All resolved 2026-11-27 by measuring generated STLs rather than arbitrating
+  between sources** — see `spec/DIMENSIONS.md` §7 and §9. The baseplate top is
+  one 2.15 chamfer with no ledge; the lip does not change the bin's height and
+  its cavity is the foot profile; the corner radii are derived from the
+  chamfers. Transcription could not have settled any of the three.
 - **0b** Spike: parametric foot + pattern. Build steps 1–3 by hand, then
   `parameters.change grid_x` 1→6 and `measure` each time against hand
   arithmetic. **This is the bet.** If `count1` as an expression does not survive

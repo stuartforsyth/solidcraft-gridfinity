@@ -378,14 +378,14 @@ MCP tool so Claude Code can drive it.
 
 | | |
 |---|---|
-| 0a spec conflicts | ⬜ **§7.4** (does bin height include the lip?) and **§7.1** (baseplate top) still open. §7.5 answered: the radii are derived from the chamfers. |
+| 0a spec conflicts | ✅ **§7.1, §7.4 and §7.5 all resolved by measuring generated models** (see `spec/DIMENSIONS.md` §7 and §9). §7.2 answered in passing. §7.3 is a fit allowance, so a parameter by definition. |
 | 0b parametric base | ✅ |
 | 0c configuration rules | ✅ (rule pairs; two pairs over a patterned feature) |
 | 0d base holes | ✅ as extrude-cuts; **the printable slit (`base_holes` 3) is not built** — 0/1/2 are |
 | 0e compartments, scoop, label shelf | ✅ |
 | scoop/shelf collision in a shallow compartment | ⬜ the harness refuses such a case; the plugin will need a real clamp |
-| stacking lip | ⬜ **not started** — blocked on §7.4 |
-| `reference/baseplate-3x2.sc` | ⬜ not started |
+| stacking lip | ⬜ not started, but **no longer blocked** — and cheaper than expected: its mating cavity is the foot profile exactly (0.8 / 1.8 / 2.15), so it derives from `foot_c1`/`foot_wall`/`foot_c2` with no new constants, and it does not change the bin's height |
+| `reference/baseplate-3x2.sc` | ⬜ not started, **no longer blocked** — profile is 0.7 / 1.8 / 2.15, pocket opens to the full 42.00 (knife-edge ridges), outer `42n`, total 4.65 |
 
 ## 7. Then follow PLAN.md §6
 

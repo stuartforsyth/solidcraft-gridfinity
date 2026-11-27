@@ -51,10 +51,12 @@ Bottom rectangle of one cell: 41.5 − 2 × (0.8 + 2.15) = **35.6 mm sq, r 0.8**
 
 | Quantity | Value | Conf | Source |
 |---|---|---|---|
-| Bottom chamfer | 0.7 mm | agreed | the written source `STACKING_LIP_BOTTOM_CHAMFER`; haashimrehan `LIP_CHAMFER` |
-| Vertical section | 1.8 mm | agreed | the written source `STACKING_LIP_VERTICAL_SECTION`; haashimrehan `LIP_WALL` |
-| Top chamfer / flare | 1.9 mm | single | haashimrehan `LIP_FLARE` |
-| Top ledge (flat, not a knife edge) | 0.4 mm | conflict | the written source `STACKING_LIP_TOP_LEDGE` = 0.4 vs haashimrehan `LIP_LAND` = 0.25 — see §7.2 |
+| Bottom chamfer | 0.7 (written) / **0.8 measured** | conflict | Both sources say 0.7; the measured lip's is **0.8**, matching the foot. See §7.4 |
+| Vertical section | 1.8 mm | **agreed + measured** | the written source, haashimrehan, and the measured lip all give 1.8 |
+| Approach off the wall | 1.750 then 1.200 vertical | **measured** | §7.4; not in either written source |
+| Lip region total | 7.559 mm | **measured** | §7.4 |
+| Top chamfer / flare | **2.15 mm** | **measured** | §7.4: the lip's mating cavity is the foot profile exactly — 0.8 / 1.8 / 2.15 |
+| Tip finish | **0.1 mm round** | **measured** | §7.4. the written source's 0.4 ledge and haashimrehan's 0.25 flat are both printability choices |
 | Reach inward at its base | 2.6 mm | single | haashimrehan `LIP_REACH` = 0.7 + 1.9 |
 | Room left under the lip for a stacked bin's feet | 1.0 mm | single | haashimrehan `STACK_ROOM` |
 | Thin-style lip | option | single | the written source `STACKING_LIP_THIN_STYLE` |
@@ -158,28 +160,59 @@ For a nominally 6 mm magnet. This is a **press-fit allowance, not a spec value**
 it depends on the printer and filament. Ship it as a parameter with presets;
 pick one default and say why.
 
-### 7.4 Does a bin's height in units include the stacking lip? — ⬜ still open
-**The most consequential open question.** The measured bins (§9) **have no
-stacking lip at all** — 9 distinct Z levels, nothing between the floor at 5.96
-and the rim — so they cannot answer it. They do show `height(n) = 7n + 4.85`,
-with the difference between 3 and 6 units exactly 21.000; but with no lip
-present that 4.85 is about the base, not the lip.
+### 7.4 Does a bin's height in units include the stacking lip? — ✅ **RESOLVED 2026-11-27**
 
-Needs the same two bins **with the stacking lip switched on**.
+**The lip does not change the bin's external height.** Two bins from the same
+generator, identical but for the lip:
 
- haashimrehan: "Height units of 7 mm,
-**without** the stacking lip". kennetek: `height()` takes `style_lip` as an
-argument, so the lip is **inside** the height, and `style_lip: 2` exists
-precisely to "disable lip while retaining height".
+| | 3 units | 6 units |
+|---|---|---|
+| lip **off** | 25.8500 | 46.8500 |
+| lip **on** (stacking) | 25.8536 | 46.8536 |
 
-Get this wrong and bins are 4.4 mm too tall or too short, and a drawer of them
-does not fit.
-→ `drawing_svg/bin_total_height.svg`. **Blocks Phase 2.**
+A 0.0036 mm difference — the 0.1 mm round on the top outer edge, nothing else.
+And `height(6) − height(3)` = **21.000 exactly** in both cases.
 
-Mitigation regardless of the answer: adopt kennetek's `gridz_define` — let the
-user state the height as **7 mm units**, **internal mm**, or **external mm** —
-plus `enable_zsnap`. That makes the convention explicit in the dialog instead of
-assumed.
+So **total external height = `7n + 4.85`, lip or no lip**, and the lip is formed
+*at the top of that envelope* rather than added above it. kennetek's model is the
+right one (his `height()` takes `style_lip`, and `style_lip 2` exists precisely
+to "disable the lip while retaining height"). haashimrehan's — walls to `7n`
+with the lip stacked on top, total `7n + 4.15` — is contradicted: removing the
+lip here changes nothing.
+
+### The lip profile, measured
+
+Sectioned at y = 0, insets from the outer wall, going up (6-unit bin, rim at
+46.854):
+
+| from → to | rise | inset | |
+|---|---|---|---|
+| 39.295 → 41.045 | 1.750 | 1.200 → 2.950 | 45°, off the wall |
+| 41.045 → 42.245 | 1.200 | 2.950 | vertical |
+| **42.245 → 43.045** | **0.800** | 2.950 → 2.150 | **45°** |
+| **43.045 → 44.845** | **1.800** | 2.150 | **vertical** |
+| **44.845 → 46.995** | **2.150** | 2.150 → 0 | **45°**, apex cut to 46.854 by a 0.1 round |
+
+**The top three rows are 0.800 / 1.800 / 2.150 = 4.750 — the bin's own foot
+profile, exactly.** The lip is the socket the next bin's foot drops into, which
+is why it is the same shape and why it needs no independent dimensions. Only the
+*approach* to it is new: a 1.200 vertical and a 1.750 45° transition off the
+wall, 7.559 mm of lip region in total.
+
+This also answers §7.2 in passing: this implementation finishes the tip with a
+**0.1 mm round**, not a flat and not a knife edge.
+
+**For the model:** derive the lip from `foot_c1 / foot_wall / foot_c2` rather
+than giving it its own constants, and keep the total height at
+`grid_z*unit_h + base_offset` independent of whether the lip is on. That makes
+the lip toggle a pure suppression with no height arithmetic attached — which is
+exactly what the configuration-rule approach wants.
+
+⚠️ The constant **4.85** is from one implementation whose bin already deviates
+from the written sources on clearance (0.62 vs 0.50) and floor height (5.96 vs
+7.0), so treat it as that generator's, not as spec, until cross-checked. The
+*qualitative* finding — the lip lives inside the height envelope — is solid,
+because it is a difference measured between two otherwise identical files.
 
 ### 7.5 Which corner radii are independent, and which are derived?
 §2's cross-check (3.75 → 1.6 → 0.8 falls out of the 2.15 and 0.8 chamfers)
