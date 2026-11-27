@@ -15,6 +15,32 @@ The meshes themselves are **gitignored** — they are regenerable, and they woul
 bloat a repo whose point is text. What gets committed is the *measurements* and
 which file they came from, in `spec/DIMENSIONS.md` with the settings used.
 
+## What is here
+
+All from [gridfinitygenerator.com](https://gridfinitygenerator.com/), measured
+with [`../../scripts/measure-stl.py`](../../scripts/measure-stl.py) so every
+number in `spec/DIMENSIONS.md` §7 and §9 can be re-derived rather than trusted.
+
+| File | X | Z | Notes |
+|---|---|---|---|
+| `baseplate-2x2.stl` | 84.0000 | 4.6500 | spec-exact; settled §7.1 |
+| `bin-1x1x3-lip-none.stl` | 41.3800 | 25.8500 | |
+| `bin-1x1x6-lip-none.stl` | 41.3800 | 46.8500 | |
+| `bin-1x1x3-lip-stacking.stl` | 41.3800 | 25.8536 | |
+| `bin-1x1x6-lip-stacking.stl` | 41.3800 | 46.8536 | settled §7.4 |
+| `bin-1x1x3-lip-thin.stl` | 41.3800 | 25.8536 | |
+| `bin-1x1x6-lip-thin.stl` | 41.3800 | 46.8536 | settled §7.2 |
+| `bin-2x1x6-lip-stacking.stl` | **83.3800** | 46.8536 | clearance is per bin, not per cell |
+
+Useful invocations:
+
+```sh
+scripts/measure-stl.py --levels reference/gridfinity-rebuilt/bin-1x1x6-lip-none.stl
+scripts/measure-stl.py --section 0 --from-z 38 --ref-x 20.690 \
+    reference/gridfinity-rebuilt/bin-1x1x6-lip-stacking.stl
+scripts/measure-stl.py --section 21 reference/gridfinity-rebuilt/baseplate-2x2.stl
+```
+
 ## Received 2026-11-27 — from gridfinitygenerator.com, not Gridfinity Rebuilt
 
 `baseplate-2-2.stl`, `box-1-1-3.stl`, `box-1-1-6.stl`. Measurements and what

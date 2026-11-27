@@ -25,8 +25,8 @@ Legend for **Conf**:
 |---|---|---|---|
 | Grid pitch X, Y | 42 mm | agreed | the written source `X_GRID_SIZE`/`Y_GRID_SIZE`; haashimrehan `PITCH` |
 | Height unit | 7 mm | agreed | the written source `HEIGHT_UNIT_VALUE`; haashimrehan `UNIT_H`; kennetek |
-| Bin clearance in its cell | 0.25 mm per side = 0.5 mm total | agreed | the written source `CLEARANCE` = 0.25 (per side); haashimrehan `CLEARANCE` = 0.5 (total). Same number, stated differently — **not** a conflict |
-| Bin outer size | `42n − 0.5` mm | agreed | derived from the two above |
+| Bin clearance in its cell | 0.25/side = 0.5 total (written); **0.31/side = 0.62 measured** | choice | Both written sources say 0.5; the measured generator uses 0.62. A fit allowance, so a parameter |
+| Bin outer size | `42n − clearance`, **clearance applied once per bin, not per cell** | **measured** | 1×1 → 41.380, 2×1 → **83.380** = 2×42 − 0.62. Confirms `body_x = grid_x*pitch − clearance` |
 | Baseplate outer size | `42n` mm exactly (no clearance) | **measured** | A 2×2 plate measured 84.000 × 84.000 |
 
 ## 2. Bin base ("foot") profile, bottom → top
@@ -146,14 +146,39 @@ Two things fell out of the same measurement:
 - Outer size **84.000 × 84.000 exactly** and total height **4.650**, confirming
   baseplates are `42n` with no clearance, and §5's total.
 
-### 7.2 What does the top of the stacking lip do?
-0.4 mm ledge (the written source) vs 0.25 mm flat (haashimrehan). the written source's own
-documentation says there are **two accepted lip styles**, round and sharp, and
-that "what you do at the tip of the stacking lip doesn't really matter as long
-as everything else is the same" — so this is probably **choice**, not conflict.
-Confirm, then expose as an option.
-→ `drawing_svg/bin_round_stacking_lip_profile.svg`,
-`bin_sharp_stacking_lip_profile.svg`.
+### 7.2 What does the top of the stacking lip do? — ✅ **RESOLVED 2026-11-27**
+
+A **0.1 mm round**, on both lip styles. the written source's 0.4 ledge and haashimrehan's
+0.25 flat are each that author's printability choice, as the written source's own
+documentation implies ("what you do at the tip … doesn't really matter as long
+as everything else is the same"). Expose it as a parameter.
+
+#### Both lip styles, measured
+
+Three bins identical but for the lip, all **the same height** (46.8536 at 6
+units, against 46.8500 with no lip). Insets from the outer wall, going up:
+
+| | **stacking** (default) | **thin** |
+|---|---|---|
+| leaves the wall at | z 39.295 | z 42.495 |
+| approach | 1.750 at 45°, then 1.200 vertical | 0.750 at 45° |
+| max inset | **2.950** | **1.950** |
+| chamfer | **0.800** | **0.750** |
+| vertical | **1.800** | **1.800** |
+| flare | **2.150** | **1.950** |
+| profile sum | **4.750** = the foot exactly | 4.500 |
+| lip region height | 7.559 | 4.359 |
+| material added over no lip (6u) | 905.44 mm³ | 187.17 mm³ |
+| tip | 0.1 round | 0.1 round |
+
+Both reach the same theoretical apex (46.995, cut to 46.854 by the round), so
+neither changes the bin's height.
+
+**The written sources describe the *thin* style, not the default.** the written source and
+haashimrehan both give 0.7 / 1.8 / 1.9; the measured thin lip is
+0.75 / 1.8 / 1.95 — the same shape 0.05 larger on each chamfer — while the
+default stacking lip is 0.8 / 1.8 / 2.15, the foot profile. Worth knowing before
+taking either source's lip numbers as "the" lip.
 
 ### 7.3 Magnet pocket diameter: 6.2 or 6.5 mm?
 For a nominally 6 mm magnet. This is a **press-fit allowance, not a spec value** —
@@ -249,6 +274,8 @@ straight off the STL (files in `reference/gridfinity-rebuilt/`, gitignored).
 | Baseplate pocket | 0.70 / 1.80 / 2.15, opening 42.00 | §7.1 resolved ✅ |
 | Bin foot profile | 0.80 / 1.80 / 2.15 (35.48 → 37.08 → 41.38) | ✅ exactly as §2 |
 | Height per unit | `height(6) − height(3)` = **21.000** | 7 mm/unit ✅ |
+| Clearance applies | once per bin: 1×1 → 41.380, 2×1 → 83.380 | ✅ `42n − clearance` |
+| Lip and height | none 46.8500, stacking 46.8536, thin 46.8536 | lip is inside the envelope ✅ |
 
 ### Where it deviates — and why that matters
 
