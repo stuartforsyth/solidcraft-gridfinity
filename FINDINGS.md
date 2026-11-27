@@ -1,0 +1,196 @@
+# What we learned about SolidCraft
+
+Platform behaviour this project found the hard way, grouped by subsystem rather
+than by when it happened. Most of it is not in the documentation, and several
+items contradict a reasonable reading of it.
+
+Written against **SolidCraft 0.49.1**, commit `7b2bd2be`, `craft:plugin@0.2.0`.
+
+---
+
+## 1. The configuration system describes transitions, never current state
+
+Four separate traps, all the same shape. Configuration rules say *what happens
+when something changes*. They never describe how things are now.
+
+**Rules need a row before they will be accepted.** `config.rule` on a virgin
+design is refused: `rules require at least one configuration row`. Order is
+`config.column` → `config.row` → `config.rule`.
+
+**`drive_suppression` is one-directional.** A rule applies its effect while its
+condition holds and never reverts it when the condition stops. One rule
+suppresses a feature *permanently*. Every toggle needs a **pair**:
+
+| id | condition | effect |
+|---|---|---|
+| `x-off` | `p` **eq** `0` | suppress = **true** |
+| `x-on`  | `p` **ne** `0` | suppress = **false** |
+
+**`drive_parameter` does not fire on `parameters.change` at all** — only on
+`config.activate`. Tested directly: a rule driving `lip_h` from `stacking_lip`
+left `lip_h` at 7.7 when the parameter changed, and set it to 0 only when a row
+was activated.
+
+> **Consequence, and it shapes everything:** if your premise is "the parameters
+> table edits the model", then **no feature's dimensions may depend on a
+> toggle**. Optional geometry has to be a *unit that can be suppressed*, added
+> after everything it would otherwise have changed. That is why this project's
+> stacking lip is a join placed after the interior rather than a change to the
+> interior's extent.
+
+**A rule does not apply itself when it is created.** The builder adds rules
+after the parameters already hold their values, so nothing fires and a feature
+the user switched off is still there. Set the starting state yourself with
+`timeline.suppress`. Three plugin test cases failed on this, and the arithmetic
+named it exactly: short by `4 × 105.0863` with the holes off.
+
+**A toggle over a patterned feature needs two pairs** — one for the source
+feature, one for its pattern. Suppressing only the source leaves the pattern
+with nothing to copy.
+
+**`config.activate` returns a `trace`** listing every rule and whether it
+`matched`. It is the best debugging surface the configuration system has.
+
+### Parameters are design-wide
+
+Not per body. A second generated object in the same design collides with the
+first on every shared name. Read `parameters.list` first if that matters.
+
+---
+
+## 2. Patterns, and what follows a parameter
+
+**`solid.pattern.rectangular`'s `count1` takes an expression**, not just a
+number (`NumberExpr` in its schema). `count1: "grid_x"` makes the whole array
+follow a user parameter, which is what keeps the feature count constant however
+large the grid. `sketch.pattern.rectangular` does the same.
+
+**`solid.hole` does not follow a parametric sketch.** It captures the sketch's
+points **when the feature is created** and never sees the ones a pattern adds
+later. It fails silently: closed body, one body, plausible volume, and most of
+the holes simply missing. An **extrude-cut over the same sketch follows
+correctly**.
+
+> **Rule: anything whose count varies with a parameter is cut with
+> `solid.extrude`, never drilled with `solid.hole`.**
+
+Patterning the *hole feature* instead is correct but unusable: 9.4 s for four
+cells, and 6×6 did not finish in 600 s. One cut over a patterned sketch does
+the same work in well under a second.
+
+`solid.hole` is still right where the count is fixed, and two of its details are
+worth knowing: `depth` on a counterbore is **total from the face**, and
+`bridge` **removes** material — it cuts the slot and square a printer bridges
+from, rather than adding support.
+
+### Build order decides whether you get one body
+
+Patterning feet onto nothing leaves every copy a loose body — the first attempt
+measured exactly the right volume in **two** bodies. Build the body prism first
+so each patterned foot has something to fuse to. `targets: ["*"]` does **not**
+absorb a body that is already separate; `timeline.redefine` reported
+`restored: 1, recomputed: 0` and changed nothing.
+
+Expect a benign warning on the first feature of a stack: *"the joined piece
+doesn't touch `Bin`"*. The next features close the gap.
+
+---
+
+## 3. Geometry: no fillets, therefore no picks
+
+A pick is a world point that snaps to the nearest edge. It breaks when topology
+changes — and in a generator, topology changes with every parameter. So this
+project has **no edge or face picks anywhere**, and a unit test asserts it.
+
+What makes that possible: **a 45° taper with `corner: "round"` grows a rounded
+rectangle's corner radius by exactly the offset.** Gridfinity's radii then fall
+out of its chamfers rather than needing fillet features —
+`3.75 − 2.15 = 1.60`, `1.60 − 0.80 = 0.80`, and the same for the baseplate.
+Every inside fillet is likewise just a rounded-rectangle corner.
+
+Smaller things:
+
+- An **inward** taper wants `"0 deg - 45 deg"`. The `0 - x` form parses
+  reliably where a leading minus may not.
+- `min()` and friends work in parameter expressions — used to clamp the scoop
+  and label shelf to what the interior height allows.
+- **`timeline.redefine` cannot redefine a sketch** (`sketch.create does not make
+  a feature`). Use `sketch.edit`, `sketch.delete` the curves, redraw, finish.
+- A prism extruded across a pocket **overlaps the pocket's rounded corners**,
+  where it adds nothing. Predicted 16.1038 mm³ by integrating the shortfall;
+  measured 16.1038.
+
+---
+
+## 4. Verifying: the model will lie to you politely
+
+A cut that misses, a join that did not join, a pattern that stopped following
+its parameter — all report success. Volume and bounding box are the only things
+that do not.
+
+**Compute expectations from the spec, never capture them from the model.** A
+golden file written from a broken model passes forever. Every defect this
+project found was caught by arithmetic disagreeing with geometry.
+
+**Set `expect`'s `tol` explicitly.** The default is `0.002` — 0.2% relative —
+which waved through a real 16 mm³ geometry error. Use `1e-9`, and give the
+expected value at full precision or the rounding becomes the thing that fails.
+
+**`plugin test` cannot drive parameters.** It runs an entry and measures once,
+so nothing in the stock harness checks that a generated model still follows its
+parameters. `solidcraft-cli run <design.sc> --param NAME=EXPR` (repeatable)
+plus `eval` does, and `--param` **does** fire configuration rules.
+
+**Save, then copy.** A sweep failure that looked like a product bug was a
+reference file copied from a save taken before the rules were added.
+
+---
+
+## 5. Limits
+
+| | |
+|---|---|
+| `host_calls` | 256 by default **and** at the ceiling. Going past it is a defect in the plugin, not a configuration problem. |
+| `deadline_ms` | 5,000 default, 30,000 ceiling without the user raising a preference. **In practice it tracks wall time**, so native kernel work counts against it, contrary to the documentation's "pauses during native host work". |
+| `"job": true` | Ten minutes, a progress row in the operations panel, cancellable — and **no live Preview**. For an operation measured in tens of seconds that is the right trade. |
+
+Measured on this plugin: a 2×1×3 bin about 4 s, 3×2×6 about 10 s, 6×6×6 about
+74 s. A 6×6×6 was killed at 33 s before the entry became a job.
+
+---
+
+## 6. Toolchain and environment
+
+**`wit-bindgen` must be 0.63 or newer.** 0.46 bundles wit-parser 0.239, which
+**cannot parse SolidCraft's 0.2 WIT at all**: `color-role` contains `series-1`,
+and a digit after a hyphen only became legal later. Not a bug in the WIT —
+`wasm-tools` 1.249.0 parses the same file happily. `color-role` lives in
+`interface types`, which `command-plugin` uses, so it cannot be trimmed out.
+
+**Pin the WIT to the installed build's commit.** The copy on the repository's
+default branch is normally ahead of the release, and a mismatch is refused at
+load. `scripts/bake-wit.sh` does it.
+
+**The commit comes only from the MCP `version` tool.** There is no
+`solidcraft-cli exec version` — `version` is an MCP tool, not an engine command
+— and `--version` omits it. The CLI wrapper also prints a 64-character AppImage
+cache hash; do not mistake it for a commit sha.
+
+Build for `wasm32-unknown-unknown`, never a WASI target: SolidCraft links no
+WASI and refuses a component that imports any.
+
+### This machine
+
+- The MCP servers are registered with `--allow-path /data/code/CAD/designs`
+  only, so `save` and `export` into the repo are refused. Build into
+  `/data/code/CAD/designs/gridfinity/` and copy. The CLI run from a shell has no
+  such limit.
+- **A plugin cannot be installed headlessly** — the agent may not write to the
+  plugins folder. That is the right boundary: the install confirmation screen is
+  a security gate.
+- Calling an entry programmatically needs an `approval` hash alongside `params`.
+  Get it from `plugin.install` with `dry_run: true`. It changes on every
+  rebuild.
+- NixOS: nothing was needed in the fleet config. `rustup` and `direnv` were
+  already there, and `wasm-tools` belongs in this repo's `flake.nix` devShell
+  per that config's own doctrine.
