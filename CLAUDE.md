@@ -98,8 +98,14 @@ Blocking, in `spec/DIMENSIONS.md` §7:
 
 Not blocking yet:
 
-4. The Skådis T-clip model's **licence** — settle before Phase 6 derives
-   anything from its files.
-5. Whether a flexing T-clip can print in the shelf's orientation at all, or has
-   to be a separate part (`SOLIDCRAFT.md` §11: bending stress must run along the
-   extrusions).
+4. The Skådis T-clip model's **licence** — unresolved, and the repo is public,
+   so `reference/skadis/` is gitignored by default. Settle before Phase 6
+   derives anything from its files.
+5. **Every numeric value of the T-clip.** Its ten parameter *names* were
+   recovered from the Fusion archive; the values were not, and guessing a fit
+   tolerance is worse than having none. Needs Fusion's Change Parameters table.
+   See `reference/skadis/SOURCE.md`.
+
+Resolved: whether a flexing T-clip can print in the shelf's orientation. It
+does not arise — the clip is a separate part by its author's design, and the
+shelf only provides the attachment slot.

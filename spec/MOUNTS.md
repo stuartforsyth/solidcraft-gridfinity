@@ -1,8 +1,10 @@
 # Mount systems — spec of record
 
-**Empty. Nothing measured yet.** Filled in at Phase 6 of
-[../PLAN.md](../PLAN.md), held to the same source-and-confidence rule as
-[DIMENSIONS.md](DIMENSIONS.md).
+Filled in at Phase 6 of [../PLAN.md](../PLAN.md), held to the same
+source-and-confidence rule as [DIMENSIONS.md](DIMENSIONS.md).
+
+**Status: the Skådis T-clip's parameter *vocabulary* is known; every *value* is
+not.** See §Skådis below.
 
 ## Why this file exists now
 
@@ -15,7 +17,7 @@ grow a second copy of the grid code. See PLAN.md §5 (`mount.rs`) and Phase 6.
 
 | # | Backend | Status |
 |---|---|---|
-| 1 | **IKEA Skådis T-mount clip** | not started — reference: [Printables #256896](https://www.printables.com/model/256896-skadis-t-clip-system/collections) |
+| 1 | **IKEA Skådis T-mount clip** | reference CAD received (Fusion archive, no STEP); parameter names recovered, values unknown; licence unresolved |
 | 2 | French cleat | idea only |
 | 3 | Generic pegboard (1 in / 25 mm) | idea only |
 | 4 | Screw-to-wall / keyhole | idea only |
@@ -37,35 +39,79 @@ and the shelf builder knows nothing else about it.
 - its **engagement tolerances**, as parameters, because they are printer- and
   filament-dependent
 
-## Skådis — where the numbers will come from
+## Skådis — the T-clip, as far as it is known
 
-Two independent routes, and we want both, kept apart:
+The reference CAD is in `reference/skadis/` (gitignored — this repo is public
+and the model's licence is **not yet resolved**). It arrived as an unpacked
+Fusion 360 archive: ShapeManager `.smb` solids SolidCraft cannot read, with no
+STEP or STL. Full provenance and what was recovered from it:
+[`reference/skadis/SOURCE.md`](../reference/skadis/SOURCE.md).
 
-1. **The T-clip system's own CAD.** The Printables model ships Fusion files.
-   Export them to **STEP** from Fusion and drop them in `reference/skadis/` —
-   SolidCraft reads STEP (`file.insert_step`), so the clip can be opened and
-   `measure`d directly rather than transcribed. A `.f3d` on its own is no use to
-   us; it has to be STEP (or at worst a dimensioned drawing). This gives the
-   **clip** geometry exactly as its author intended.
-2. **The pegboard itself.** Measure the real Skådis with calipers. This gives
-   the **board**, and it is the only thing that tells us whether the author's
-   clearances suit our printer and filament.
+### The mechanism
 
-Where they disagree, that difference *is* the fit allowance, and it belongs in a
-parameter. Keep what came from the STEP separate from what you measured.
+A **twist lock**, not a simple push-fit. A shaft passes through one of the
+pegboard's oblong slots; an end peg rotates behind the board to lock; the
+attached part is clamped against the front face.
+
+### The design's own parameters — recovered, names only
+
+| Parameter | Governs | Value |
+|---|---|---|
+| `SkadisBoardThickness` | the board the shaft passes through | **unknown** |
+| `PaintedSkadisThickness` | painted boards are thicker | **unknown** |
+| `UnpaintedSkadisThickness` | bare hardboard | **unknown** |
+| `ClipLengthTolerance` | clamping slack; "how *tight* the clip fastens together" | **unknown** |
+| `ResultingClipLength` | derived: `SkadisBoardThickness + ClipLengthTolerance` | derived |
+| `TwistLimitAngle` | rotation before the lock stops | **unknown** |
+| `AttachmentSlotAngle` | the slot in the attached part | **unknown** |
+| `AttachmentSlotTolerance` | fit of that slot | **unknown** |
+| `EndPegTolerance` | fit of the peg behind the board | **unknown** |
+| `PartMinimumThickness` | minimum thickness of the part being attached | **unknown** |
+
+**Every value is unknown.** The names came from a contiguous name table in the
+Fusion stream; the numbers are binary doubles stored elsewhere and cannot be
+paired with them soundly. Guessing a fit tolerance is worse than having none, so
+nothing numeric has been written here. To fill the column: open the archive in
+Fusion → **Modify › Change Parameters** → copy the table out.
+
+### What this already settles
+
+The names `PartMinimumThickness`, `AttachmentSlotAngle` and
+`AttachmentSlotTolerance` describe **an interface to a part the clip is not part
+of**. The attached part only has to present a slot of the right angle and
+tolerance and be at least `PartMinimumThickness` thick.
+
+So the **Skådis backend does not model the clip.** It emits an attachment slot
+and guarantees a minimum thickness around it; the clip is a separately printed
+part, as its author designed it. Two consequences:
+
+- The backend's interface is small — three numbers and a slot profile — which is
+  a good sign for the `mount.rs` abstraction generally.
+- PLAN.md Phase 6d's question (can a flexing T-clip print in the shelf's
+  orientation?) **does not arise**. The clip is already separate.
+
+### Still to measure, independently
+
+The archive carries the author's "Dummy Skådis Board", which is the author's
+idea of the board, not a board. Measure a real one with calipers:
 
 | Quantity | Value | Conf | Source |
 |---|---|---|---|
-| Peg hole pitch, horizontal | — | — | — |
-| Peg hole pitch, vertical | — | — | — |
-| Hole shape and size | — | — | — |
+| Slot pitch, horizontal | — | — | — |
+| Slot pitch, vertical | — | — | — |
+| Slot length and width | — | — | — |
 | Row stagger / phase | — | — | — |
-| Panel thickness | — | — | — |
-| T-clip engagement depth and width | — | — | — (from STEP) |
-| Insertion / retention clearance | — | — | — |
+| Board thickness, painted and unpainted | — | — | — |
 
-Open the Printables model in a browser and **read its licence before deriving
-anything from its files** — a non-commercial or no-derivatives licence changes
-what this repo may ship, and that has to be settled before Phase 6 starts, not
-after. Record here what the STEP says, what you measured, and which of the two
-each number came from.
+Where the measurement and the archive disagree, that difference **is** the fit
+allowance, and it belongs in a parameter rather than a constant. Record which of
+the two each number came from.
+
+### Registration — the real design problem
+
+The Skådis slot pitch and gridfinity's 42 mm are **not commensurate**. A shelf
+has to choose a phase against the board and expose the leftover slack. Do not
+invent a second mechanism for this: the baseplate's drawer-fit parameters
+(`distance_x`/`distance_y` with `fit_x`/`fit_y`, PLAN.md Phase 3) already solve
+exactly this shape of problem, and reusing them keeps one idea in the codebase
+instead of two.

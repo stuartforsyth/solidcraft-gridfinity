@@ -342,13 +342,18 @@ A third part family: a gridfinity shelf that carries bins and attaches to
 something. The grid side is already solved by `profile.rs`; the new work is the
 **mount backend** boundary in `mount.rs` (see §5) and a spec for each backend.
 
-- **6a — `spec/MOUNTS.md` for Skadis.** Two independent routes, kept apart:
-  STEP exports of the [T-clip system's](https://www.printables.com/model/256896-skadis-t-clip-system/collections)
-  Fusion files in `reference/skadis/`, opened and `measure`d in SolidCraft
-  directly (`file.insert_step`) rather than transcribed — **and** calipers on the
-  real pegboard. Where they disagree, that difference is the fit allowance and it
-  becomes a parameter. `.f3d` is no use on its own; it has to be STEP.
-  **Settle the model's licence first** — it governs what this repo may ship.
+- **6a — `spec/MOUNTS.md` for Skadis.** The reference CAD is in
+  `reference/skadis/`: an unpacked Fusion archive of the
+  [T-clip system](https://www.printables.com/model/256896-skadis-t-clip-system/collections),
+  ShapeManager solids SolidCraft cannot read, no STEP. Its ten parameter **names**
+  have been recovered; every **value** is still unknown. Two things close it, and
+  they are kept apart: Fusion's **Modify › Change Parameters** table (names,
+  values, expressions at once) plus a **STEP export** for geometry — and
+  independently, **calipers on a real pegboard**, because the archive carries the
+  author's idea of the board, not a board. Where they disagree, that difference
+  is the fit allowance and it becomes a parameter.
+  **Settle the model's licence first** — it governs what this repo may ship, and
+  the repo is public.
 - **6b — the shelf itself.** Back plate + floor + a gridfinity grid surface
   (baseplate pockets, reusing `profile.rs`), depth in grid units, lip or rail at
   the front, optional side walls.
@@ -356,10 +361,13 @@ something. The grid side is already solved by `profile.rs`; the new work is the
   pegboard pitch and the 42 mm grid are **not commensurate**, so the shelf has to
   choose a phase and expose the slack, exactly as the baseplate's `fit_x/fit_y`
   does for a drawer. Reuse that mechanism rather than inventing a second one.
-- **6d — print orientation.** A T-clip that flexes must bend *along* the
-  extrusions (`SOLIDCRAFT.md` §11); a clip printed standing up delaminates. If
-  the shelf's own orientation fights that, the clip becomes a **separate printed
-  part** with a socket on the shelf — decide this before modelling, not after.
+- **6d — ~~print orientation~~ — resolved by the reference CAD.** The clip's
+  parameters (`PartMinimumThickness`, `AttachmentSlotAngle`,
+  `AttachmentSlotTolerance`) describe an interface to a part the clip is *not*
+  part of: it clamps an attached part against the board. So the backend **does
+  not model the clip** — it emits an attachment slot and guarantees a minimum
+  thickness around it, and the clip stays a separately printed part, as its
+  author designed it. The flexing-clip print-orientation problem does not arise.
 - **6e — further backends** once the boundary has survived one real user:
   french cleat, generic pegboard, keyhole/screw-to-wall, magnetic.
 

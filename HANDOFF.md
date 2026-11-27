@@ -154,7 +154,9 @@ Each phase ships something usable on its own.
 
 | | |
 |---|---|
-| **Skådis T-clip CAD** | Export the Fusion files to **STEP** (`.f3d` is unreadable by SolidCraft; STEP it can open and `measure`) and drop them in `reference/skadis/`. See that folder's README. Not needed until Phase 6 — but the earlier it lands, the earlier the mount boundary can be designed against something real. |
+| **The T-clip's parameter values** | The Fusion archive is in `reference/skadis/` and its ten parameter **names** are recovered, but **no values** — they are binary doubles with no sound way to pair them to names. Open it in Fusion → **Modify › Change Parameters** → copy the table out. That one paste gives names, values, expressions and comments at once. |
+| **A STEP export** | Fusion → **File › Export** → **STEP**. The archive holds only ShapeManager `.smb` solids, which SolidCraft cannot read, so there is currently no usable reference *geometry* — only the vocabulary. |
+| **Calipers on a real Skådis board** | Slot pitch, slot size, stagger, thickness painted and unpainted. The archive carries the author's "Dummy Skådis Board" — their idea of the board, not a board. Where the two disagree, that difference is the fit allowance. |
 | **That model's licence** | Read it on the Printables page and record it in `reference/skadis/SOURCE.md`. **This repo is public**, so everything under `reference/skadis/` is gitignored by default; a licence that forbids redistribution means the files stay local and only your measurements get committed. |
 | **A decision on §7.4** | If you already know whether gridfinity height units include the stacking lip, say so and it saves an hour of drawing-reading. |
 
