@@ -87,6 +87,31 @@ can ignore it.
 | thin lip | **not** the stacking construction with stages suppressed, as first thought: its max inset is 1.95 against the stacking lip's 2.95, so `lip_inset` would have to change with the style — a dimension driven by a toggle, which `drive_parameter` cannot do. It needs its **own three cuts**, sharing the slab and suppressed opposite the stacking five |
 | scoop and shelf meeting each other | only in a shallow compartment. `sweep.py` refuses such a case rather than guessing; the plugin needs a real clamp |
 
+### How long
+
+Hands-on, assuming no new platform surprise:
+
+| | |
+|---|---|
+| multi-object designs | 3–5 h |
+| progress reporting | ~1 h |
+| printable slit | 1–2 h |
+| thin lip | 2–3 h |
+| scoop/shelf clamp | ~30 min |
+| | **8–12 h, about 1½ days** |
+
+**Treat that as the floor.** This project has averaged roughly one platform
+surprise per task — Phase 0 ran well over its plan estimate, and even the
+"transcription" of the scoop, shelf and lip needed two iterations. **1½ to 2½
+days** is the honest range, and the overrun risk sits almost entirely in
+multi-object support: beyond prefixing ~75 expressions, **configuration rule
+ids must be unique per design too**, so a second bin's `magnet-off` would
+collide with the first's.
+
+The iteration loop is slow enough to be worth fixing first: `build.sh` plus
+`plugin test` is about three minutes, and `big-grid` alone is 75 s of it. Trim
+that case to 4×4 for routine runs and keep 6×6 for pre-release.
+
 ### 4. Then PLAN.md §6
 
 Phase 3 baseplate variants (magnet, screw-together, weighted, skeletonised, and
