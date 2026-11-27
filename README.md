@@ -4,17 +4,14 @@ A [Gridfinity](https://gridfinity.xyz) generator for
 [SolidCraft](https://github.com/tangency-labs/solidcraft): bins, baseplates and
 (later) wall-mounted shelves, as a sandboxed WebAssembly plugin.
 
-**Status: planning. No code yet.** See [PLAN.md](PLAN.md) for the design and
-[HANDOFF.md](HANDOFF.md) for what to do next, in order.
+**Status: Phase 1.** The plugin builds, installs and makes bins; the baseplate
+family is designed and proved but not yet in the plugin. See
+[PLAN.md](PLAN.md) for the design and [HANDOFF.md](HANDOFF.md) for what is done
+and what is next.
 
-## What makes this one different
+## The idea
 
-There is already a working SolidCraft gridfinity plugin
-([haashimrehan/solidcraft-gridfinity](https://github.com/haashimrehan/solidcraft-gridfinity)).
-It bakes **plain numbers** into the result — its README says "to change the
-grid, run the plugin again" — and it joins one foot per cell, which caps it at
-25 cells inside the 30-second plugin budget.
-
+Most generators hand you a finished mesh: to change the grid you start again.
 This one aims at a different output:
 
 > **The dialog seeds the model; the parameters table edits it.**
@@ -53,7 +50,7 @@ gridfinity-src/  the Rust crate that builds the component
 scripts/         bake-wit.sh — pin the WIT to the running app's build
 ```
 
-## Build (once Phase 1 exists)
+## Build
 
 Needs Rust with the `wasm32-unknown-unknown` target, `wasm-tools`, and
 SolidCraft's `solidcraft-cli`.
@@ -82,11 +79,13 @@ Gridfinity is by [Zack Freedman](https://www.youtube.com/watch?v=ra_9zU-mnl8)
 (MIT). This is an independent implementation of the published dimensions and is
 affiliated with neither him nor SolidCraft.
 
-Dimension and feature-set sources, with licences, are listed in
+Dimensions were settled by **measuring generated reference models**, not by
+transcription — see [spec/DIMENSIONS.md](spec/DIMENSIONS.md), which records every
+number with its source and confidence. Feature-set and dimension references,
+with their licences, are listed in
 [spec/sources/README.md](spec/sources/README.md):
 the published engineering drawings
 and its [FreeCAD workbench](https://github.com/the written source/FreeCAD-Gridfinity-Workbench),
-[kennetek/gridfinity-rebuilt-openscad](https://github.com/kennetek/gridfinity-rebuilt-openscad),
-and [haashimrehan/solidcraft-gridfinity](https://github.com/haashimrehan/solidcraft-gridfinity).
+and [kennetek/gridfinity-rebuilt-openscad](https://github.com/kennetek/gridfinity-rebuilt-openscad).
 
 MIT, see [LICENSE](LICENSE).

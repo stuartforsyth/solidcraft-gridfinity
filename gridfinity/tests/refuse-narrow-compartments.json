@@ -1,0 +1,13 @@
+{
+  "entry": "bin",
+  "params": {
+    "grid_x": 1,
+    "grid_y": 1,
+    "grid_z": 3,
+    "div_x": 8
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "compartment would be"
+  }
+}

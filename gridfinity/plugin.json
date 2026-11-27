@@ -1,0 +1,90 @@
+{
+  "id": "gridfinity",
+  "name": "Gridfinity",
+  "version": "0.1.0",
+  "description": "Gridfinity bins as an editable parametric model: change the grid in the parameters table afterwards and the bin follows, feet and holes with it.",
+  "capabilities": ["commands@0.2"],
+  "runtime": {
+    "module": "gridfinity.wasm",
+    "commands": [
+      "parameters.add",
+      "sketch.create",
+      "sketch.rectangle.rounded",
+      "sketch.circle.center",
+      "sketch.pattern.rectangular",
+      "sketch.finish",
+      "solid.extrude",
+      "solid.pattern.rectangular",
+      "timeline.suppress",
+      "config.row",
+      "config.column",
+      "config.rule",
+      "view.fit"
+    ],
+    "entries": [
+      {
+        "name": "bin",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "properties": {
+            "grid_x": {
+              "type": "integer", "title": "Width", "default": 2,
+              "minimum": 1, "maximum": 16, "unit": "u",
+              "description": "Cells along X, 42 mm each. Editable afterwards in the parameters table.",
+              "x-solidcraft-section": "Size"
+            },
+            "grid_y": {
+              "type": "integer", "title": "Depth", "default": 1,
+              "minimum": 1, "maximum": 16, "unit": "u",
+              "description": "Cells along Y, 42 mm each."
+            },
+            "grid_z": {
+              "type": "integer", "title": "Height", "default": 3,
+              "minimum": 2, "maximum": 30, "unit": "u",
+              "description": "Height units of 7 mm. The bin stands 4.85 mm taller than this, which is what makes it stack."
+            },
+            "div_x": {
+              "type": "integer", "title": "Compartments across", "default": 1,
+              "minimum": 1, "maximum": 12,
+              "x-solidcraft-section": "Inside"
+            },
+            "div_y": {
+              "type": "integer", "title": "Compartments deep", "default": 1,
+              "minimum": 1, "maximum": 12
+            },
+            "wall": {
+              "type": "number", "title": "Wall thickness", "default": 1.2,
+              "minimum": 0.4, "maximum": 4, "unit": "mm"
+            },
+            "base_holes": {
+              "type": "integer", "title": "Base holes", "default": 2,
+              "x-solidcraft-section": "Base",
+              "description": "Switchable afterwards: the cuts are driven by a base_holes parameter.",
+              "oneOf": [
+                {"const": 0, "title": "None"},
+                {"const": 1, "title": "Magnet pockets"},
+                {"const": 2, "title": "Magnet pockets and screw holes"}
+              ]
+            },
+            "magnet_d": {
+              "type": "number", "title": "Magnet pocket diameter", "default": 6.5,
+              "minimum": 3, "maximum": 8.5, "unit": "mm",
+              "description": "A press fit for a 6 mm magnet, so it depends on your printer and filament.",
+              "x-solidcraft-visible-when": {"field": "base_holes", "in": [1, 2]}
+            },
+            "magnet_depth": {
+              "type": "number", "title": "Magnet pocket depth", "default": 2.4,
+              "minimum": 1, "maximum": 4, "unit": "mm",
+              "x-solidcraft-visible-when": {"field": "base_holes", "in": [1, 2]}
+            }
+          }
+        },
+        "slots": [{"kind": "menu", "name": "Bin"}]
+      }
+    ],
+    "limits": {"fuel": 1000000000, "memory_mib": 32, "deadline_ms": 10000}
+  }
+}

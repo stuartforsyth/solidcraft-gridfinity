@@ -1,0 +1,27 @@
+[package]
+name = "gridfinity"
+version = "0.1.0"
+edition = "2021"
+description = "Gridfinity bins and baseplates for SolidCraft, as an editable parametric model"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde_json = "1"
+
+# Only the WebAssembly build needs the guest bindings, so `cargo test` runs the
+# builders natively against a recording fake with no Wasm toolchain involved.
+#
+# 0.63, NOT the 0.46 the prior art uses: 0.46 bundles wit-parser 0.239, which
+# cannot parse SolidCraft's 0.2 WIT at all (`series-1` in `color-role`).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wit-bindgen = "0.63"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+panic = "abort"

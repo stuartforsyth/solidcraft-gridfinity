@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  plugin:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gridfinity-src
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust with the WebAssembly target
+        run: |
+          rustup toolchain install stable --profile minimal \
+            --component rustfmt --component clippy
+          rustup target add wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: gridfinity-src
+
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+
+      # The builders run against a recording fake, so the whole command
+      # sequence is checked with no CAD kernel and no Wasm involved.
+      - run: cargo test
+
+      # SolidCraft links no WASI and refuses a component that imports any, so
+      # the target matters as much as the build succeeding.
+      - run: cargo build --release --lib --target wasm32-unknown-unknown
+
+      - name: Wrap as a component
+        run: |
+          cargo install wasm-tools --locked
+          wasm-tools component new \
+            target/wasm32-unknown-unknown/release/gridfinity.wasm \
+            -o ../gridfinity/gridfinity.wasm
+
+      # `solidcraft-cli plugin check` and `plugin test` are the real gate, and
+      # they need SolidCraft itself, which is not available on a runner. Run
+      # them locally before releasing:
+      #     ./build.sh && solidcraft-cli plugin test gridfinity --require-cases
+      - name: Confirm it is a component, not a core module
+        run: wasm-tools validate --features all ../gridfinity/gridfinity.wasm

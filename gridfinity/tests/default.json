@@ -1,0 +1,9 @@
+{
+  "entry": "bin",
+  "params": {},
+  "expect": {
+    "reply": {"result": {"cells": 2}},
+    "model": {"body_count": 1, "total": {"volume_mm3": 26032.367354260}},
+    "tolerance": 1e-9
+  }
+}

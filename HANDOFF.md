@@ -354,25 +354,70 @@ becomes the thing that fails.
   directly against both `--param` and `parameters.change` (26188.3014 either
   way).
 
-## 6. Phase 1 — the plugin skeleton (~1 day)
+## 6. Phase 1 — the plugin — ✅ BUILDS, INSTALLS, PASSES 2026-11-28
 
-Only now write Rust. `gridfinity-src/README.md` has the module layout and why.
+```
+gridfinity 0.1.0 (command plugin): no problems
+entry   gridfinity.bin (command; fields: base_holes, div_x, div_y, grid_x,
+                        grid_y, grid_z, magnet_d, magnet_depth, wall)
 
-1. `cargo new --lib gridfinity-src` into the existing folder; `crate-type =
-   ["cdylib", "rlib"]`; `opt-level = "s"`, `lto`, `strip`, `panic = "abort"`.
-2. `wit_bindgen::generate!({ path: "wit", world: "command-plugin" })` — the WIT
-   is already pinned at `gridfinity-src/wit/plugin.wit`.
-3. One entry, `bin`, replaying Phase 0's command sequence for a blank 1×1×3 bin
-   and emitting its parameters. The upstream `plate-maker` example in
-   `docs/book/plugin-examples/` is the shape to copy.
-4. `build.sh` → `cargo build --release --target wasm32-unknown-unknown` →
-   `wasm-tools component new` → `gridfinity/gridfinity.wasm` → zip via Python.
-5. `solidcraft-cli plugin check gridfinity` then
-   `solidcraft-cli plugin test gridfinity --require-cases`, both green.
-6. `.github/workflows/ci.yml` running both.
+pass  compartments (bin), 2388 ms
+pass  default (bin), 2031 ms
+pass  magnets-only (bin), 6364 ms
+pass  no-holes (bin), 1431 ms
+pass  refuse-narrow-compartments (bin), 32 ms
+gridfinity 0.1.0: 5 passed, 0 failed, 0 skipped
+```
 
-**Exit:** installs via Preferences › Plugins, and `gridfinity.bin` shows up as an
-MCP tool so Claude Code can drive it.
+Plus **12 native unit tests**: the builders run against a `Recorder` fake, so
+the whole command sequence is checked with no CAD kernel and no Wasm. They
+assert the properties the design depends on, not just that it runs — that the
+pattern counts are *expressions*, that the feature count does not grow with the
+grid, that no `solid.hole` and no edge or face pick appears anywhere, that every
+parameter carries a comment, and that each toggle gets a rule **pair**.
+
+### What the plugin makes
+
+Body, feet and foot grid, compartments and compartment grid, magnet pockets and
+screw holes — all parametric, all switchable afterwards in the parameters table.
+Scoop, label shelf and stacking lip are proved in `reference/bin-2x1x3.sc` but
+**not yet ported into the plugin**; nor is the baseplate.
+
+### ⚠️ A configuration rule does not apply itself when it is created
+
+Three test cases failed on this and the arithmetic named it exactly: with
+`base_holes` 0 the model was short by `4 × 105.0863` and with `base_holes` 1 by
+`24 × 25.4469` — the screw-hole volume, to four decimals. Both hole cuts had run
+regardless of the setting.
+
+Rules fire on a **parameter change** or on activation. The builder adds them
+*after* the parameters already hold their values, so nothing fires and a feature
+the user switched off is still there. The rules govern later edits; **the
+starting state is the builder's to set**, with `timeline.suppress`.
+
+This is the third distinct way the configuration system has surprised us, after
+rules needing a row to exist and `drive_suppression` being one-directional. The
+rule of thumb: configuration rules describe *transitions*, never current state.
+
+### Layout
+
+| | |
+|---|---|
+| `gridfinity-src/src/spec.rs` | every dimension, and nothing else |
+| `…/emit.rs` | the `Runner` seam, the rounded-rect and taper helpers, and `Recorder` |
+| `…/params.rs` | input parsing, cross-field refusals, and `Bin::volume()` |
+| `…/bin.rs` | the bin, a replay of the Phase 0 sequence |
+| `…/lib.rs` | the Wasm guest and the tests |
+| `gridfinity/plugin.json` | manifest and dialog |
+| `build.sh` | test, build, componentise, zip |
+| `.github/workflows/ci.yml` | fmt, clippy, test, wasm build, component |
+
+`Bin::volume()` computes what the bin should measure from the spec, and the
+test cases assert against it — the same discipline as `scripts/sweep.py`, so a
+wrong model and a wrong expectation cannot agree by accident.
+
+CI cannot run `plugin check`/`plugin test`: they need SolidCraft, which is not
+on a runner. Run them locally before releasing.
 
 ## 6a. Phase 0 — what is left
 
