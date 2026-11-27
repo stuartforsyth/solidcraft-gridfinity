@@ -11,7 +11,6 @@ one before copying any code, drawing or text.
 | the published engineering drawings | **The authoritative engineering drawings.** `drawing_svg/baseplate_profile.svg`, `bin_bottom_profile.svg`, `bin_total_height.svg`, `bin_radius.svg`, `bin_round_stacking_lip_profile.svg`, `bin_sharp_stacking_lip_profile.svg`, `baseplate_radius.svg`, `baseplate_total_width.svg`, `bin_profile_width.svg`, `bin_total_width.svg` | see repo | branch `main` |
 | a FreeCAD gridfinity workbench | `freecad/gridfinity_workbench/const.py` — 107 lines, every dimension as a named constant. Richest feature matrix. | LGPL-2.1 — **do not copy code** | branch `master` |
 | [kennetek/gridfinity-rebuilt-openscad](https://github.com/kennetek/gridfinity-rebuilt-openscad) | `docs/constants.md`, `docs/bins.md`, `docs/baseplates.md` — the option vocabulary the Perplexing Labs web generator exposes | MIT | branch `main` |
-| [haashimrehan/solidcraft-gridfinity](https://github.com/haashimrehan/solidcraft-gridfinity) | `src/grid.rs` — a prior SolidCraft implementation, dimensions as Rust consts, and its own volume-verified test suite | MIT | branch `main` |
 | [gridfinity.perplexinglabs.com](https://gridfinity.perplexinglabs.com/) | Web front end over the above OpenSCAD generators (plus Extended, GRIPS, Rugged Box, Anylid) | — | — |
 | [gridfinity.xyz](https://gridfinity.xyz/) | Unofficial wiki | — | — |
 
