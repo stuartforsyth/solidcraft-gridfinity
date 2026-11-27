@@ -1,0 +1,27 @@
+# Rust
+target/
+**/target/
+Cargo.lock.orig
+
+# Build output
+dist/
+gridfinity/*.wasm
+
+# SolidCraft exports regenerated from .sc
+reference/*.3mf
+reference/*.stl
+reference/*.step
+reference/*.stp
+
+# THIS REPO IS PUBLIC. Third-party CAD is ignored by default so it cannot be
+# published by accident: confirm the source model's licence permits
+# redistribution first, then `git add -f` the specific files.
+reference/skadis/*
+!reference/skadis/README.md
+!reference/skadis/SOURCE.md
+
+# Editors / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/

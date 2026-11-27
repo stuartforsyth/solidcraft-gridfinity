@@ -1,0 +1,105 @@
+# solidcraft-gridfinity
+
+A Gridfinity generator for SolidCraft, as a sandboxed WebAssembly plugin.
+Read [PLAN.md](PLAN.md) for the design and [HANDOFF.md](HANDOFF.md) for the
+ordered next steps.
+
+**Read `/data/code/CAD/SOLIDCRAFT.md` before any SolidCraft work.** This file
+only adds what is specific to this project.
+
+## Status
+
+Planning. No code. Phase 0 (spec of record, then four spikes) has not started.
+
+## The one idea the project rests on
+
+> The dialog seeds the model; the parameters table edits it.
+
+The plugin emits `parameters.add` for every dimension and writes every feature
+field as an expression over them, so the *generated* model stays parametric:
+change `grid_x` and the bin grows. This is possible because:
+
+- `solid.pattern.rectangular.count1` accepts an **expression**, not just a
+  number (`NumberExpr` in its schema), so `count1: "grid_x"` works
+- `config.rule` can `drive_suppression` of a feature **by feature id** from a
+  `parameter` condition, so boolean options live in the parameters table
+- `solid.hole` takes a `sketch` alone (every circle centre) and has
+  `type: counterbore` + `bridge: <length>`, so the whole grid's magnet/screw/
+  printable-slit holes are **one** feature
+
+Together: ~20 features whatever the grid size. No cell cap, Preview still works.
+
+**This is unproven.** Phase 0b proves or kills it before any Rust is written.
+If expression pattern counts don't survive the boolean join, fall back to
+per-cell features with a cell cap and the dialog as the only editor.
+
+## Hard rules for this project
+
+- **No edge or face picks. Anywhere.** `SOLIDCRAFT.md` §5 — picks break when
+  topology changes, and here topology changes with every parameter. Every radius
+  that would be a fillet is a rounded-rectangle corner or a sketch arc instead.
+  That is also how gridfinity is actually specified.
+- **A plain number never follows a parameter.** Repo convention, and here it is
+  the whole point.
+- **Every dimension traces to `spec/DIMENSIONS.md`**, with its source and
+  confidence. Values marked `choice` are fit allowances, not spec — they must be
+  user parameters, never constants.
+- **Keep measured apart from derived**, and apart from transcribed. A number off
+  a third-party model is not a measurement.
+- `spec.rs` holds constants and nothing else.
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `PLAN.md` | the design, phases, risks |
+| `HANDOFF.md` | what to do next, in order |
+| `spec/DIMENSIONS.md` | the dimensions of record; **§7 lists five unresolved conflicts** |
+| `spec/MOUNTS.md` | mount backends (Skådis T-clip first) — empty until Phase 6 |
+| `spec/sources/README.md` | every source, by URL and commit, with its licence |
+| `reference/` | hand-built `.sc` proofs; `reference/skadis/` is the STEP drop zone |
+| `gridfinity/` | the package that ships |
+| `gridfinity-src/` | the Rust crate; `wit/plugin.wit` is **pinned** to the installed build |
+| `scripts/bake-wit.sh` | re-pin the WIT after a SolidCraft update |
+
+## Environment facts worth not rediscovering
+
+- Built against SolidCraft **0.49.1**, commit `7b2bd2be…`, `craft:plugin@0.2.0`.
+  The installed build advertises `commands@0.1/0.2`, `forms@0.1/0.2`,
+  `ui@0.1/0.2`, `storage@0.1/0.2`, `dialog@0.1`, `formats@0.1/0.2`,
+  `evaluate@0.1/0.2`.
+- The WIT on the solidcraft repo's `main` **already differs** from 0.49.1's. A
+  component built against the wrong one is refused at load. Always
+  `scripts/bake-wit.sh` — it self-detects the installed build (pass
+  `SOLIDCRAFT_CLI=` if the CLI is not on `PATH`).
+- The build commit comes **only** from the MCP `version` tool: there is no
+  `solidcraft-cli exec version` (`version` is an MCP tool, not an engine
+  command) and `--version` omits the commit. The CLI wrapper also prints a
+  64-char AppImage cache hash — do not mistake it for a commit sha.
+- `solidcraft-cli run <design.sc> --param NAME=EXPR` (repeatable) and
+  `solidcraft-cli eval` are the parametric sweep harness — `plugin test` runs an
+  entry and measures once, and cannot drive parameters afterwards.
+- As of 2026-11-27 this machine had **no default Rust toolchain**, no
+  `wasm32-unknown-unknown` target and no `wasm-tools`. See HANDOFF.md step 2.
+- `gh` is authenticated as `stuartforsyth`.
+
+## Open questions
+
+Blocking, in `spec/DIMENSIONS.md` §7:
+
+1. **§7.4 — does a bin's height in units include the stacking lip?** Sources
+   disagree outright. Blocks Phase 2. Mitigation either way: adopt kennetek's
+   three height modes so the convention is explicit in the dialog.
+2. **§7.1 — how is the top 2.15 mm of the baseplate pocket divided?** A 1.75 mm
+   chamfer plus a 0.4 mm vertical ledge, or a 2.15 mm flare with a 0.1 mm flat.
+   The bin's foot seats against it. Blocks Phase 3.
+3. §7.2 lip tip, §7.3 magnet pocket fit, §7.5 whether the corner radii are
+   derived from the chamfers (the arithmetic says yes for both families).
+
+Not blocking yet:
+
+4. The Skådis T-clip model's **licence** — settle before Phase 6 derives
+   anything from its files.
+5. Whether a flexing T-clip can print in the shelf's orientation at all, or has
+   to be a separate part (`SOLIDCRAFT.md` §11: bending stress must run along the
+   extrusions).

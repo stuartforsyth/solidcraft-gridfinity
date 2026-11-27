@@ -1,0 +1,14 @@
+This plugin.wit is crates/craft-plugin/wit/plugin.wit from tangency-labs/solidcraft
+at the commit of the installed SolidCraft build:
+
+  solidcraft version : 0.49.1
+  commit             : 7b2bd2be50d390d285e934de23ed860ff02ee41b
+  wit package        : craft:plugin@0.2.0
+  pinned on          : 2026-11-27
+
+DO NOT hand-edit, and do not take it from the repo's default branch: the copy on
+main already differs from this one, and SolidCraft refuses a component built
+against a WIT it does not serve ("built against craft:plugin@...").
+
+Refresh it with ../../scripts/bake-wit.sh after a SolidCraft update, then
+rebuild and re-run `solidcraft-cli plugin check`.
