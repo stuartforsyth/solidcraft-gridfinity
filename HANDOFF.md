@@ -33,9 +33,8 @@ the fleet's store paths rather than fetching a second nixpkgs.
 
 ### ⚠️ wit-bindgen must be 0.63+, not 0.46
 
-Found by smoke-testing the chain before trusting it. The prior art
-(`haashimrehan/solidcraft-gridfinity`) uses `wit-bindgen = "0.46"`, which
-**cannot parse SolidCraft's 0.2 WIT at all**:
+Found by smoke-testing the chain before trusting it. `wit-bindgen = "0.46"` — a plausible pin, and what an older plugin built
+against the 0.1 WIT uses — **cannot parse SolidCraft's 0.2 WIT at all**:
 
 ```
 invalid character in identifier '1'
@@ -45,13 +44,12 @@ invalid character in identifier '1'
 
 It is not a bug in the WIT — `wasm-tools` 1.249.0 parses it happily. wit-bindgen
 0.46 bundles **wit-parser 0.239**, which predates the grammar allowing a digit
-after a hyphen; **0.63 bundles wit-parser 0.262**, which accepts it. The prior
-art never hit this because the 0.1 WIT has no `ui` interface and so no
-`color-role`.
+after a hyphen; **0.63 bundles wit-parser 0.262**, which accepts it. The 0.1
+WIT has no `ui` interface and so no `color-role`, which is why anything built
+against that never hit it.
 
 `color-role` lives in `interface types`, which `command-plugin` uses, so it
-cannot be trimmed away. **Pin `wit-bindgen = "0.63"` in `gridfinity-src/Cargo.toml`
-and do not copy 0.46 from the prior art.**
+cannot be trimmed away. **Pin `wit-bindgen = "0.63"` in `gridfinity-src/Cargo.toml`.**
 
 ### What the smoke test proved
 
@@ -486,8 +484,8 @@ Two notes for the plugin:
 
 Raising `body_h` grew `scoop_eff` to 18.85, so the scoop ran floor-to-rim and
 the shelf hung 13.2 mm down — both into the lip region. Fixed with one new
-parameter, sourced from haashimrehan's README (*"dividers, the label tab and the
-scoop stop 1 mm under the lip, clear of the feet of a bin stacked on top"*):
+parameter: dividers, the label tab and the scoop stop 1 mm under the lip, clear
+of the feet of a bin stacked on top.
 
 ```
 stack_room = 1

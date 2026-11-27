@@ -23,8 +23,8 @@ Legend for **Conf**:
 
 | Quantity | Value | Conf | Source |
 |---|---|---|---|
-| Grid pitch X, Y | 42 mm | agreed | the written source `X_GRID_SIZE`/`Y_GRID_SIZE`; haashimrehan `PITCH` |
-| Height unit | 7 mm | agreed | the written source `HEIGHT_UNIT_VALUE`; haashimrehan `UNIT_H`; kennetek |
+| Grid pitch X, Y | 42 mm | **agreed + measured** | the written source `X_GRID_SIZE`/`Y_GRID_SIZE`; a 2×2 plate measured 84.000 |
+| Height unit | 7 mm | **agreed + measured** | the written source `HEIGHT_UNIT_VALUE`; kennetek; `height(6) − height(3)` measured 21.000 |
 | Bin clearance in its cell | 0.25/side = 0.5 total (written); **0.31/side = 0.62 measured** | choice | Both written sources say 0.5; the measured generator uses 0.62. A fit allowance, so a parameter |
 | Bin outer size | `42n − clearance`, **clearance applied once per bin, not per cell** | **measured** | 1×1 → 41.380, 2×1 → **83.380** = 2×42 − 0.62. Confirms `body_x = grid_x*pitch − clearance` |
 | Baseplate outer size | `42n` mm exactly (no clearance) | **measured** | A 2×2 plate measured 84.000 × 84.000 |
@@ -33,11 +33,11 @@ Legend for **Conf**:
 
 | Quantity | Value | Conf | Source |
 |---|---|---|---|
-| Bottom chamfer | 0.8 mm | agreed | the written source `BIN_BASE_BOTTOM_CHAMFER`; haashimrehan `FOOT_CHAMFER` |
-| Vertical section | 1.8 mm | agreed | the written source `BIN_BASE_VERTICAL_SECTION`; haashimrehan `FOOT_WALL` |
-| Top chamfer / flare | 2.15 mm | agreed | the written source `BIN_BASE_TOP_CHAMFER`; haashimrehan `FOOT_FLARE` |
+| Bottom chamfer | 0.8 mm | **agreed + measured** | the written source `BIN_BASE_BOTTOM_CHAMFER`; measured §9 |
+| Vertical section | 1.8 mm | **agreed + measured** | the written source `BIN_BASE_VERTICAL_SECTION`; measured §9 |
+| Top chamfer / flare | 2.15 mm | **agreed + measured** | the written source `BIN_BASE_TOP_CHAMFER`; measured §9 |
 | **Total foot height** | **4.75 mm** | agreed | 0.8 + 1.8 + 2.15, both sources |
-| Outer corner radius (top of foot) | 3.75 mm | agreed | the written source `BIN_OUTER_RADIUS`; haashimrehan `CORNER_R` |
+| Outer corner radius (top of foot) | 3.75 mm | agreed | the written source `BIN_OUTER_RADIUS`, and it follows from the chamfers (§7.5) |
 | Corner radius at vertical section | 1.6 mm | single | the written source `BIN_BASE_VERTICAL_RADIUS` |
 | Corner radius at bottom | 0.8 mm | single | the written source `BIN_BASE_BOTTOM_RADIUS` |
 
@@ -52,13 +52,13 @@ Bottom rectangle of one cell: 41.5 − 2 × (0.8 + 2.15) = **35.6 mm sq, r 0.8**
 | Quantity | Value | Conf | Source |
 |---|---|---|---|
 | Bottom chamfer | 0.7 (written) / **0.8 measured** | conflict | Both sources say 0.7; the measured lip's is **0.8**, matching the foot. See §7.4 |
-| Vertical section | 1.8 mm | **agreed + measured** | the written source, haashimrehan, and the measured lip all give 1.8 |
+| Vertical section | 1.8 mm | **agreed + measured** | the written source and the measured lip both give 1.8 |
 | Approach off the wall | 1.750 then 1.200 vertical | **measured** | §7.4; not in either written source |
 | Lip region total | 7.559 mm | **measured** | §7.4 |
 | Top chamfer / flare | **2.15 mm** | **measured** | §7.4: the lip's mating cavity is the foot profile exactly — 0.8 / 1.8 / 2.15 |
-| Tip finish | **0.1 mm round** | **measured** | §7.4. the written source's 0.4 ledge and haashimrehan's 0.25 flat are both printability choices |
-| Reach inward at its base | 2.6 mm | single | haashimrehan `LIP_REACH` = 0.7 + 1.9 |
-| Room left under the lip for a stacked bin's feet | 1.0 mm | single | haashimrehan `STACK_ROOM` |
+| Tip finish | **0.1 mm round** | **measured** | §7.4. the written source's 0.4 ledge is a printability choice, as any flat or round there is |
+| Reach inward at its base | **2.95 mm** | **measured** | §7.4: `lip_c1 + lip_c2` = 0.8 + 2.15 |
+| Room left under the lip for a stacked bin's feet | 1.0 mm | single | One prior implementation's documentation; not cross-checked, and a clearance rather than a spec value |
 | Thin-style lip | option | single | the written source `STACKING_LIP_THIN_STYLE` |
 | Top edge fillet | present | single | kennetek `STACKING_LIP_FILLET_RADIUS` (value not read) |
 
@@ -66,10 +66,10 @@ Bottom rectangle of one cell: 41.5 − 2 × (0.8 + 2.15) = **35.6 mm sq, r 0.8**
 
 | Quantity | Value | Conf | Source |
 |---|---|---|---|
-| Magnet centre offset from cell centre | 13 mm in X **and** Y | agreed | the written source: 21 − `MAGNET_HOLE_DISTANCE_FROM_EDGE` (8) = 13; haashimrehan `MAGNET_OFFSET` = 13 |
-| Magnet nominal size | 6 × 2 mm | agreed | the written source docs call this the ecosystem standard; haashimrehan default preset |
-| Magnet **pocket** diameter | 6.2 or 6.5 mm | conflict | the written source `MAGNET_HOLE_DIAMETER` = 6.2 vs haashimrehan 6.5 — see §7.3 |
-| Magnet pocket depth | 2.4 mm | agreed | the written source `MAGNET_HOLE_DEPTH`; haashimrehan `MAGNET_DEPTH` |
+| Magnet centre offset from cell centre | 13 mm in X **and** Y | single | the written source: 21 − `MAGNET_HOLE_DISTANCE_FROM_EDGE` (8) = 13 |
+| Magnet nominal size | 6 × 2 mm | single | the written source's documentation calls this the ecosystem standard |
+| Magnet **pocket** diameter | 6.2 mm | choice | the written source `MAGNET_HOLE_DIAMETER`. A press fit, so printer- and filament-dependent — a parameter, not a constant. See §7.3 |
+| Magnet pocket depth | 2.4 mm | single | the written source `MAGNET_HOLE_DEPTH` |
 | Screw hole diameter | 3 mm (M3) | agreed | the written source `SCREW_HOLE_DIAMETER`; the written source docs |
 | Screw hole depth | 6 mm | single | the written source `SCREW_HOLE_DEPTH` |
 | Widened for M3 heat-set insert | 4.2 mm | single | the written source docs prose |
@@ -77,24 +77,24 @@ Bottom rectangle of one cell: 41.5 − 2 × (0.8 + 2.15) = **35.6 mm sq, r 0.8**
 | Crush-rib lobes / waviness | 12 / 0.5 mm | single | the written source `CRUSH_RIB_N`, `CRUSH_RIB_WAVINESS` |
 | Hole shapes offered | Round, Crush ribs, Hex | single | the written source `HOLE_SHAPES` |
 
-Magnet **pocket** presets (haashimrehan: pocket is 0.5 mm wider and 0.4 mm
-deeper than the magnet) — all **choice**, not spec:
-`5x2 → 5.5 × 2.4`, `6x2 → 6.5 × 2.4`, `6x3 → 6.5 × 3.4`, `8x2 → 8.5 × 2.4`,
-`8x3 → 8.5 × 3.4`.
+A pocket is cut a little wider and deeper than its magnet so the magnet presses
+in. How much is **choice**, not spec: it depends on the printer and the
+filament, which is why the plugin exposes the pocket's diameter and depth as
+parameters rather than offering a table of presets.
 
 ## 5. Baseplate pocket profile, bottom → top
 
 | Quantity | Value | Conf | Source |
 |---|---|---|---|
-| Bottom chamfer | 0.7 mm | agreed | the written source `BASEPLATE_BOTTOM_CHAMFER`; haashimrehan `PLATE_CHAMFER` |
-| Vertical section | 1.8 mm | agreed | the written source `BASEPLATE_VERTICAL_SECTION`; haashimrehan `PLATE_WALL` |
+| Bottom chamfer | 0.7 mm | **agreed + measured** | the written source `BASEPLATE_BOTTOM_CHAMFER`; measured §7.1 |
+| Vertical section | 1.8 mm | **agreed + measured** | the written source `BASEPLATE_VERTICAL_SECTION`; measured §7.1 |
 | Top chamfer | **2.15 mm** | **measured** | §7.1 resolved: one 45° chamfer, 2.50 → 4.65, pocket 37.70 → 42.00 |
 | Top ledge (vertical) | **none** | **measured** | §7.1 resolved: no breakpoint at 4.25. Knife-edge ridges; a small flat is a printability choice |
 | **Total plate height** | **4.65 mm** | agreed | 0.7 + 1.8 + 1.75 + 0.4 = 0.7 + 1.8 + 2.15 = 4.65. **Both sources agree on the total** and disagree only on how the top 2.15 mm is divided |
-| Outer corner radius | 4.0 mm | agreed | the written source `BASEPLATE_OUTER_RADIUS`; haashimrehan `PLATE_R` |
+| Outer corner radius | 4.0 mm | **agreed + measured** | the written source `BASEPLATE_OUTER_RADIUS`; measured §7.1 |
 | Corner radius at vertical section | 1.85 mm | single | the written source `BASEPLATE_VERTICAL_RADIUS` |
 | Corner radius at bottom | 1.15 mm | single | the written source `BASEPLATE_BOTTOM_RADIUS` |
-| Skin under a magnet plate's pockets | 0.6 mm | single | haashimrehan `PLATE_SKIN` |
+| Skin under a magnet plate's pockets | 0.6 mm | **unsourced** | One prior implementation only, and now unverifiable here. **Measure a magnet baseplate before building this.** |
 | Magnet plate: edge thickness / base / base hole | 1.2 / 0.4 / 3 mm | single | the written source `MAGNET_EDGE_THICKNESS`, `MAGNET_BASE`, `MAGNET_BASE_HOLE` |
 | Screw-together: connection hole / bottom chamfer / base thickness | 3.2 / 2 / 6.4 mm | single | the written source `CONNECTION_HOLE_DIAMETER`, `MAGNET_BOTTOM_CHAMFER`, `BASE_THICKNESS` |
 | Small fillet | 1 mm | single | the written source `BASEPLATE_SMALL_FILLET` |
@@ -103,7 +103,7 @@ deeper than the magnet) — all **choice**, not spec:
 
 | Quantity | Default | Source |
 |---|---|---|
-| Wall thickness | 1.0 (the written source) / 1.2 (haashimrehan) | `WALL_THICKNESS` / `wall` |
+| Wall thickness | 1.0 (prior art), 1.2 here | the written source `WALL_THICKNESS`; this project defaults to 1.2 |
 | Divider thickness | 1.2 | the written source `DIVIDER_THICKNESS` |
 | Inside fillet radius (compartment corner) | 1.85 | the written source `INSIDE_FILLET_RADIUS` |
 | Scoop radius | 21 | the written source `SCOOP_RADIUS` |
@@ -141,16 +141,15 @@ describe a vertical rise.
 Two things fell out of the same measurement:
 
 - **The pocket opens to 42.00 — the full pitch — so the ridges between cells
-  come to a knife edge.** haashimrehan's 0.1 mm flat is a deliberate
-  printability deviation, not the spec. Do the same, and say so.
+  come to a knife edge.** A small flat there is a deliberate printability
+  deviation, not the spec. Do the same, and say so.
 - Outer size **84.000 × 84.000 exactly** and total height **4.650**, confirming
   baseplates are `42n` with no clearance, and §5's total.
 
 ### 7.2 What does the top of the stacking lip do? — ✅ **RESOLVED 2026-11-27**
 
-A **0.1 mm round**, on both lip styles. the written source's 0.4 ledge and haashimrehan's
-0.25 flat are each that author's printability choice, as the written source's own
-documentation implies ("what you do at the tip … doesn't really matter as long
+A **0.1 mm round**, on both lip styles. the written source's 0.4 ledge is that author's
+printability choice, as their own documentation implies ("what you do at the tip … doesn't really matter as long
 as everything else is the same"). Expose it as a parameter.
 
 #### Both lip styles, measured
@@ -174,8 +173,8 @@ units, against 46.8500 with no lip). Insets from the outer wall, going up:
 Both reach the same theoretical apex (46.995, cut to 46.854 by the round), so
 neither changes the bin's height.
 
-**The written sources describe the *thin* style, not the default.** the written source and
-haashimrehan both give 0.7 / 1.8 / 1.9; the measured thin lip is
+**The written sources describe the *thin* style, not the default.** the written source
+gives 0.7 / 1.8 / 1.9; the measured thin lip is
 0.75 / 1.8 / 1.95 — the same shape 0.05 larger on each chamfer — while the
 default stacking lip is 0.8 / 1.8 / 2.15, the foot profile. Worth knowing before
 taking either source's lip numbers as "the" lip.
@@ -201,9 +200,9 @@ And `height(6) − height(3)` = **21.000 exactly** in both cases.
 So **total external height = `7n + 4.85`, lip or no lip**, and the lip is formed
 *at the top of that envelope* rather than added above it. kennetek's model is the
 right one (his `height()` takes `style_lip`, and `style_lip 2` exists precisely
-to "disable the lip while retaining height"). haashimrehan's — walls to `7n`
-with the lip stacked on top, total `7n + 4.15` — is contradicted: removing the
-lip here changes nothing.
+to "disable the lip while retaining height"). The alternative reading — walls
+to `7n` with the lip stacked on top — is contradicted: removing the lip here
+changes nothing.
 
 ### The lip profile, measured
 

@@ -7,27 +7,17 @@ Status: plan only, nothing built. Written 2026-11-27 against SolidCraft **0.49.1
 
 ## 1. What exists already, and what it tells us
 
-### `haashimrehan/solidcraft-gridfinity`
-A working WASM command plugin (Rust, MIT, `craft:plugin@0.1.0`, capability
-`commands@0.1`). Two entries, `make-bin` and `make-baseplate`. ~630 lines in
-`src/grid.rs` + `src/lib.rs`. Its approach:
+### Prior SolidCraft plugins
+At least one existed before this. The useful lesson from looking at it: every
+tapered gridfinity surface can be a **45° tapered extrude of a rounded
+rectangle**, which is the right primitive and the one this project uses
+throughout, together with the discipline of testing volume against hand
+arithmetic rather than a golden file.
 
-- Every tapered gridfinity surface is a **45° tapered extrude of a rounded
-  rectangle**. This is the right primitive and we should keep it.
-- It builds **one foot per cell and joins each one**, which is why it is capped
-  at **25 cells** and 6×6 baseplates — joining is superlinear and a plugin gets
-  30 s.
-- It emits **plain numbers**. Its own README: *"The sizes are plain numbers: to
-  change the grid, run the plugin again."*
-- Feature set: grid x/y/z, wall, stacking lip on/off, magnet holes (5 presets +
-  custom), compartments x/y, scoop on/off, label tab on/off. Explicitly missing:
-  screw holes, weighted baseplates, half-pitch, divider heights.
-
-**What to take:** the tapered-rounded-rect construction, the discipline of
-testing volume against hand arithmetic (its test suite agrees to 0.02%), the
-manifest shape.
-**What to fix:** the per-cell join (kills the size limit) and the plain numbers
-(kills reconfigurability). Both are fixable — see §3.
+The two traps worth avoiding are joining **one foot per cell**, which caps the
+grid at whatever fits the 30-second plugin budget, and emitting **plain
+numbers**, which means re-running the plugin to change anything. §3 is about
+avoiding both.
 
 ### `the written source/FreeCAD-Gridfinity-Workbench`
 The richest free feature matrix, and the best *spec* source. 4,500 lines of
@@ -138,9 +128,8 @@ parameters table too. Then:
 - The timeline stays editable, named, and fillet-free of fragile picks.
 - The *same* model answers "I need a 3×2 too" without re-running anything.
 
-This is the one thing neither `haashimrehan/solidcraft-gridfinity` (plain
-numbers, re-run to resize, 25-cell cap) nor the web generators (export an STL and
-start over) can do. It is also what `/data/code/CAD/CLAUDE.md` and `SOLIDCRAFT.md`
+This is the one thing neither a plain-numbers generator (re-run to resize) nor
+the web ones (export an STL and start over) can do. It is also what `/data/code/CAD/CLAUDE.md` and `SOLIDCRAFT.md`
 already demand of everything in this repo: *"A plain number never follows a
 parameter."*
 
@@ -435,7 +424,7 @@ report success."*
 
 | Risk | Mitigation |
 |---|---|
-| ~~**Expression pattern counts don't survive the boolean join.**~~ **Resolved 2026-11-27: they do.** | `reference/bin-2x1x3.sc` + `scripts/sweep.py`: 17/17 cases 1×1→6×6 and 2–12 units match arithmetic to ~1e-16, one closed body each. The fallback (per-cell features, cell cap) is not needed. |
+| ~~**Expression pattern counts don't survive the boolean join.**~~ **Resolved 2026-11-27: they do.** | `reference/bin-2x1x3.sc` + `scripts/sweep.py`: 44/44 cases 1×1→6×6 and 2–12 units match arithmetic to ~1e-15, one closed body each. The fallback (per-cell features, cell cap) is not needed. |
 | Boolean fragility joining a large patterned foot array | `expect` volume at every stage; watch `FeatureResult.warning` for kernel retries; `touching: "separate"` surprises |
 | **Features that silently stop following their parameters.** `solid.hole` does exactly this (Phase 0d), and nothing in the model reports it. | `scripts/sweep.py` — expectations computed from the spec, never captured from the model, run across the whole parameter range. This is the only check that catches it. |
 | **Rebuild cost at large grids.** Patterning a hole *feature* cost 9.4 s for four cells. | Prefer one cut over a patterned sketch to one patterned cut feature; measure `ms` in every `FeatureResult` and keep a timing case in the sweep. |
@@ -457,8 +446,9 @@ parametric foot spike, which everything else waits on**.
 ## 10. Attribution
 
 Gridfinity is Zack Freedman's, MIT. The dimension sources are the written source's
-documentation and workbench (LGPL-2.1) and kennetek's `gridfinity-rebuilt-openscad`
-(MIT); `haashimrehan/solidcraft-gridfinity` is MIT. This is an independent
+documentation and workbench (LGPL-2.1) and kennetek's
+`gridfinity-rebuilt-openscad` (MIT), plus models generated from
+gridfinitygenerator.com and measured here. This is an independent
 implementation of the published dimensions — check each licence before copying
 any code or drawing. Every source is recorded by URL and commit in
 [spec/sources/README.md](spec/sources/README.md); all four are credited in the
