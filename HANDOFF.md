@@ -84,7 +84,7 @@ can ignore it.
 | | |
 |---|---|
 | printable slit (`base_holes` 3) | a slot and a square as two more extrude-cuts, below the magnet pocket |
-| thin lip | measured as 0.75 / 1.8 / 1.95 with max inset 1.95 — the same five-segment construction with the 0.8 chamfer and 1.2 vertical **suppressed**, plus two rule pairs |
+| thin lip | **not** the stacking construction with stages suppressed, as first thought: its max inset is 1.95 against the stacking lip's 2.95, so `lip_inset` would have to change with the style — a dimension driven by a toggle, which `drive_parameter` cannot do. It needs its **own three cuts**, sharing the slab and suppressed opposite the stacking five |
 | scoop and shelf meeting each other | only in a shallow compartment. `sweep.py` refuses such a case rather than guessing; the plugin needs a real clamp |
 
 ### 4. Then PLAN.md §6
