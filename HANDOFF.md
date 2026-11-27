@@ -119,7 +119,9 @@ MCP, every field an expression, **no edge or face picks anywhere**.
 
 `scripts/sweep.py` drives it across the grid and checks each result against a
 volume computed from the spec (not a golden file — a wrong model and a wrong
-expectation cannot agree by accident):
+expectation cannot agree by accident). **34/34 as of 2026-11-27**, covering
+grids 1×1 to 6×6, heights 2 to 12 units, compartments to 4×1 and 2×3, all three
+base-hole styles, and the scoop and label shelf in every combination:
 
 ```
 $ scripts/sweep.py reference/bin-2x1x3.sc
@@ -127,10 +129,18 @@ pass 1x1x3   bodies 1      34654.9766 mm3  expected     34654.9766  rel 4.20e-16
 pass 6x1x3   bodies 1     210596.5946 mm3  expected    210596.5946  rel 2.76e-16
 pass 1x6x3   bodies 1     210596.5946 mm3  expected    210596.5946  rel 4.15e-16
 pass 6x6x3   bodies 1    1274777.5527 mm3  expected   1274777.5527  rel 6.39e-15
-pass 2x1x12  bodies 1     287393.5550 mm3  expected    287393.5550  rel 2.03e-16
+pass 6x6x3 div 1x1 h2              78.9s  bodies 1   390974.9198  rel 2.59e-14
+pass 2x1x12 div 1x1 h2              4.3s  bodies 1    42611.3130  rel 3.93e-15
+pass 3x2x6 div 2x3 h2              19.0s  bodies 1    93411.1844  rel 2.18e-15
+pass 2x1x3 div 2x1 h0               1.0s  bodies 1    26188.3014  rel 2.22e-15
+pass 3x2x6 div 2x1 h2 scoop shelf  15.7s  bodies 1   104740.6870  rel 5.09e-12
 …
-17/17 passed
+34/34 passed
 ```
+
+The pure-arithmetic cases land at ~1e-15; the scoop and shelf at ~1e-11,
+limited by the step count of the corner-overlap integral rather than by the
+model.
 
 Every case lands within floating-point noise, as one closed body. **6×6 is 36
 cells** — the prior art caps at 25 because it joins a foot per cell, and this
