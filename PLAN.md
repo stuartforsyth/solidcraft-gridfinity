@@ -175,6 +175,9 @@ x0 y0                                             # placement: 0, or -body_x/2
 ```
 
 ### Bin build order (one `batch` per stage, `expect` on each)
+0. **The body prism first.** Not an aesthetic choice: patterning feet onto
+   nothing leaves every copy a loose body. Built first, it gives each patterned
+   foot something to fuse to, and the result stays one body throughout.
 1. **Foot, one cell.** Three sketches on XY at `offset` 0, `foot_c1`,
    `foot_c1+foot_wall`; each a `sketch.rectangle.rounded` whose corners and
    `radius` are expressions (its docs: *"a coordinate may be an expression over
@@ -207,7 +210,9 @@ x0 y0                                             # placement: 0, or -body_x/2
    and patterned along X. Both stop `1 mm` under the lip, clear of a stacked
    bin's feet.
 
-~20 features, ~50 host calls, independent of grid size.
+~20 features, ~50 host calls, independent of grid size. Measured on the Phase 0
+base: **9 features** for the parametric foot grid plus body, unchanged from 1×1
+to 6×6.
 
 ### Baseplate
 Same foot profile, inverted as a **cut tool**: slab of `grid_x*pitch` (no
@@ -413,7 +418,7 @@ report success."*
 
 | Risk | Mitigation |
 |---|---|
-| **Expression pattern counts don't survive the boolean join.** The premise of §3. | Phase 0b, before any Rust. Fallback: per-cell features and a cell cap (haashimrehan's position), dialog as the only editor. |
+| ~~**Expression pattern counts don't survive the boolean join.**~~ **Resolved 2026-11-27: they do.** | `reference/bin-2x1x3.sc` + `scripts/sweep.py`: 17/17 cases 1×1→6×6 and 2–12 units match arithmetic to ~1e-16, one closed body each. The fallback (per-cell features, cell cap) is not needed. |
 | Boolean fragility joining a large patterned foot array | `expect` volume at every stage; watch `FeatureResult.warning` for kernel retries; `touching: "separate"` surprises |
 | Picks breaking on every parameter change | Designed out: zero edge/face picks. Any radius becomes sketch geometry. |
 | WIT drift — the app updates, the plugin stops loading | WIT pinned to a commit, `bake-wit.sh` to refetch, CI check against the installed CLI |

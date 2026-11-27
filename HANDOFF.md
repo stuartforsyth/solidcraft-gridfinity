@@ -70,7 +70,7 @@ So rustup 1.100.0 → `wasm32-unknown-unknown` → wit-bindgen 0.63 → the pinn
 plugin really executed a command and produced a 4,800 mm³ body. Phase 1 is
 mechanical from here.
 
-## 2. Start SolidCraft so the work is visible (~1 min)
+## 2. Start SolidCraft so the work is visible — ✅ DONE
 
 ```sh
 /data/Applications/solidcraft.appimage --control 27878
@@ -110,34 +110,51 @@ the chamfers for both families — confirm and write it down once), §7.2 (lip t
 probably a style choice, not a conflict) and §7.3 (magnet pocket fit; a
 parameter, not a constant).
 
-## 4. The spike that decides the project — Phase 0b (~2–4 h)
+## 4. The spike that decides the project — ✅ PASSED 2026-11-27
 
-**The whole plan in PLAN.md §3 rests on one unproven claim: that a pattern count
-given as an expression survives the boolean join.** Prove it by hand through MCP
-before writing a line of Rust.
+`PLAN.md` §3 rested on one unproven claim: that a pattern count given as an
+expression survives the boolean join. **It does.** `reference/bin-2x1x3.sc` is
+the proof — a parametric gridfinity base of 9 features, built by hand through
+MCP, every field an expression, **no edge or face picks anywhere**.
 
-Build, by hand, in `batch` calls with `expect` on each (PLAN.md §4 steps 1–3):
+`scripts/sweep.py` drives it across the grid and checks each result against a
+volume computed from the spec (not a golden file — a wrong model and a wrong
+expectation cannot agree by accident):
 
-1. one cell's foot — three sketches on XY at `offset` 0 / 0.8 / 2.6, each a
-   `sketch.rectangle.rounded` with expression corners and radius, each extruded
-   with `taper: "45 deg"` and `corner: "round"`
-2. `solid.pattern.rectangular` over those three features with
-   `count1: "grid_x"`, `spacing1: "pitch"`, `count2: "grid_y"`
-3. the body prism joined on top
-
-Then sweep it and measure:
-
-```sh
-solidcraft-cli run reference/bin-2x1x3.sc --param grid_x=5 --param grid_y=3 \
-    --param-check strict --validation each_feature --save /tmp/swept.sc
-solidcraft-cli eval --in /tmp/swept.sc --json-out /tmp/swept.json
+```
+$ scripts/sweep.py reference/bin-2x1x3.sc
+pass 1x1x3   bodies 1      34654.9766 mm3  expected     34654.9766  rel 4.20e-16
+pass 6x1x3   bodies 1     210596.5946 mm3  expected    210596.5946  rel 2.76e-16
+pass 1x6x3   bodies 1     210596.5946 mm3  expected    210596.5946  rel 4.15e-16
+pass 6x6x3   bodies 1    1274777.5527 mm3  expected   1274777.5527  rel 6.39e-15
+pass 2x1x12  bodies 1     287393.5550 mm3  expected    287393.5550  rel 2.03e-16
+…
+17/17 passed
 ```
 
-**Pass:** `grid_x` 1→6 and `grid_y` 1→6 each rebuild clean, `closed: true`, no
-feature error, volume within 0.1 % of arithmetic you did yourself.
-**Fail:** stop and re-plan. The fallback is per-cell features with a cell cap and
-the dialog as the only editor — i.e. the prior art's position. Say so explicitly
-rather than quietly shipping a worse thing.
+Every case lands within floating-point noise, as one closed body. **6×6 is 36
+cells** — the prior art caps at 25 because it joins a foot per cell, and this
+stays at **9 features whatever the grid**, so the cap simply does not exist.
+
+### Three things the spike taught that the plan did not know
+
+1. **Build the body prism first, then the feet.** Patterning feet onto nothing
+   leaves each copy a loose body: the first attempt measured the right volume
+   in **2 bodies**. With the prism already there, every patterned foot's flare
+   lands on its underside and the result is one body. This is an ordering
+   constraint on the plugin, not a detail.
+2. **`targets: ["*"]` does not rescue it.** Once the pattern has made a separate
+   body, a later join with `["*"]` does not absorb it (`timeline.redefine`
+   reported `restored: 1, recomputed: 0` and changed nothing). Order correctly
+   instead of combining afterwards.
+3. **The first foot feature warns, benignly:** *"the joined piece doesn't touch
+   `Bin`, so `Bin` is now in 2 separate pieces"*. The chamfer sits at z 0–0.8
+   with the prism at 4.75; the wall and flare then close the gap. Expect this
+   warning and do not treat it as a failure.
+
+Also confirmed: the corner radii are **derived, not independent** — a 45° taper
+with `corner: "round"` grows 0.8 → 1.6 → 3.75 on its own, exactly matching spec
+(`spec/DIMENSIONS.md` §7.5 answered: yes, for the bin).
 
 ## 5. The other three spikes — Phase 0c–0e (~3–5 h)
 

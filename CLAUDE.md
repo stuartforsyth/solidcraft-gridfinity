@@ -29,12 +29,21 @@ change `grid_x` and the bin grows. This is possible because:
 
 Together: ~20 features whatever the grid size. No cell cap, Preview still works.
 
-**This is unproven.** Phase 0b proves or kills it before any Rust is written.
-If expression pattern counts don't survive the boolean join, fall back to
-per-cell features with a cell cap and the dialog as the only editor.
+**PROVEN 2026-11-27.** `reference/bin-2x1x3.sc` is a 9-feature parametric
+gridfinity base, and `scripts/sweep.py` drives it 1×1 → 6×6 and 2–12 units tall:
+17/17 cases match arithmetic to floating-point noise, each one closed body.
+6×6 is 36 cells, against the prior art's 25-cell cap. The feature count does not
+move with the grid, so the cap does not exist here.
 
 ## Hard rules for this project
 
+- **Build the body prism before the feet.** Patterning feet onto nothing leaves
+  each copy a loose body (measured: right volume, 2 bodies). With the prism
+  present, every patterned foot's flare lands on its underside and it stays one
+  body. `targets: ["*"]` does **not** absorb an already-separate body afterwards
+  — order it correctly instead. Expect a benign warning on the first foot
+  feature: *"the joined piece doesn't touch `Bin`"* — the wall and flare close
+  the gap.
 - **No edge or face picks. Anywhere.** `SOLIDCRAFT.md` §5 — picks break when
   topology changes, and here topology changes with every parameter. Every radius
   that would be a fillet is a rounded-rectangle corner or a sketch arc instead.
@@ -95,6 +104,12 @@ per-cell features with a cell cap and the dialog as the only editor.
   devShell. Hence `flake.nix` + `.envrc` here; `nix develop` or direnv for
   `wasm-tools`. The flake locks to the fleet's exact nixpkgs rev.
 - `gh` is authenticated as `stuartforsyth`.
+- **The MCP servers are registered with `--allow-path /data/code/CAD/designs`
+  only**, so `save`/`export` into this repo is refused. Build into
+  `/data/code/CAD/designs/gridfinity/` and `cp` into `reference/`. The CLI
+  invoked from a shell has no such limit, so `scripts/sweep.py` reads the repo
+  copy directly. Worth re-registering with `--allow-path /data/code/CAD` one
+  day; it needs an MCP reconnect, so not mid-session.
 
 ## Open questions
 
