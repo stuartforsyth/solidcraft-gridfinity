@@ -383,9 +383,10 @@ MCP tool so Claude Code can drive it.
 | 0c configuration rules | ✅ (rule pairs; two pairs over a patterned feature) |
 | 0d base holes | ✅ as extrude-cuts; **the printable slit (`base_holes` 3) is not built** — 0/1/2 are |
 | 0e compartments, scoop, label shelf | ✅ |
-| scoop/shelf collision in a shallow compartment | ⬜ the harness refuses such a case; the plugin will need a real clamp |
-| stacking lip | ⬜ not started; **unblocked, designed, not built** — see below |
-| ~~stacking lip (old note)~~ | ⬜ **no longer blocked** — and cheaper than expected: its mating cavity is the foot profile exactly (0.8 / 1.8 / 2.15), so it derives from `foot_c1`/`foot_wall`/`foot_c2` with no new constants, and it does not change the bin's height |
+| scoop/shelf vs the lip | ✅ clamped to `inner_top = lip_z0 - stack_room` |
+| scoop/shelf meeting each other in a shallow compartment | ⬜ the harness refuses such a case; the plugin will need a real clamp |
+| stacking lip | ✅ built — see §6b |
+| ~~stacking lip (old note)~~ | ✅ built — and cheaper than expected: its mating cavity is the foot profile exactly (0.8 / 1.8 / 2.15), so it derives from `foot_c1`/`foot_wall`/`foot_c2` with no new constants, and it does not change the bin's height |
 | `reference/baseplate-3x2.sc` | ⬜ not started, **no longer blocked** — profile is 0.7 / 1.8 / 2.15, pocket opens to the full 42.00 (knife-edge ridges), outer `42n`, total 4.65 |
 
 ## 6b. The stacking lip — ✅ BUILT 2026-11-27
@@ -436,17 +437,34 @@ Two notes for the plugin:
   expressed as this shape with those two stages suppressed, so it is the same
   construction plus two more rule pairs.
 
-### ⚠️ The scoop and the label shelf now reach into the lip
+### The scoop and shelf clamp — ✅ done
 
-Raising `body_h` grew `scoop_eff` to 18.85, so the scoop runs floor-to-rim, and
-the shelf hangs 13.2 mm down from the rim — both overlap the lip region. The
-reference has them off, and `sweep.py` **refuses** a case combining them with
-the lip rather than reporting a wrong expectation.
+Raising `body_h` grew `scoop_eff` to 18.85, so the scoop ran floor-to-rim and
+the shelf hung 13.2 mm down — both into the lip region. Fixed with one new
+parameter, sourced from haashimrehan's README (*"dividers, the label tab and the
+scoop stop 1 mm under the lip, clear of the feet of a bin stacked on top"*):
 
-The fix is known and sourced: haashimrehan's README states that *"dividers, the
-label tab and the scoop stop 1 mm under the lip, clear of the feet of a bin
-stacked on top"*. So clamp both against `lip_z0 - stack_room` with
-`stack_room = 1`. **Not done.**
+```
+stack_room = 1
+inner_top  = lip_z0 - stack_room          # 17.25 on a 3-unit bin
+scoop_eff  = min(scoop_r, inner_top - floor_h)            18.85 -> 10.25
+shelf_eff  = min(shelf_w, inner_top - shelf_t - floor_h)  12.00 ->  9.05
+```
+
+`inner_top` applies **whether or not the lip is on** — it cannot depend on the
+toggle (§6a), so a lipless bin gets the same interior. That is arguably right
+anyway: the two stay interchangeable.
+
+All three features now coexist, exactly:
+
+```
+pass 2x1x3 div 2x1 h2 scoop LIP        29842.3295 mm3   rel 6.44e-12
+pass 2x1x3 div 2x1 h2 shelf LIP        32174.1831 mm3   rel 4.20e-12
+pass 2x1x3 div 2x1 h2 scoop shelf LIP  33953.1489 mm3   rel 9.64e-12
+```
+
+`sweep.py` still refuses a case where the scoop and shelf would meet across a
+shallow compartment — that guard is about the two of them, not the lip.
 
 ## 7. Then follow PLAN.md §6
 

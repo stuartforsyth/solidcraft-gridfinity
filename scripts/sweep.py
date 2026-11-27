@@ -51,6 +51,17 @@ POCKET_VOID = pi * (MAG_D / 2) ** 2 * MAG_DEPTH
 SCREW_VOID = pi * (SCREW_D / 2) ** 2 * (SCREW_DEPTH - MAG_DEPTH)
 
 LIP_LAND, LIP_VERT = 0.1, 1.2   # tip flat; vertical below the socket (measured)
+LIP_INSET = C1 + C2
+LIP_REGION = (C2 - LIP_LAND) + FWALL + C1 + LIP_VERT + (LIP_INSET - WALL)
+# Dividers, scoop and label shelf stop this far under the lip, clear of the feet
+# of a bin stacked on top (haashimrehan's README). Applied whether or not the
+# lip is on, because nothing may depend on the lip toggle.
+STACK_ROOM = 1.0
+
+
+def inner_top(bh: float) -> float:
+    """The highest anything inside the bin may reach."""
+    return bh - LIP_REGION - STACK_ROOM
 
 
 def lip_volume(bx: float, by: float, dx: int, dy: int,
@@ -62,9 +73,8 @@ def lip_volume(bx: float, by: float, dx: int, dy: int,
     feature's dimensions may depend on the lip toggle. The socket's profile is
     the bin's own foot — it is what the next bin's foot drops into.
     """
-    inset_max = C1 + C2
+    inset_max, region = LIP_INSET, LIP_REGION
     taper, top = inset_max - WALL, C2 - LIP_LAND
-    region = top + FWALL + C1 + LIP_VERT + taper
 
     def area(i: float) -> float:
         return (bx - 2 * i) * (by - 2 * i) - K * (R_TOP - i) ** 2
@@ -101,20 +111,20 @@ def _corner_overlap(height_at, steps: int = 200_000) -> float:
     ) * h
 
 
-def scoop_volume(comp_w: float, interior: float) -> float:
+def scoop_volume(comp_w: float, top: float) -> float:
     """One compartment's scoop: a 45-degree-tangent fillet of material at the
     floor/front-wall corner, clamped to what the interior height allows."""
-    sr = min(SCOOP_R, interior)
+    sr = min(SCOOP_R, top - FLOOR_H)
     area = sr * sr * (1 - pi / 4)
     return area * comp_w - _corner_overlap(
         lambda u: sr - sqrt(max(0.0, 2 * sr * u - u * u)))
 
 
-def shelf_volume(comp_w: float, bh: float) -> float:
+def shelf_volume(comp_w: float, top: float) -> float:
     """One compartment's label shelf, hung off the back wall with a 45-degree
     underside. The underside drops by the shelf's own width, so a short bin
     gets a narrower shelf rather than one that runs below the floor."""
-    sw = min(SHELF_W, bh - SHELF_T - FLOOR_H)
+    sw = min(SHELF_W, top - SHELF_T - FLOOR_H)
     area = sw * SHELF_T + sw * sw / 2
     return area * comp_w - _corner_overlap(lambda u: SHELF_T + sw - u)
 
@@ -151,23 +161,21 @@ def expected(gx: int, gy: int, gz: int, dx: int, dy: int, holes: int,
     comp_d = (inner_y - (dy - 1) * DIV_T) / dy
     v -= dx * dy * (comp_w * comp_d - K * INSIDE_R**2) * (bh - FLOOR_H)
 
+    top = inner_top(bh)
     if scoop or shelf:
         # Both are extruded across the compartment from opposite walls. If they
         # met, this arithmetic would double-count the overlap, so refuse rather
         # than quietly report a wrong expectation.
-        reach = (min(SCOOP_R, bh - FLOOR_H) if scoop else 0) + \
-                (min(SHELF_W, bh - SHELF_T - FLOOR_H) if shelf else 0)
+        reach = (min(SCOOP_R, top - FLOOR_H) if scoop else 0) + \
+                (min(SHELF_W, top - SHELF_T - FLOOR_H) if shelf else 0)
         if reach > comp_d:
             raise ValueError(
                 f"scoop and shelf reach {reach:.1f} mm into a {comp_d:.1f} mm "
                 f"compartment: they would meet, and this model cannot say what that leaves")
-    if lip and (scoop or shelf):
-        raise ValueError("the scoop and the shelf currently reach into the lip "
-                         "region; they must be clamped before this can be modelled")
     if scoop:
-        v += dx * dy * scoop_volume(comp_w, bh - FLOOR_H)
+        v += dx * dy * scoop_volume(comp_w, top)
     if shelf:
-        v += dx * dy * shelf_volume(comp_w, bh)
+        v += dx * dy * shelf_volume(comp_w, top)
     if lip:
         v += lip_volume(bx, by, dx, dy, comp_w, comp_d)
 
@@ -239,10 +247,13 @@ def main() -> int:
     cases += [c + (0,) for c in [(2, 1, 3, 2, 1, 2, 1, 0), (2, 1, 3, 2, 1, 2, 0, 1),
                                  (2, 1, 3, 2, 1, 2, 1, 1), (3, 2, 6, 2, 1, 2, 1, 1),
                                  (2, 2, 6, 1, 1, 2, 1, 1)]]
-    # the stacking lip, with scoop and shelf off until they are clamped clear of it
+    # the stacking lip, alone and with everything else on
     cases += [(2, 1, 3, 2, 1, 2, 0, 0, 1), (1, 1, 6, 1, 1, 2, 0, 0, 1),
               (3, 2, 6, 2, 2, 2, 0, 0, 1), (6, 6, 3, 1, 1, 2, 0, 0, 1),
-              (2, 1, 3, 2, 1, 0, 0, 0, 1)]
+              (2, 1, 3, 2, 1, 0, 0, 0, 1),
+              (2, 1, 3, 2, 1, 2, 1, 0, 1), (2, 1, 3, 2, 1, 2, 0, 1, 1),
+              (2, 1, 3, 2, 1, 2, 1, 1, 1), (3, 2, 6, 2, 1, 2, 1, 1, 1),
+              (4, 2, 9, 2, 2, 2, 1, 1, 1)]
 
     failures = 0
     with tempfile.TemporaryDirectory() as workdir:
