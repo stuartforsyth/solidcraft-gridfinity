@@ -103,11 +103,12 @@ mod tests {
         let r = built(&Bin::default());
         let cmds = r.commands();
         assert!(cmds.contains(&"parameters.add"));
+        // Feet, compartments, scoops and label shelves each get one.
         assert_eq!(
             cmds.iter()
                 .filter(|c| **c == "solid.pattern.rectangular")
                 .count(),
-            2
+            4
         );
         // Every expectation in the model is checked against arithmetic, so the
         // builder must emit the parameters that arithmetic names.
@@ -196,12 +197,68 @@ mod tests {
     }
 
     #[test]
-    fn toggles_get_a_rule_pair() {
+    fn every_toggled_feature_gets_both_rules() {
         // drive_suppression applies while its condition holds and is never
-        // reverted, so one rule would suppress a feature permanently.
-        for a in built(&Bin::default()).args_for("config.rule") {
-            assert_eq!(a["rules"].as_array().unwrap().len(), 2);
+        // reverted, so a feature with only one rule would be stuck off for
+        // good. Each must have exactly one rule that suppresses it and one
+        // that does not.
+        use std::collections::HashMap;
+        let r = built(&Bin::default());
+        let mut seen: HashMap<u64, Vec<bool>> = HashMap::new();
+        for a in r.args_for("config.rule") {
+            for rule in a["rules"].as_array().expect("rules") {
+                let e = &rule["effect"];
+                assert_eq!(
+                    e["type"], "drive_suppression",
+                    "drive_parameter does not fire on a parameter change"
+                );
+                seen.entry(e["feature"].as_u64().unwrap())
+                    .or_default()
+                    .push(e["value"].as_bool().unwrap());
+            }
         }
+        assert!(!seen.is_empty());
+        for (feature, mut values) in seen {
+            values.sort_unstable();
+            assert_eq!(
+                values,
+                vec![false, true],
+                "feature {feature} is missing a rule"
+            );
+        }
+    }
+
+    #[test]
+    fn what_the_user_switched_off_starts_off() {
+        // The rules govern later edits and do not apply themselves, so the
+        // builder has to set the starting state.
+        let plain = Bin {
+            base_holes: 0,
+            stacking_lip: 0,
+            ..Bin::default()
+        };
+        let r = built(&plain);
+        let suppressed: Vec<&serde_json::Value> = r.args_for("timeline.suppress");
+        assert_eq!(suppressed.len(), 1);
+        let names = suppressed[0]["features"].as_array().unwrap();
+        for wanted in ["Magnet pocket cut", "Screw hole cut", "Lip slab", "Scoop"] {
+            assert!(
+                names.iter().any(|n| n == wanted),
+                "{wanted} should start suppressed"
+            );
+        }
+    }
+
+    #[test]
+    fn everything_on_suppresses_nothing() {
+        let full = Bin {
+            base_holes: 2,
+            stacking_lip: 1,
+            scoop: true,
+            label_shelf: true,
+            ..Bin::default()
+        };
+        assert!(built(&full).args_for("timeline.suppress").is_empty());
     }
 
     #[test]

@@ -11,7 +11,9 @@
 //!   every radius is a rounded-rectangle corner, and a 45 degree taper grows it
 //!   by exactly the right amount on its own.
 
-use crate::emit::{p, Body, Design, Dir, Op, Param, Runner, Taper, MM, UNITLESS};
+use serde_json::json;
+
+use crate::emit::{p, switched_by, Body, Design, Dir, Op, Param, Runner, Taper, MM, UNITLESS};
 use crate::params::Bin;
 use crate::spec;
 
@@ -79,6 +81,51 @@ fn parameters(b: &Bin) -> Vec<Param> {
         p("screw_d", n(spec::default::SCREW_D), MM, "M3 screw hole."),
         p("screw_depth", n(spec::default::SCREW_DEPTH), MM,
           "Screw hole depth, measured from the bottom face."),
+
+        // The stacking lip. Its socket IS the foot profile, because the socket
+        // is what the next bin's foot drops into, so almost nothing here is a
+        // number of its own.
+        p("stacking_lip", b.stacking_lip.to_string(), UNITLESS,
+          "0 none, 1 the stacking profile. Switches the lip features through configuration rules."),
+        p("lip_c1", "foot_c1", MM,
+          "DERIVED from the foot: the lip's socket is the foot profile, because that is what the next bin's foot drops into. Do not edit."),
+        p("lip_wall", "foot_wall", MM, "DERIVED from the foot. Do not edit."),
+        p("lip_c2", "foot_c2", MM, "DERIVED from the foot. Do not edit."),
+        p("lip_land", n(spec::LIP_LAND), MM,
+          "Flat left at the tip instead of a knife edge. A real bin rounds it by 0.1; a flat prints the same and avoids a degenerate top face."),
+        p("lip_vert", n(spec::LIP_VERT), MM,
+          "The lip's vertical section below the socket. Measured; equal to the wall here, but not assumed to be tied to it."),
+        p("lip_inset", "lip_c1 + lip_c2", MM,
+          "DERIVED. How far the lip reaches in at its deepest. Do not edit."),
+        p("lip_taper", "lip_inset - wall", MM,
+          "DERIVED. The 45 deg transition from the wall out to the lip's deepest inset, which is what makes the overhang printable. Do not edit."),
+        p("lip_top", "lip_c2 - lip_land", MM, "DERIVED. The top chamfer, cut short by the land. Do not edit."),
+        p("lip_region", "lip_top + lip_wall + lip_c1 + lip_vert + lip_taper", MM,
+          "DERIVED. How far the lip reaches down the wall. Do not edit."),
+        p("lip_z0", "body_h - lip_region", MM, "DERIVED. Where the lip leaves the plain wall. Do not edit."),
+        p("lip_z1", "lip_z0 + lip_taper", MM, "DERIVED. Do not edit."),
+        p("lip_z2", "lip_z1 + lip_vert", MM, "DERIVED. Bottom of the foot socket. Do not edit."),
+        p("lip_z3", "lip_z2 + lip_c1", MM, "DERIVED. Do not edit."),
+        p("lip_z4", "lip_z3 + lip_wall", MM, "DERIVED. Do not edit."),
+
+        p("stack_room", n(spec::STACK_ROOM), MM,
+          "How far the scoop and the label shelf stop under the lip, clear of the feet of a bin stacked on top."),
+        p("inner_top", "lip_z0 - stack_room", MM,
+          "DERIVED. The highest anything inside the bin may reach. Applies whether or not the lip is on, because nothing may depend on a toggle, which also keeps a lipped and a lipless bin interchangeable. Do not edit."),
+
+        p("scoop", u32::from(b.scoop).to_string(), UNITLESS,
+          "0 off, 1 on. Switches the scoop through configuration rules."),
+        p("scoop_r", n(spec::default::SCOOP_R), MM, "Scoop radius."),
+        p("scoop_eff", "min(scoop_r, inner_top - floor_h)", MM,
+          "DERIVED and CLAMPED: a 21 mm scoop cannot fit a shorter interior, so a short bin gets the biggest that does. Do not edit."),
+        p("label_shelf", u32::from(b.label_shelf).to_string(), UNITLESS,
+          "0 off, 1 on. Switches the label shelf through configuration rules."),
+        p("shelf_w", n(spec::default::SHELF_W), MM, "Label shelf width into the compartment."),
+        p("shelf_t", n(spec::default::SHELF_T), MM, "Label shelf vertical thickness."),
+        p("shelf_back", "wall + comp_d", MM,
+          "DERIVED. The compartment's back wall, where the shelf hangs. Do not edit."),
+        p("shelf_eff", "min(shelf_w, inner_top - shelf_t - floor_h)", MM,
+          "DERIVED and CLAMPED: the 45 deg underside drops by the shelf's own width, so on a short bin it would run below the floor. Do not edit."),
     ]
 }
 
@@ -222,35 +269,199 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), String>
         Body::Into("Bin"),
     )?;
 
+    // The scoop: a 45-degree-tangent arc filling the floor/front-wall corner,
+    // swept across the compartment. A YZ profile, so its sketch x is world Y.
+    d.sketch_yz("Scoop profile", "wall")?;
+    d.line(
+        json!([["wall", "floor_h"], ["wall", "floor_h + scoop_eff"]]),
+        false,
+        Some(json!(["l1"])),
+    )?;
+    d.arc(
+        json!(["wall + scoop_eff", "floor_h + scoop_eff"]),
+        json!("l1.end"),
+        json!(["wall + scoop_eff", "floor_h"]),
+    )?;
+    d.line(json!(["a1.end", "l1.start"]), false, None)?;
+    d.finish_sketch()?;
+    let scoop = d.extrude(
+        "Scoop",
+        "Scoop profile",
+        "comp_w",
+        Taper::None,
+        Op::Join,
+        Body::Into("Bin"),
+    )?;
+    let scoop_grid = d.grid(
+        "Scoop grid",
+        &["Scoop"],
+        "div_x",
+        "comp_px",
+        "div_y",
+        "comp_py",
+    )?;
+
+    // The label shelf: hung off the back wall with a 45 degree underside, which
+    // is what lets it print without support.
+    d.sketch_yz("Label shelf profile", "wall")?;
+    d.line(
+        json!([
+            ["shelf_back", "inner_top"],
+            ["shelf_back - shelf_eff", "inner_top"],
+            ["shelf_back - shelf_eff", "inner_top - shelf_t"],
+            ["shelf_back", "inner_top - shelf_t - shelf_eff"]
+        ]),
+        true,
+        None,
+    )?;
+    d.finish_sketch()?;
+    let shelf = d.extrude(
+        "Label shelf",
+        "Label shelf profile",
+        "comp_w",
+        Taper::None,
+        Op::Join,
+        Body::Into("Bin"),
+    )?;
+    let shelf_grid = d.grid(
+        "Label shelf grid",
+        &["Label shelf"],
+        "div_x",
+        "comp_px",
+        "div_y",
+        "comp_py",
+    )?;
+
+    // The stacking lip: a slab refilling the top of the interior, with the
+    // socket cut back out of it. A join rather than a cut, because a
+    // `drive_parameter` rule does not fire on a parameter change, so no other
+    // feature's dimensions may depend on the lip being there.
+    d.rrect(
+        "Lip slab outline",
+        "lip_z0",
+        ("0*pitch", "0*pitch"),
+        ("body_x", "body_y"),
+        "corner_r",
+    )?;
+    let lip_slab = d.extrude(
+        "Lip slab",
+        "Lip slab outline",
+        "lip_region",
+        Taper::None,
+        Op::Join,
+        Body::Into("Bin"),
+    )?;
+    let mut lip_cuts: Vec<(&str, u64)> = Vec::new();
+    for (sketch, feature, plane, i, dist, taper) in [
+        (
+            "Lip top chamfer",
+            "Lip top chamfer cut",
+            "lip_z4",
+            "lip_c2",
+            "lip_top",
+            Taper::Out,
+        ),
+        (
+            "Lip socket wall",
+            "Lip socket wall cut",
+            "lip_z3",
+            "lip_c2",
+            "lip_wall",
+            Taper::None,
+        ),
+        (
+            "Lip socket chamfer",
+            "Lip socket chamfer cut",
+            "lip_z2",
+            "lip_inset",
+            "lip_c1",
+            Taper::Out,
+        ),
+        (
+            "Lip under vertical",
+            "Lip under vertical cut",
+            "lip_z1",
+            "lip_inset",
+            "lip_vert",
+            Taper::None,
+        ),
+        (
+            "Lip transition",
+            "Lip transition cut",
+            "lip_z0",
+            "wall",
+            "lip_taper",
+            Taper::In,
+        ),
+    ] {
+        let p1 = (format!("body_x - {i}"), format!("body_y - {i}"));
+        let r = format!("corner_r - {i}");
+        d.rrect(sketch, plane, (i, i), (&p1.0, &p1.1), &r)?;
+        let id = d.extrude(feature, sketch, dist, taper, Op::Cut, Body::Into("Bin"))?;
+        lip_cuts.push((feature, id));
+    }
+
     // Toggles. A row has to exist before any rule will be accepted.
     d.config_row("As generated")?;
-    d.suppress_when(
-        "magnet",
-        magnet,
-        "Magnet pocket cut",
+    let mut toggles = switched_by(
         "base_holes",
         "eq",
         "ne",
         "0",
-    )?;
-    d.suppress_when(
-        "screw",
-        screw,
-        "Screw hole cut",
+        &[("magnet", magnet, "Magnet pocket cut")],
+    );
+    toggles.extend(switched_by(
         "base_holes",
         "lt",
         "ge",
         "2",
-    )?;
+        &[("screw", screw, "Screw hole cut")],
+    ));
+    toggles.extend(switched_by(
+        "scoop",
+        "eq",
+        "ne",
+        "0",
+        &[
+            ("scoop", scoop, "Scoop"),
+            ("scoopgrid", scoop_grid, "Scoop grid"),
+        ],
+    ));
+    toggles.extend(switched_by(
+        "label_shelf",
+        "eq",
+        "ne",
+        "0",
+        &[
+            ("shelf", shelf, "Label shelf"),
+            ("shelfgrid", shelf_grid, "Label shelf grid"),
+        ],
+    ));
+    let mut lip_ids: Vec<(&str, u64, &str)> = vec![("lipslab", lip_slab, "Lip slab")];
+    for (i, (name, feature)) in lip_cuts.iter().enumerate() {
+        lip_ids.push((["lipa", "lipb", "lipc", "lipd", "lipe"][i], *feature, name));
+    }
+    toggles.extend(switched_by("stacking_lip", "eq", "ne", "0", &lip_ids));
+    d.toggles(&toggles)?;
 
     // The rules govern later edits; they do not reach back and apply
     // themselves, so the starting state is ours to set.
-    let mut off = Vec::new();
+    let mut off: Vec<&str> = Vec::new();
     if b.base_holes < 1 {
         off.push("Magnet pocket cut");
     }
     if b.base_holes < 2 {
         off.push("Screw hole cut");
+    }
+    if !b.scoop {
+        off.extend(["Scoop", "Scoop grid"]);
+    }
+    if !b.label_shelf {
+        off.extend(["Label shelf", "Label shelf grid"]);
+    }
+    if b.stacking_lip == 0 {
+        off.push("Lip slab");
+        off.extend(lip_cuts.iter().map(|(name, _)| *name));
     }
     d.suppress_now(&off)?;
 

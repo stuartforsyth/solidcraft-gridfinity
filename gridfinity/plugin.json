@@ -10,7 +10,9 @@
       "parameters.add",
       "sketch.create",
       "sketch.rectangle.rounded",
+      "sketch.arc.center_point",
       "sketch.circle.center",
+      "sketch.line",
       "sketch.pattern.rectangular",
       "sketch.finish",
       "solid.extrude",
@@ -25,6 +27,7 @@
       {
         "name": "bin",
         "effect": "edit",
+        "job": true,
         "input_schema": {
           "type": "object",
           "x-solidcraft-field-order": "declared",
@@ -59,6 +62,24 @@
               "type": "number", "title": "Wall thickness", "default": 1.2,
               "minimum": 0.4, "maximum": 4, "unit": "mm"
             },
+            "stacking_lip": {
+              "type": "integer", "title": "Stacking lip", "default": 1,
+              "x-solidcraft-section": "Rim",
+              "description": "The lip another bin's feet sit in. It does not make the bin taller: it is formed inside the same envelope.",
+              "oneOf": [
+                {"const": 0, "title": "None"},
+                {"const": 1, "title": "Stacking"}
+              ]
+            },
+            "scoop": {
+              "type": "boolean", "title": "Scoop", "default": false,
+              "x-solidcraft-section": "Inside the compartments",
+              "description": "A curved ramp at the front of each compartment, so small parts slide out."
+            },
+            "label_shelf": {
+              "type": "boolean", "title": "Label shelf", "default": false,
+              "description": "A shelf along the back of each compartment with a 45 degree underside, so it prints without support."
+            },
             "base_holes": {
               "type": "integer", "title": "Base holes", "default": 2,
               "x-solidcraft-section": "Base",
@@ -85,6 +106,6 @@
         "slots": [{"kind": "menu", "name": "Bin"}]
       }
     ],
-    "limits": {"fuel": 1000000000, "memory_mib": 32, "deadline_ms": 10000}
+    "limits": {"fuel": 1000000000, "memory_mib": 32, "deadline_ms": 30000}
   }
 }

@@ -228,31 +228,74 @@ impl<'r, R: Runner> Design<'r, R> {
     /// suppress the feature permanently. `drive_parameter` is no use here at
     /// all — it only fires on configuration activation, not on a parameter
     /// change — which is why nothing else may depend on a toggle.
-    #[allow(clippy::too_many_arguments)]
-    pub fn suppress_when(
-        &mut self,
-        id: &str,
-        feature: u64,
-        name: &str,
-        param: &str,
-        off_op: &str,
-        on_op: &str,
-        threshold: &str,
-    ) -> Result<(), String> {
-        self.cmd("config.column", json!({"feature": name}))?;
+    pub fn toggles(&mut self, toggles: &[Toggle]) -> Result<(), String> {
+        for t in toggles {
+            self.cmd("config.column", json!({"feature": t.feature_name}))?;
+        }
+        let rules: Vec<Value> = toggles
+            .iter()
+            .flat_map(|t| {
+                let off = json!({
+                    "id": format!("{}-off", t.id),
+                    "name": format!("No {} below {} {}", t.feature_name, t.param, t.threshold),
+                    "condition": {"type": "parameter", "parameter": t.param,
+                                  "operator": t.off_op, "expression": t.threshold},
+                    "effect": {"type": "drive_suppression", "feature": t.feature, "value": true},
+                });
+                let on = json!({
+                    "id": format!("{}-on", t.id),
+                    "name": format!("{} from {} {}", t.feature_name, t.param, t.threshold),
+                    "condition": {"type": "parameter", "parameter": t.param,
+                                  "operator": t.on_op, "expression": t.threshold},
+                    "effect": {"type": "drive_suppression", "feature": t.feature, "value": false},
+                });
+                [off, on]
+            })
+            .collect();
+        // One call for every rule: the host checks the whole table once, and it
+        // keeps the run well inside its 256 host calls.
+        self.cmd("config.rule", json!({"rules": rules}))?;
+        Ok(())
+    }
+
+    /// Start a sketch on YZ, whose x is world Y and whose y is world Z.
+    /// Used for the profiles that are swept across a compartment rather than
+    /// stamped on the grid: the scoop and the label shelf.
+    pub fn sketch_yz(&mut self, name: &str, offset: &str) -> Result<(), String> {
         self.cmd(
-            "config.rule",
-            json!({"rules": [
-                {"id": format!("{id}-off"), "name": format!("No {name} below {param} {threshold}"),
-                 "condition": {"type": "parameter", "parameter": param,
-                               "operator": off_op, "expression": threshold},
-                 "effect": {"type": "drive_suppression", "feature": feature, "value": true}},
-                {"id": format!("{id}-on"), "name": format!("{name} from {param} {threshold}"),
-                 "condition": {"type": "parameter", "parameter": param,
-                               "operator": on_op, "expression": threshold},
-                 "effect": {"type": "drive_suppression", "feature": feature, "value": false}},
-            ]}),
+            "sketch.create",
+            json!({"plane": "YZ", "offset": offset, "name": name}),
         )?;
+        Ok(())
+    }
+
+    /// A polyline. Each point is `["x expr", "y expr"]`, or the id of a point
+    /// another curve already made (`"l1.end"`), which is how a profile closes
+    /// onto itself without repeating a coordinate.
+    pub fn line(&mut self, points: Value, closed: bool, ids: Option<Value>) -> Result<(), String> {
+        let mut args = json!({"points": points});
+        let map = args.as_object_mut().expect("object");
+        if closed {
+            map.insert("closed".into(), json!(true));
+        }
+        if let Some(ids) = ids {
+            map.insert("ids".into(), ids);
+        }
+        self.cmd("sketch.line", args)?;
+        Ok(())
+    }
+
+    /// An arc by centre, start and end, counter-clockwise.
+    pub fn arc(&mut self, center: Value, start: Value, end: Value) -> Result<(), String> {
+        self.cmd(
+            "sketch.arc.center_point",
+            json!({"center": center, "start": start, "end": end}),
+        )?;
+        Ok(())
+    }
+
+    pub fn finish_sketch(&mut self) -> Result<(), String> {
+        self.cmd("sketch.finish", json!({}))?;
         Ok(())
     }
 
@@ -284,6 +327,44 @@ impl<'r, R: Runner> Design<'r, R> {
         self.cmd("view.fit", json!({}))?;
         Ok(())
     }
+}
+
+/// One feature's visibility, tied to a parameter.
+///
+/// Always a **pair** of rules: `drive_suppression` applies while its condition
+/// holds and is never reverted when the condition stops, so a single rule would
+/// suppress the feature permanently.
+pub struct Toggle<'a> {
+    pub id: &'a str,
+    pub feature: u64,
+    pub feature_name: &'a str,
+    pub param: &'a str,
+    /// The comparison that turns the feature OFF, and its complement.
+    pub off_op: &'a str,
+    pub on_op: &'a str,
+    pub threshold: &'a str,
+}
+
+/// Everything that follows the same on/off parameter, as a pair of rules each.
+pub fn switched_by<'a>(
+    param: &'a str,
+    off_op: &'a str,
+    on_op: &'a str,
+    threshold: &'a str,
+    features: &[(&'a str, u64, &'a str)],
+) -> Vec<Toggle<'a>> {
+    features
+        .iter()
+        .map(|(id, feature, feature_name)| Toggle {
+            id,
+            feature: *feature,
+            feature_name,
+            param,
+            off_op,
+            on_op,
+            threshold,
+        })
+        .collect()
 }
 
 #[derive(Clone, Copy)]

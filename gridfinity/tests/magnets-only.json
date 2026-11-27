@@ -1,9 +1,25 @@
 {
   "entry": "bin",
-  "params": {"grid_x": 3, "grid_y": 2, "grid_z": 6, "div_x": 2, "div_y": 2, "base_holes": 1},
+  "params": {
+    "grid_x": 3,
+    "grid_y": 2,
+    "grid_z": 6,
+    "div_x": 2,
+    "div_y": 2,
+    "base_holes": 1
+  },
   "expect": {
-    "reply": {"result": {"cells": 6}},
-    "model": {"body_count": 1, "total": {"volume_mm3": 92281.190291653}},
-    "tolerance": 1e-9
+    "reply": {
+      "result": {
+        "cells": 6
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 92885.881104372
+      }
+    },
+    "tolerance": 1e-09
   }
 }
