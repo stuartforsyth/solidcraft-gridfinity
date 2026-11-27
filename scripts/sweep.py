@@ -87,6 +87,30 @@ def lip_volume(bx: float, by: float, dx: int, dy: int,
     return region * dx * dy * (comp_w * comp_d - K * INSIDE_R ** 2) - socket
 
 
+# Baseplate — every number MEASURED (spec/DIMENSIONS.md 7.1). Outer 42n exactly
+# with no clearance; the pocket opens to the full 42, so the ridges between
+# cells are knife edges and the plate's outer radius IS the pocket's top radius.
+PLATE_C1, PLATE_WALL, PLATE_C2 = 0.7, 1.8, 2.15
+PLATE_H = PLATE_C1 + PLATE_WALL + PLATE_C2
+PLATE_R = 4.0
+
+
+def expected_baseplate(gx: int, gy: int) -> tuple[float, tuple[float, float, float]]:
+    px, py = gx * PITCH, gy * PITCH
+
+    def area(i: float) -> float:
+        return (PITCH - 2 * i) ** 2 - K * (PLATE_R - i) ** 2
+
+    def seg(i0: float, i1: float, h: float) -> float:
+        return h * (area(i0) + 4 * area((i0 + i1) / 2) + area(i1)) / 6
+
+    i_mid, i_bot = PLATE_C2, PLATE_C2 + PLATE_C1
+    pocket = (seg(i_bot, i_mid, PLATE_C1) + seg(i_mid, i_mid, PLATE_WALL)
+              + seg(i_mid, 0.0, PLATE_C2))
+    slab = (px * py - K * PLATE_R ** 2) * PLATE_H
+    return slab - gx * gy * pocket, (px, py, PLATE_H)
+
+
 SCOOP_R = 21.0            # DIMENSIONS §6, scoop radius
 SHELF_W, SHELF_T = 12.0, 1.2   # DIMENSIONS §6, label shelf
 
@@ -216,6 +240,32 @@ def measure(cli: str, design: str, params: dict[str, int], workdir: str,
         return json.load(fh)
 
 
+def sweep_baseplate(a, m: int) -> int:
+    cases = [(x, 1) for x in range(1, m + 1)]
+    cases += [(1, y) for y in range(2, m + 1)]
+    cases += [(3, 2), (m, m)]
+    failures = 0
+    with tempfile.TemporaryDirectory() as workdir:
+        for gx, gy in cases:
+            want_v, (px, py, ph) = expected_baseplate(gx, gy)
+            t0 = time.monotonic()
+            got = measure(a.cli, a.design, {"grid_x": gx, "grid_y": gy}, workdir, a.timeout)
+            secs = time.monotonic() - t0
+            if "error" in got:
+                print(f"FAIL baseplate {gx}x{gy:<3} {secs:6.1f}s  {got['error'][0]}")
+                failures += 1
+                continue
+            bodies, have_v = got.get("body_count"), got.get("total", {}).get("volume_mm3")
+            rel = abs(have_v - want_v) / want_v
+            ok = rel <= a.tol and bodies == 1
+            print(f"{'pass' if ok else 'FAIL'} baseplate {gx}x{gy:<3} {secs:6.1f}s  "
+                  f"bodies {bodies}  {have_v:12.4f} mm3  expected {want_v:12.4f}  "
+                  f"rel {rel:.2e}  ({px:g} x {py:g} x {ph:g})")
+            failures += not ok
+    print(f"\n{len(cases) - failures}/{len(cases)} passed")
+    return 1 if failures else 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -225,12 +275,16 @@ def main() -> int:
     ap.add_argument("--cli", default=os.environ.get("SOLIDCRAFT_CLI")
                     or shutil.which("solidcraft-cli") or "solidcraft-cli")
     ap.add_argument("--tol", type=float, default=1e-6, help="relative tolerance (default 1e-6)")
+    ap.add_argument("--kind", choices=("bin", "baseplate"), default="bin",
+                    help="which family the design is (default bin)")
     ap.add_argument("--timeout", type=float, default=120.0,
                     help="seconds one case may take before it counts as failed "
                          "(default 120; a rebuild slower than this is a defect)")
     a = ap.parse_args()
 
     m = a.max
+    if a.kind == "baseplate":
+        return sweep_baseplate(a, m)
     # (grid_x, grid_y, grid_z, div_x, div_y, base_holes)
     cases = [(x, 1, 3, 1, 1, 2) for x in range(1, m + 1)]
     cases += [(1, y, 3, 1, 1, 2) for y in range(2, m + 1)]

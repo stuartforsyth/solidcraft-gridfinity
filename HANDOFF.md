@@ -387,7 +387,7 @@ MCP tool so Claude Code can drive it.
 | scoop/shelf meeting each other in a shallow compartment | ⬜ the harness refuses such a case; the plugin will need a real clamp |
 | stacking lip | ✅ built — see §6b |
 | ~~stacking lip (old note)~~ | ✅ built — and cheaper than expected: its mating cavity is the foot profile exactly (0.8 / 1.8 / 2.15), so it derives from `foot_c1`/`foot_wall`/`foot_c2` with no new constants, and it does not change the bin's height |
-| `reference/baseplate-3x2.sc` | ⬜ not started, **no longer blocked** — profile is 0.7 / 1.8 / 2.15, pocket opens to the full 42.00 (knife-edge ridges), outer `42n`, total 4.65 |
+| `reference/baseplate-3x2.sc` | ✅ built — 9 features, 9/9 on the sweep |
 
 ## 6b. The stacking lip — ✅ BUILT 2026-11-27
 
@@ -465,6 +465,56 @@ pass 2x1x3 div 2x1 h2 scoop shelf LIP  33953.1489 mm3   rel 9.64e-12
 
 `sweep.py` still refuses a case where the scoop and shelf would meet across a
 shallow compartment — that guard is about the two of them, not the lip.
+
+## 6c. The baseplate — ✅ BUILT 2026-11-28
+
+Nine features, and far simpler than the bin because §7.1 had already settled
+every number. A slab (`42n` exactly, r 4.0, 4.65 tall), one pocket cut as three
+tapered rounded rectangles — the foot profile inverted, 0.7 / 1.8 / 2.15 — then
+`solid.pattern.rectangular` with `count1: "grid_x"`.
+
+The radii fall out of the chamfers again (§7.5): `4.00 − 2.15 = 1.85`,
+`1.85 − 0.70 = 1.15`, which is exactly the written source's `BASEPLATE_VERTICAL_RADIUS` and
+`BASEPLATE_BOTTOM_RADIUS`. Nothing needed its own number.
+
+The pocket opens to the **full 42**, so the ridges are genuine knife edges, as
+measured. That was the one thing I expected to give the kernel trouble and it
+did not — no land needed, unlike the lip.
+
+```
+pass baseplate 1x1   1227.6027 mm3   rel 3.43e-14
+pass baseplate 4x1   5102.0074 mm3   rel 3.39e-14
+pass baseplate 3x2   7684.9439 mm3   rel 3.54e-14
+pass baseplate 4x4  20599.6262 mm3   rel 2.81e-14
+9/9 passed
+```
+
+`scripts/sweep.py --kind baseplate` drives it; the bin and the baseplate share
+one harness.
+
+## 6d. Phase 0 is complete
+
+Both exit criteria are met. `reference/bin-2x1x3.sc` (35 features) and
+`reference/baseplate-3x2.sc` (9 features) are hand-built, fully parametric, with
+**no edge or face picks anywhere**, and every expectation computed from the spec
+rather than captured from the model.
+
+| | |
+|---|---|
+| bin sweep | **44/44** — grid 1×1→6×6, heights 2–12, compartments to 4×1 and 2×3, three hole styles, scoop, label shelf, stacking lip, all combinations |
+| baseplate sweep | **9/9** — grid 1×1→4×4 |
+
+### What is deliberately still open
+
+| | |
+|---|---|
+| printable slit (`base_holes` 3) | a slot and a square as two more extrude-cuts |
+| thin lip style | two stages suppressed plus two rule pairs (§6b) |
+| scoop and shelf meeting each other in a shallow compartment | the harness refuses such a case; needs a real clamp |
+| magnet / screw-together / weighted / skeletonised baseplates | Phase 3 proper |
+| drawer-fit baseplate sizing (`distance_x`/`fit_x`) | Phase 3 |
+
+None of it is blocked or uncertain. **Phase 1 can start.**
 
 ## 7. Then follow PLAN.md §6
 
