@@ -44,6 +44,14 @@ move with the grid, so the cap does not exist here.
   — order it correctly instead. Expect a benign warning on the first foot
   feature: *"the joined piece doesn't touch `Bin`"* — the wall and flare close
   the gap.
+- **`drive_parameter` is unusable here. Only `drive_suppression` works.** A
+  `drive_parameter` rule does **not** fire on `parameters.change` — it fires only
+  on `config.activate`. Since this project's whole premise is "the parameters
+  table edits the model", no feature's *dimensions* may depend on a toggle.
+  Every optional feature must therefore be **geometry that can be suppressed as
+  a unit**, added after everything it would otherwise have changed. Tested
+  directly: `stacking_lip` 1→0 left the driven `lip_h` at 7.7; `config.activate`
+  then set it to 0.
 - **Every boolean toggle needs a RULE PAIR, not one rule.** `config.rule`'s
   `drive_suppression` applies while its condition holds and is *not* reverted
   when it stops holding. Emit `X eq <off>` → suppress true **and**
@@ -123,6 +131,8 @@ move with the grid, so the cap does not exist here.
   devShell. Hence `flake.nix` + `.envrc` here; `nix develop` or direnv for
   `wasm-tools`. The flake locks to the fleet's exact nixpkgs rev.
 - `gh` is authenticated as `stuartforsyth`.
+- `config.activate` returns a `trace` listing every rule and whether it
+  `matched` — the best debugging surface the configuration system has.
 - `min()` and friends work in parameter expressions — used to clamp the scoop
   and label shelf to what the interior height allows.
 - `timeline.redefine` cannot redefine a sketch (`sketch.create does not make a

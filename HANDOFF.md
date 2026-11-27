@@ -384,8 +384,37 @@ MCP tool so Claude Code can drive it.
 | 0d base holes | ✅ as extrude-cuts; **the printable slit (`base_holes` 3) is not built** — 0/1/2 are |
 | 0e compartments, scoop, label shelf | ✅ |
 | scoop/shelf collision in a shallow compartment | ⬜ the harness refuses such a case; the plugin will need a real clamp |
-| stacking lip | ⬜ not started, but **no longer blocked** — and cheaper than expected: its mating cavity is the foot profile exactly (0.8 / 1.8 / 2.15), so it derives from `foot_c1`/`foot_wall`/`foot_c2` with no new constants, and it does not change the bin's height |
+| stacking lip | ⬜ not started; **unblocked, designed, not built** — see below |
+| ~~stacking lip (old note)~~ | ⬜ **no longer blocked** — and cheaper than expected: its mating cavity is the foot profile exactly (0.8 / 1.8 / 2.15), so it derives from `foot_c1`/`foot_wall`/`foot_c2` with no new constants, and it does not change the bin's height |
 | `reference/baseplate-3x2.sc` | ⬜ not started, **no longer blocked** — profile is 0.7 / 1.8 / 2.15, pocket opens to the full 42.00 (knife-edge ridges), outer `42n`, total 4.65 |
+
+## 6b. The stacking lip: measured, designed, not yet built
+
+Everything needed is known. What it needs, in order:
+
+1. **`drive_parameter` is out.** The obvious design — let the lip toggle drive
+   `lip_h`, and have the compartment cut start at `body_h - lip_h` — **does not
+   work**. A `drive_parameter` rule does not fire on `parameters.change`, only on
+   `config.activate` (tested: `stacking_lip` 1→0 left `lip_h` at 7.7; activating
+   a row then set it to 0). So no feature's dimensions may depend on a toggle.
+2. **Therefore the lip is a JOIN, added after the interior is finished**, and
+   suppressed as a unit. The compartment cut keeps running rim-to-floor and
+   never learns the lip exists. Shape:
+   - join a slab over the outer outline from `body_h - 7.70` to `body_h`,
+     refilling the top of the interior;
+   - cut the socket back out in five steps, insets from the outer wall:
+     2.15 taper (0 → 2.15), 1.8 vertical, 0.8 taper (2.15 → 2.95), 1.2 vertical,
+     1.75 taper (2.95 → wall).
+   Twelve features (six sketches, six solids), 24 rules. All of it the
+   tapered-rounded-rect technique already proven on the foot, and the feature
+   count does not move with the grid.
+3. **The thin style** is the same shape with 0.75 / 1.8 / 1.95 and a max inset
+   of 1.95, so it is the same six features with different expressions — a
+   parameter, not a second code path.
+4. **A height correction comes with it.** Measurement says total external height
+   is `7n + 4.85`, but the model currently builds `body_h = grid_z*unit_h`, i.e.
+   4.85 mm short. Fix `body_h` first; everything downstream follows, which is
+   the point of the parametric design. The sweep's expectations change with it.
 
 ## 7. Then follow PLAN.md §6
 
