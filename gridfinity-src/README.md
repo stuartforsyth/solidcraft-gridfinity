@@ -19,6 +19,23 @@ src/rules.rs       config.rule emission for the boolean toggles
 
 Nothing here yet — Phase 1 of [../PLAN.md](../PLAN.md).
 
+## Dependency versions that are not negotiable
+
+```toml
+wit-bindgen = "0.63"    # NOT 0.46
+```
+
+`0.46` is what the prior art uses and it **cannot parse SolidCraft's 0.2 WIT**:
+it bundles wit-parser 0.239, which rejects `series-1` in `color-role`
+(`invalid character in identifier '1'`). 0.63 bundles wit-parser 0.262, which
+accepts it. `color-role` is declared in `interface types`, which the
+`command-plugin` world uses, so it cannot be trimmed out of the vendored WIT.
+Verified 2026-11-27 by building a throwaway component both ways.
+
+Build the core module for `wasm32-unknown-unknown` — **never** a WASI target —
+then `wasm-tools component new`. `wasm-tools` comes from this repo's devShell
+(`nix develop`, or automatically via direnv).
+
 ## Why the split is this way
 
 - **`spec.rs` holds constants and nothing else** so the spec of record

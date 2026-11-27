@@ -9,26 +9,66 @@ Steps 1–3 are setup. **Step 4 is the one that decides whether the plan survive
 
 ---
 
-## 1. Toolchain — nothing builds without this (~10 min)
+## 1. Toolchain — ✅ DONE 2026-11-27, verified end to end
 
-Checked on this machine 2026-11-27: `rustup` is installed but has **no default
-toolchain**, there is **no `wasm32-unknown-unknown` target**, and **`wasm-tools`
-is missing**. `zip` is also absent, which is why `build.sh` will use Python's
-`shutil.make_archive` instead.
+**Nothing needed adding to `~/nixos-dotfiles`.** That config already carries
+`rustup` and `direnv`/`nix-direnv` in `capability/devtools.nix`, and
+`stuart-gaming` already has `cap-devtools`. Its own doctrine
+(`docs/direnv-and-devshells.md` §3) puts system-wide toolchains there and
+*"any tool only that project needs"* in the project's own devShell — so
+`wasm-tools` went in this repo's `flake.nix`, not the fleet config.
+
+What was done:
 
 ```sh
-rustup default stable
+rustup default stable                      # 1.100.0 — rustup toolchains run fine on NixOS
 rustup target add wasm32-unknown-unknown
-cargo install wasm-tools
+# flake.nix + .envrc committed here; wasm-tools 1.249.0 from the devShell
+direnv allow
 ```
 
-Verify:
+The project flake pins `github:NixOS/nixpkgs/nixos-26.05` and locked to rev
+`0dc498bfe49b` — byte-identical to the fleet's own lock, so the devShell shares
+the fleet's store paths rather than fetching a second nixpkgs.
 
-```sh
-cargo --version && wasm-tools --version
-rustup target list --installed | grep wasm32-unknown-unknown
-solidcraft-cli plugin check --help     # already present, part of SolidCraft
+### ⚠️ wit-bindgen must be 0.63+, not 0.46
+
+Found by smoke-testing the chain before trusting it. The prior art
+(`haashimrehan/solidcraft-gridfinity`) uses `wit-bindgen = "0.46"`, which
+**cannot parse SolidCraft's 0.2 WIT at all**:
+
 ```
+invalid character in identifier '1'
+  --> wit/plugin.wit:44:52
+   |  enum color-role { accent, ok, warn, danger, dim, series-1, series-2, … }
+```
+
+It is not a bug in the WIT — `wasm-tools` 1.249.0 parses it happily. wit-bindgen
+0.46 bundles **wit-parser 0.239**, which predates the grammar allowing a digit
+after a hyphen; **0.63 bundles wit-parser 0.262**, which accepts it. The prior
+art never hit this because the 0.1 WIT has no `ui` interface and so no
+`color-role`.
+
+`color-role` lives in `interface types`, which `command-plugin` uses, so it
+cannot be trimmed away. **Pin `wit-bindgen = "0.63"` in `gridfinity-src/Cargo.toml`
+and do not copy 0.46 from the prior art.**
+
+### What the smoke test proved
+
+A throwaway plugin (`solid.box` behind one entry) built against the pinned
+0.49.1 WIT and run through the real host:
+
+```
+smoke 0.1.0 (command plugin): 0 error(s), 1 warning(s)   # the warning was the folder name
+entry   smoke.plate (command; fields: size)
+pass  default (plate), 63 ms
+smoke 0.1.0: 1 passed, 0 failed, 0 skipped
+```
+
+So rustup 1.100.0 → `wasm32-unknown-unknown` → wit-bindgen 0.63 → the pinned WIT
+→ `wasm-tools component new` → `plugin check` → `plugin test` all work, and the
+plugin really executed a command and produced a 4,800 mm³ body. Phase 1 is
+mechanical from here.
 
 ## 2. Start SolidCraft so the work is visible (~1 min)
 

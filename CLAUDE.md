@@ -79,8 +79,21 @@ per-cell features with a cell cap and the dialog as the only editor.
 - `solidcraft-cli run <design.sc> --param NAME=EXPR` (repeatable) and
   `solidcraft-cli eval` are the parametric sweep harness — `plugin test` runs an
   entry and measures once, and cannot drive parameters afterwards.
-- As of 2026-11-27 this machine had **no default Rust toolchain**, no
-  `wasm32-unknown-unknown` target and no `wasm-tools`. See HANDOFF.md step 2.
+- **Toolchain is in and verified end to end (2026-11-27):** rustup stable
+  1.100.0 with `wasm32-unknown-unknown`, `wasm-tools` 1.249.0 from this repo's
+  devShell. A throwaway plugin built against the pinned WIT passed
+  `plugin check` with 0 errors and `plugin test` with a measured 4,800 mm³ body.
+- **`wit-bindgen` must be 0.63+.** The prior art's `0.46` bundles wit-parser
+  0.239, which **cannot parse SolidCraft's 0.2 WIT**: `color-role` in
+  `interface types` has `series-1`, and a digit after a hyphen only became legal
+  later. 0.63 bundles wit-parser 0.262 and accepts it. Not a WIT bug —
+  `wasm-tools` 1.249.0 parses the same file fine. `color-role` is in `types`,
+  which `command-plugin` uses, so it cannot be trimmed out.
+- **NixOS:** nothing was added to `~/nixos-dotfiles`. It already has `rustup`
+  and `direnv`/`nix-direnv` in `capability/devtools.nix`, and its doctrine
+  (`docs/direnv-and-devshells.md` §3) puts project-only tools in the project's
+  devShell. Hence `flake.nix` + `.envrc` here; `nix develop` or direnv for
+  `wasm-tools`. The flake locks to the fleet's exact nixpkgs rev.
 - `gh` is authenticated as `stuartforsyth`.
 
 ## Open questions

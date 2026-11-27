@@ -25,3 +25,6 @@ reference/skadis/*
 *.swp
 .idea/
 .vscode/
+
+# direnv/nix
+.direnv/

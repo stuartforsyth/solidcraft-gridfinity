@@ -52,7 +52,16 @@ scripts/         bake-wit.sh — pin the WIT to the running app's build
 ## Build (once Phase 1 exists)
 
 Needs Rust with the `wasm32-unknown-unknown` target, `wasm-tools`, and
-SolidCraft's `solidcraft-cli`. See [HANDOFF.md](HANDOFF.md) step 2.
+SolidCraft's `solidcraft-cli`.
+
+On Nix, `flake.nix` provides `wasm-tools`; `direnv allow` once and it is on your
+`PATH` in this folder, or use `nix develop`. The Rust toolchain comes from
+`rustup` (`rustup default stable && rustup target add wasm32-unknown-unknown`) —
+deliberately not from the flake, since the wasm target has to be added through
+rustup regardless.
+
+**`wit-bindgen` must be 0.63 or newer**; 0.46 cannot parse SolidCraft's 0.2 WIT.
+See [HANDOFF.md](HANDOFF.md) step 1.
 
 ```sh
 ./build.sh                                  # -> dist/gridfinity/ and the .zip
