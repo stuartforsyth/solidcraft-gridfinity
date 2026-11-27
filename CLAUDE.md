@@ -100,11 +100,23 @@ move with the grid, so the cap does not exist here.
 
 ## Environment facts worth not rediscovering
 
-- Built against SolidCraft **0.49.1**, commit `7b2bd2be…`, `craft:plugin@0.2.0`.
+- Built against SolidCraft **0.51.1**, commit `6ee89ced…`, `craft:plugin@0.2.0`.
   The installed build advertises `commands@0.1/0.2`, `forms@0.1/0.2`,
   `ui@0.1/0.2`, `storage@0.1/0.2`, `dialog@0.1`, `formats@0.1/0.2`,
   `evaluate@0.1/0.2`.
-- The WIT on the solidcraft repo's `main` **already differs** from 0.49.1's. A
+- **The 0.49.1 → 0.51.1 upgrade (2026-11-28) was additive and cost nothing.**
+  Re-pinned, rebuilt, and everything still green: 11 plugin cases, bin sweep
+  44/44, baseplate sweep 13/13, `plugin check` clean. The WIT gained
+  `user-storage@0.1` (per-user JSON settings outside designs — `command-plugin`
+  now imports it), a read-only `folders@0.1`, and `importer-dialog-plugin`;
+  `dialog-provider.update-fields` is now documented as a **`dialog_hook`**
+  returning per-field `visible`/`enabled`/`choices`/`default`/`value`/`hint`
+  patches, which is the Phase 4 UX surface. Nothing was removed or renamed.
+- **The engine got roughly 2.5× faster.** The `plugin test` suite went 3 min →
+  58 s and `big-grid` (6×6×6) 75 s → 27.6 s on the same machine. So the
+  handoff's advice to trim `big-grid` for routine runs is no longer needed.
+- The WIT on the solidcraft repo's `main` **already differs** from the
+  release's. A
   component built against the wrong one is refused at load. Always
   `scripts/bake-wit.sh` — it self-detects the installed build (pass
   `SOLIDCRAFT_CLI=` if the CLI is not on `PATH`).

@@ -3,6 +3,12 @@
 **Last worked: 2026-11-28. Phase 1 complete.** The plugin builds, installs, and
 makes both bins and baseplates as editable parametric models.
 
+**Re-verified against SolidCraft 0.51.1 on 2026-11-28** (up from 0.49.1): WIT
+re-pinned, rebuilt, all green. The upgrade was additive — see `CLAUDE.md`
+*Environment facts*. `drive_parameter` is **still** broken on
+`parameters.change`, re-tested directly, so every design decision that worked
+around it stands.
+
 - [PLAN.md](PLAN.md) — the design and the phases
 - [FINDINGS.md](FINDINGS.md) — **read before writing plugin code.** Platform
   behaviour that is not in the docs, and some that contradicts them
@@ -23,9 +29,9 @@ direnv allow                               # or: nix develop
 solidcraft-cli plugin test gridfinity --require-cases
 ```
 
-Installed version is **0.2.1**. After any rebuild the content hash changes, so
-reinstall from `dist/` through **Preferences › Plugins** — a plugin cannot be
-installed headlessly, by design.
+Installed plugin version is **0.2.1**, against SolidCraft **0.51.1**. After any
+rebuild the content hash changes, so reinstall from `dist/` through
+**Preferences › Plugins** — a plugin cannot be installed headlessly, by design.
 
 The sweep that guards the reference designs:
 
@@ -43,7 +49,7 @@ scripts/sweep.py reference/baseplate-3x2.sc --kind baseplate
 | `gridfinity.bin` | body, feet, compartments, magnet and screw holes, scoop, label shelf, stacking lip |
 | `gridfinity.baseplate` | slab at `42n` exactly, one pocket patterned across the grid |
 | tests | 16 native, 11 plugin cases, clippy clean |
-| references | `bin-2x1x3.sc` 44/44 on the sweep, `baseplate-3x2.sc` 9/9 |
+| references | `bin-2x1x3.sc` 44/44 on the sweep, `baseplate-3x2.sc` 13/13 |
 | spec | every §7 conflict resolved **by measuring real models**, not by reading |
 
 ---
@@ -108,9 +114,9 @@ multi-object support: beyond prefixing ~75 expressions, **configuration rule
 ids must be unique per design too**, so a second bin's `magnet-off` would
 collide with the first's.
 
-The iteration loop is slow enough to be worth fixing first: `build.sh` plus
-`plugin test` is about three minutes, and `big-grid` alone is 75 s of it. Trim
-that case to 4×4 for routine runs and keep 6×6 for pre-release.
+~~The iteration loop is slow enough to be worth fixing first.~~ **0.51.1 fixed
+it for us:** `plugin test` is 58 s, with `big-grid` 27.6 s of that. Leave the
+6×6 case alone.
 
 ### 4. Then PLAN.md §6
 

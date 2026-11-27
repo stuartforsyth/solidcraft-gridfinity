@@ -4,7 +4,9 @@ Platform behaviour this project found the hard way, grouped by subsystem rather
 than by when it happened. Most of it is not in the documentation, and several
 items contradict a reasonable reading of it.
 
-Written against **SolidCraft 0.49.1**, commit `7b2bd2be`, `craft:plugin@0.2.0`.
+Written against **SolidCraft 0.49.1**, commit `7b2bd2be`, `craft:plugin@0.2.0`,
+and **re-verified against 0.51.1**, commit `6ee89ced`, on 2026-11-28: every
+finding below still holds.
 
 ---
 
@@ -29,7 +31,9 @@ suppresses a feature *permanently*. Every toggle needs a **pair**:
 **`drive_parameter` does not fire on `parameters.change` at all** — only on
 `config.activate`. Tested directly: a rule driving `lip_h` from `stacking_lip`
 left `lip_h` at 7.7 when the parameter changed, and set it to 0 only when a row
-was activated.
+was activated. **Re-tested on 0.51.1 with a two-parameter box** (`flag` drives
+`h`, box height is `h`): `run --param flag=0` moved `flag` to 0 and left `h` at
+10, volume unchanged at 1000 mm³. Still broken, so the rule below stands.
 
 > **Consequence, and it shapes everything:** if your premise is "the parameters
 > table edits the model", then **no feature's dimensions may depend on a
