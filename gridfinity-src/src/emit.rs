@@ -66,6 +66,24 @@ impl<'r, R: Runner> Design<'r, R> {
         self.runner.run(command, args)
     }
 
+    /// The user parameters the design already has.
+    ///
+    /// Parameters are design-wide, not per body, so a second Gridfinity object
+    /// in the same design would collide with the first on `pitch`, `grid_x` and
+    /// the rest. Checked up front so the run refuses cleanly instead of failing
+    /// part-built.
+    pub fn existing_parameters(&mut self) -> Result<Vec<String>, String> {
+        let reply = self.cmd("parameters.list", json!({"filter": "user"}))?;
+        Ok(reply["parameters"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|p| p["name"].as_str().map(str::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default())
+    }
+
     pub fn params(&mut self, params: &[Param]) -> Result<(), String> {
         for p in params {
             self.cmd(

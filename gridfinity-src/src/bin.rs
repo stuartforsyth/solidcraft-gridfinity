@@ -16,6 +16,7 @@ use serde_json::json;
 use crate::emit::{p, switched_by, Body, Design, Dir, Op, Param, Runner, Taper, MM, UNITLESS};
 use crate::params::Bin;
 use crate::spec;
+use crate::BuildError;
 
 fn n(v: f64) -> String {
     // Short, exact decimals: these land in the parameters table where a user
@@ -130,8 +131,10 @@ fn parameters(b: &Bin) -> Vec<Param> {
 }
 
 /// Builds the bin and returns what it made, for the entry's reply.
-pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), String> {
+pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildError> {
     let mut d = Design::new(runner);
+    let existing = d.existing_parameters()?;
+    crate::refuse_if_occupied(&existing)?;
     d.params(&parameters(b))?;
 
     // The body prism first: the feet need something to fuse to.

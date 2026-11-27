@@ -394,6 +394,30 @@ pass  compartments / default / no-holes / no-lip / refuse-narrow-compartments
 11 passed, 0 failed, 0 skipped
 ```
 
+### ⚠️ One Gridfinity object per design
+
+Parameters are **design-wide**, not per body, so a second object collides with
+the first on `pitch`, `grid_x` and the rest. Found by generating a baseplate and
+then a bin in the same design: it aborted part-built with
+`command parameters.add failed: there is already a parameter 'pitch'`.
+
+The plugin now reads `parameters.list` first and **refuses cleanly** with
+`unsupported`: *"this design already holds a Gridfinity object… Make the next
+one in a new design."* A clear refusal, not a fix.
+
+Supporting it properly means splitting the parameters in two:
+
+- the **true constants** — `pitch`, `unit_h`, `corner_r`, the foot and plate
+  profiles — are genuinely shared by every Gridfinity object in a design, so
+  add them only if absent;
+- everything **per object** — `grid_x`, `grid_z`, `div_*`, and all the derived
+  sizes — needs a prefix (`bin1_grid_x`), which means every expression that
+  names them needs it too.
+
+That second half is the work: expressions are built as string literals today,
+so prefixing wants a name helper threaded through all ~60 of them rather than a
+textual substitution, which would mangle `min(` and numeric literals.
+
 ### ⚠️ The entry is a long job, because 30 s is not enough
 
 A 6×6×6 bin took **33 s** and was stopped. `deadline_ms` tops out at 30,000

@@ -19,6 +19,38 @@ pub mod params;
 pub mod spec;
 
 pub use emit::{Recorder, Runner};
+
+/// Why a build stopped.
+#[derive(Debug)]
+pub enum BuildError {
+    /// A command failed; the host's own message is the useful one.
+    Host(String),
+    /// A valid request this plugin cannot carry out.
+    Unsupported(String),
+}
+
+impl From<String> for BuildError {
+    fn from(s: String) -> Self {
+        BuildError::Host(s)
+    }
+}
+
+/// Refuse a second Gridfinity object in one design.
+///
+/// Parameters are design-wide, so the second object would collide with the
+/// first on `pitch`, `grid_x` and everything else. Supporting it properly means
+/// sharing the true constants and giving each object its own prefix for the
+/// rest; until then, say so plainly rather than failing part-built.
+pub fn refuse_if_occupied(existing: &[String]) -> Result<(), BuildError> {
+    if existing.iter().any(|n| n == "pitch") {
+        return Err(BuildError::Unsupported(
+            "this design already holds a Gridfinity object, and its parameters are \
+             design-wide. Make the next one in a new design."
+                .into(),
+        ));
+    }
+    Ok(())
+}
 pub use params::{Baseplate, Bin, Invalid};
 
 use serde_json::Value;
@@ -91,7 +123,10 @@ mod guest {
                     "cells": cells, "commands": calls, "volume_mm3": volume,
                 })
                 .to_string()),
-                Err(text) => Err(host.failure.take().unwrap_or(PluginError::Trap(text))),
+                Err(BuildError::Unsupported(why)) => Err(PluginError::Unsupported(why)),
+                Err(BuildError::Host(text)) => {
+                    Err(host.failure.take().unwrap_or(PluginError::Trap(text)))
+                }
             }
         }
     }
@@ -312,6 +347,18 @@ mod tests {
             check("nope", &json!({})).expect_err("unknown entry").0,
             "entry"
         );
+    }
+
+    #[test]
+    fn a_second_object_in_one_design_is_refused_not_half_built() {
+        // Parameters are design-wide, so the second object would collide on
+        // `pitch`. Better to say so than to stop part-way through.
+        let err = refuse_if_occupied(&["pitch".to_owned()]).expect_err("should refuse");
+        match err {
+            BuildError::Unsupported(why) => assert!(why.contains("new design"), "{why}"),
+            other => panic!("wrong kind: {other:?}"),
+        }
+        refuse_if_occupied(&["something_else".to_owned()]).expect("an empty design is fine");
     }
 
     #[test]

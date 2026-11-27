@@ -12,6 +12,7 @@
 use crate::emit::{p, Body, Design, Op, Param, Runner, Taper, MM, UNITLESS};
 use crate::params::Baseplate;
 use crate::spec;
+use crate::BuildError;
 
 fn n(v: f64) -> String {
     format!("{v}")
@@ -44,8 +45,10 @@ fn parameters(b: &Baseplate) -> Vec<Param> {
     ]
 }
 
-pub fn build<R: Runner>(runner: &mut R, b: &Baseplate) -> Result<(u32, usize), String> {
+pub fn build<R: Runner>(runner: &mut R, b: &Baseplate) -> Result<(u32, usize), BuildError> {
     let mut d = Design::new(runner);
+    let existing = d.existing_parameters()?;
+    crate::refuse_if_occupied(&existing)?;
     d.params(&parameters(b))?;
 
     d.rrect(
