@@ -156,28 +156,139 @@ Also confirmed: the corner radii are **derived, not independent** — a 45° tap
 with `corner: "round"` grows 0.8 → 1.6 → 3.75 on its own, exactly matching spec
 (`spec/DIMENSIONS.md` §7.5 answered: yes, for the bin).
 
-## 5. The other three spikes — Phase 0c–0e (~3–5 h)
+## 5. The other spikes — 0c and 0d ✅ PASSED, 0e part done
 
-Each is independently useful and each kills a later surprise.
+### 0c — a parameter driving feature suppression ✅
 
-- **0c** `config.rule` with a `parameter` condition and a `drive_suppression`
-  effect, suppressing the lip from a `stacking_lip` parameter. Confirm
-  `parameters.change` flips it and rebuilds clean. (Features are addressed **by
-  id**, which comes back in each command's `FeatureResult.feature`.)
-- **0d** One hole sketch (4 circles) + `sketch.pattern.rectangular` with
-  expression counts + **one** `solid.hole` taking the sketch alone, with
-  `type: counterbore`, `cb_diameter`, `cb_depth` and `bridge: 0.2`. Confirm the
-  sketch pattern's **500-instance cap** counts as `grid_x*grid_y` and not
-  `4*grid_x*grid_y` (worst case is still 11×11 cells, so either is survivable —
-  but know which).
-- **0e** The compartment cut with `inside_r` rounded corners, plus the scoop and
-  label-shelf XZ profiles. Confirm **zero** edge or face picks are needed
-  anywhere, end to end.
+Works, with **two findings that change how the plugin must emit rules**.
 
-**Phase 0 exit:** `reference/bin-2x1x3.sc` and `reference/baseplate-3x2.sc`
-committed — hand-built, fully parametric, `closed: true`, volume checked, and
-surviving `grid_x` 1→6, `grid_z` 2→12 and every toggle. Save the `.sc` **and**
-re-export; exports go stale silently.
+**Rules need a configuration row first.** `config.rule` on a virgin design is
+refused outright:
+
+```
+invalid parameters for `config.rule`: rules require at least one configuration row
+```
+
+So the order is `config.column` (one per parameter and per suppressible
+feature) → `config.row` → `config.rule`.
+
+**`drive_suppression` is one-directional — every toggle needs a RULE PAIR.**
+A single rule "`base_holes == 0` → suppress" suppresses correctly, and then
+never un-suppresses: setting the parameter back left the feature suppressed,
+with no `switched` in the reply and the volume stuck at the no-holes value. The
+effect applies while its condition holds; it is not reverted when the condition
+stops holding. The fix is a second, complementary rule:
+
+| id | condition | effect |
+|---|---|---|
+| `holes-off` | `base_holes` **eq** `0` | suppress `Base holes` = **true** |
+| `holes-on`  | `base_holes` **ne** `0` | suppress `Base holes` = **false** |
+
+With the pair, both directions work: 69843.3002 mm³ / 60 faces with holes off,
+68980.3986 mm³ / 156 faces with them on. `parameters.change` reports
+`switched: [{feature, name, suppressed}]` when a rule fires — that is the
+signal to assert on in tests.
+
+### 0d — holes ✅, after the sweep caught a silent bug
+
+**`solid.hole` does not follow a parametric sketch pattern.** This is the most
+important finding of Phase 0 after the premise itself, and it was invisible
+until the sweep ran.
+
+A sketch of 4 circles patterned by `grid_x`/`grid_y` **does** follow — at
+`grid_x = 4` `sketch.inspect` shows all 16 circles, correctly placed, dof 0.
+But a `solid.hole` taking that sketch **captures its points when the feature is
+created** and never picks up the ones added later. The model stays `closed`,
+one body, plausible volume — it is simply **missing the magnet holes on most
+cells**. Exactly the failure mode `SOLIDCRAFT.md` §3 warns about: everything
+reports success.
+
+The sweep found it because every failing case was off by a whole number of
+holes:
+
+```
+FAIL 3x1x3  measured 36824.9128  expected 36393.4620   -> 4 holes missing
+FAIL 6x1x3  measured 73417.4836  expected 71691.6803   -> 16 holes missing
+FAIL 6x6x3  measured 405244.4417 expected 390575.1140  -> 136 holes missing
+```
+
+In every case exactly 8 holes were drilled — the 2×1 the feature was born with.
+A golden-file test would have been written from the broken model and passed
+forever.
+
+#### What to use instead
+
+| Route | Parametric? | Cost |
+|---|---|---|
+| Patterned sketch + one `solid.hole` | ❌ **silently stale** | 915 ms / 8 holes |
+| One `solid.hole` + `solid.pattern.rectangular` on the *feature* | ✅ correct | **9,360 ms** for 4 cells — far too slow |
+| Patterned sketch + `solid.extrude` `operation: cut` | ✅ **correct** | one fast feature |
+
+The third is the answer. Proven in isolation: a slab with one circle patterned
+by `grid_x`, cut by an extrude, measured 67418.4073 at `grid_x = 4` and
+101127.6110 at `grid_x = 6` — the "follows" values exactly, against 68989.2037
+and 104269.2037 if it had gone stale.
+
+**Rule for the plugin: anything whose count varies with a parameter is cut with
+`solid.extrude`, never drilled with `solid.hole`.**
+
+#### The slow route is not merely slow — it is unusable
+
+After the fix, the sweep passes **11/11** up to 6×1 and 1×6, each to ~1e-15.
+Then **6×6 (36 cells) did not finish in 600 seconds.** Four cells took 9.4 s
+in-app, so patterning the hole feature is badly superlinear. That is not a
+tuning problem to revisit later; it rules the approach out, and it is why the
+extrude-cut conversion has to happen before Phase 1 rather than after.
+
+`scripts/sweep.py` now takes `--timeout` (default 120 s), counts an overrun as
+a failure, carries on, and prints each case's elapsed time — a rebuild slower
+than a person will wait is a defect, and the harness should say so rather than
+crash. It previously died with an unhandled `TimeoutExpired`.
+
+The cost is that `solid.hole`'s conveniences — `type: counterbore`,
+`cb_diameter`/`cb_depth`, `bridge` — have to be rebuilt as separate sketch and
+extrude-cut pairs (magnet pocket, screw hole, bridging slot and square). More
+features, but each one is a single cheap cut over the whole grid, and all of
+them parametric. **Not yet done — this is the next job.**
+
+The reference design currently uses the *second* route (correct but slow) so
+that the rest of Phase 0 could be verified. Converting it to extrude-cuts is
+outstanding.
+
+### What `solid.hole` taught us anyway ✅
+
+A sketch of 4 circles at `(±mag_offset, ±mag_offset)` from the cell centre,
+`sketch.pattern.rectangular` with `count: "grid_x"` / `count2: "grid_y"`
+(8 profiles for 2×1, dof 0), then **one** `solid.hole` taking the sketch alone.
+Exact volume, and the hole count follows the grid.
+
+Worth keeping for the single-cell case, and two things the docs did not make
+obvious:
+
+- **`depth` on a counterbore is total from the face**, not additional beyond the
+  counterbore. `cb_depth: 2.4, depth: 6` gives a 2.4 mm pocket and a screw hole
+  bottoming at 6 mm — confirmed against arithmetic for both readings; the total
+  interpretation matched to 1e-12.
+- **`bridge` REMOVES material, it does not add it.** It cuts a slot then a
+  square below the counterbore floor, so the narrowing has endpoints on solid
+  material to bridge from. That is exactly Gridfinity's sequential bridging, and
+  it is visible in the render as a bar across each pocket. Measured −22.21 mm³
+  over 8 holes. If you expect `bridge` to *add* support material you will chase
+  a phantom bug.
+
+Both of those still apply when the hole count is fixed. For the gridfinity base
+it is not, so the extrude-cut route wins.
+
+### 0e — the interior: compartments ✅, scoop and label shelf ⬜ NOT DONE
+
+The compartment cut is a rounded rectangle patterned `div_x` × `div_y` with
+pitch `(inner_x + div_t)/div_x`. **The inside fillet comes free from the corner
+radius** — no fillet feature, and therefore no edge pick, exactly as the plan
+needed. Exact volume for 1 and 2 compartments.
+
+**Still to spike: the scoop and the label shelf.** Both are XZ profiles
+extruded across the compartment, and neither has been attempted. They are the
+only part of Phase 0 still open, along with `reference/baseplate-3x2.sc`.
 
 ## 6. Phase 1 — the plugin skeleton (~1 day)
 

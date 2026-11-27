@@ -44,6 +44,19 @@ move with the grid, so the cap does not exist here.
   — order it correctly instead. Expect a benign warning on the first foot
   feature: *"the joined piece doesn't touch `Bin`"* — the wall and flare close
   the gap.
+- **Every boolean toggle needs a RULE PAIR, not one rule.** `config.rule`'s
+  `drive_suppression` applies while its condition holds and is *not* reverted
+  when it stops holding. Emit `X eq <off>` → suppress true **and**
+  `X ne <off>` → suppress false. A single rule leaves the feature stuck
+  suppressed forever. Rules also need a `config.column` + `config.row` to exist
+  first, or they are refused ("rules require at least one configuration row").
+- **Anything whose count varies with a parameter is cut with `solid.extrude`,
+  never drilled with `solid.hole`.** `solid.hole` taking a `sketch` captures
+  that sketch's points **when the feature is created** and never picks up ones a
+  parametric sketch pattern adds later. It fails silently: closed body, one
+  body, plausible volume, missing holes. The sketch pattern itself is fine, and
+  an extrude-cut over the same sketch follows correctly. Patterning the *hole
+  feature* also works but cost 9.4 s for four cells against 0.9 s for one cut.
 - **No edge or face picks. Anywhere.** `SOLIDCRAFT.md` §5 — picks break when
   topology changes, and here topology changes with every parameter. Every radius
   that would be a fillet is a rounded-rectangle corner or a sketch arc instead.
@@ -104,6 +117,13 @@ move with the grid, so the cap does not exist here.
   devShell. Hence `flake.nix` + `.envrc` here; `nix develop` or direnv for
   `wasm-tools`. The flake locks to the fleet's exact nixpkgs rev.
 - `gh` is authenticated as `stuartforsyth`.
+- `solid.hole`: `depth` on a counterbore is **total from the face**, not extra
+  beyond the counterbore. `bridge` **removes** material — it cuts a slot then a
+  square below the counterbore floor, which is Gridfinity's sequential
+  bridging. Do not expect it to add support.
+- One `solid.hole` taking a `sketch` alone drills every circle centre **present
+  when it is created** — fine for a fixed count, wrong for a parametric one.
+  See the hard rule above.
 - **The MCP servers are registered with `--allow-path /data/code/CAD/designs`
   only**, so `save`/`export` into this repo is refused. Build into
   `/data/code/CAD/designs/gridfinity/` and `cp` into `reference/`. The CLI

@@ -199,12 +199,24 @@ x0 y0                                             # placement: 0, or -body_x/2
    profile and a `lip_ledge` flat instead of a knife edge.
 6. **Holes.** One sketch on the bottom face: four circles at `(±mag_offset,
    ±mag_offset)` from the first cell's centre, then `sketch.pattern.rectangular`
-   with `count: "grid_x"` / `count2: "grid_y"`, spacing `pitch`. Then **one**
-   `solid.hole` taking the sketch alone, with counterbore + `bridge: slit` per
-   `style_hole`.
+   with `count: "grid_x"` / `count2: "grid_y"`, spacing `pitch`. Then
+   **extrude-cut** it — *not* `solid.hole`.
+
+   Phase 0d found that `solid.hole` captures a sketch's points when the feature
+   is created and never sees the ones a parametric pattern adds later: the model
+   stays closed and plausible with most cells' holes simply missing. An
+   extrude-cut over the same sketch follows correctly. So the magnet pocket,
+   the screw hole and the bridging slot and square become separate sketch and
+   extrude-cut pairs — more features, but each one cheap, covering the whole
+   grid, and parametric.
+
+   (`solid.hole` remains right wherever the count is fixed. Two things worth
+   knowing there: `depth` on a counterbore is **total from the face**, and
+   `bridge` **removes** material — the slot and square the printer bridges
+   from — rather than adding it.)
 7. **Compartments.** Rounded rect (r `inside_r` — the inside fillet comes free
-   from the corner radius, no fillet feature) patterned `div_x × div_y` with
-   `distance1: "count_extent"`, extrude-cut from rim to floor.
+   from the corner radius, no fillet feature) patterned `div_x × div_y` at pitch
+   `(inner_x + div_t)/div_x`, extrude-cut from rim to floor. Proven in Phase 0e.
 8. **Scoop and label shelf.** One XZ sketch each — a quarter-arc r `scoop_r`,
    and a `shelf_w` shelf with a 45° underside — extruded across the compartment
    and patterned along X. Both stop `1 mm` under the lip, clear of a stacked
@@ -420,6 +432,8 @@ report success."*
 |---|---|
 | ~~**Expression pattern counts don't survive the boolean join.**~~ **Resolved 2026-11-27: they do.** | `reference/bin-2x1x3.sc` + `scripts/sweep.py`: 17/17 cases 1×1→6×6 and 2–12 units match arithmetic to ~1e-16, one closed body each. The fallback (per-cell features, cell cap) is not needed. |
 | Boolean fragility joining a large patterned foot array | `expect` volume at every stage; watch `FeatureResult.warning` for kernel retries; `touching: "separate"` surprises |
+| **Features that silently stop following their parameters.** `solid.hole` does exactly this (Phase 0d), and nothing in the model reports it. | `scripts/sweep.py` — expectations computed from the spec, never captured from the model, run across the whole parameter range. This is the only check that catches it. |
+| **Rebuild cost at large grids.** Patterning a hole *feature* cost 9.4 s for four cells. | Prefer one cut over a patterned sketch to one patterned cut feature; measure `ms` in every `FeatureResult` and keep a timing case in the sweep. |
 | Picks breaking on every parameter change | Designed out: zero edge/face picks. Any radius becomes sketch geometry. |
 | WIT drift — the app updates, the plugin stops loading | WIT pinned to a commit, `bake-wit.sh` to refetch, CI check against the installed CLI |
 | Spec ambiguity shipping as a part that doesn't fit | `spec/DIMENSIONS.md` with sources and flagged conflicts; printed test coupon in Phase 0/2 |

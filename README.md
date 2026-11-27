@@ -28,8 +28,12 @@ which SolidCraft accepts as an expression, so:
 - the feature count stays constant (~20) whatever the grid size, so there is no
   cell cap, and live Preview keeps working
 
-See [PLAN.md §3](PLAN.md) for why, and [§8](PLAN.md) for the risk that this rests
-on (proven or disproven in Phase 0 before any Rust is written).
+See [PLAN.md §3](PLAN.md) for why. **Proven in Phase 0** before any Rust was
+written: `reference/bin-2x1x3.sc` is a hand-built parametric bin, and
+`scripts/sweep.py` drives it across the whole parameter range, checking every
+result against a volume computed from the spec rather than captured from the
+model — which is how it caught `solid.hole` silently failing to follow its
+parameters.
 
 ## Planned scope
 
