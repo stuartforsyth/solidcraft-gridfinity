@@ -376,10 +376,24 @@ parameter carries a comment, and that each toggle gets a rule **pair**.
 
 ### What the plugin makes
 
-Body, feet and foot grid, compartments and compartment grid, magnet pockets and
-screw holes — all parametric, all switchable afterwards in the parameters table.
-Scoop, label shelf and stacking lip are proved in `reference/bin-2x1x3.sc` but
-**not yet ported into the plugin**; nor is the baseplate.
+**The whole bin.** Body, feet and foot grid, compartments and compartment grid,
+magnet pockets, screw holes, scoop, label shelf and stacking lip — all
+parametric, all switchable afterwards in the parameters table. The baseplate is
+proved in `reference/baseplate-3x2.sc` but is not yet a second entry.
+
+### ⚠️ The entry is a long job, because 30 s is not enough
+
+A 6×6×6 bin took **33 s** and was stopped. `deadline_ms` tops out at 30,000
+without the user raising a preference, and in practice the deadline tracks wall
+time rather than only guest compute, so the kernel's work counts against it.
+
+`"job": true` fixes it — ten minutes, a progress row in the operations panel,
+and cancellable. The same 6×6×6 then passes in **74 s**. The cost is that a
+job's dialog has **no live Preview**, which is the right trade here: previewing
+would re-run the whole build on every keystroke of a 4-to-74-second operation.
+
+Measured: 2×1×3 about 4 s, 3×2×6 about 10 s, 6×6×6 about 74 s. Reporting
+progress through `control.progress` is the obvious next polish.
 
 ### ⚠️ A configuration rule does not apply itself when it is created
 
