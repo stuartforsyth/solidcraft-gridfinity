@@ -388,33 +388,65 @@ MCP tool so Claude Code can drive it.
 | ~~stacking lip (old note)~~ | ⬜ **no longer blocked** — and cheaper than expected: its mating cavity is the foot profile exactly (0.8 / 1.8 / 2.15), so it derives from `foot_c1`/`foot_wall`/`foot_c2` with no new constants, and it does not change the bin's height |
 | `reference/baseplate-3x2.sc` | ⬜ not started, **no longer blocked** — profile is 0.7 / 1.8 / 2.15, pocket opens to the full 42.00 (knife-edge ridges), outer `42n`, total 4.65 |
 
-## 6b. The stacking lip: measured, designed, not yet built
+## 6b. The stacking lip — ✅ BUILT 2026-11-27
 
-Everything needed is known. What it needs, in order:
+### The height correction came first
 
-1. **`drive_parameter` is out.** The obvious design — let the lip toggle drive
-   `lip_h`, and have the compartment cut start at `body_h - lip_h` — **does not
-   work**. A `drive_parameter` rule does not fire on `parameters.change`, only on
-   `config.activate` (tested: `stacking_lip` 1→0 left `lip_h` at 7.7; activating
-   a row then set it to 0). So no feature's dimensions may depend on a toggle.
-2. **Therefore the lip is a JOIN, added after the interior is finished**, and
-   suppressed as a unit. The compartment cut keeps running rim-to-floor and
-   never learns the lip exists. Shape:
-   - join a slab over the outer outline from `body_h - 7.70` to `body_h`,
-     refilling the top of the interior;
-   - cut the socket back out in five steps, insets from the outer wall:
-     2.15 taper (0 → 2.15), 1.8 vertical, 0.8 taper (2.15 → 2.95), 1.2 vertical,
-     1.75 taper (2.95 → wall).
-   Twelve features (six sketches, six solids), 24 rules. All of it the
-   tapered-rounded-rect technique already proven on the foot, and the feature
-   count does not move with the grid.
-3. **The thin style** is the same shape with 0.75 / 1.8 / 1.95 and a max inset
-   of 1.95, so it is the same six features with different expressions — a
-   parameter, not a second code path.
-4. **A height correction comes with it.** Measurement says total external height
-   is `7n + 4.85`, but the model currently builds `body_h = grid_z*unit_h`, i.e.
-   4.85 mm short. Fix `body_h` first; everything downstream follows, which is
-   the point of the parametric design. The sweep's expectations change with it.
+The model was building `body_h = grid_z*unit_h`, i.e. **4.85 mm short of a real
+bin** — not a detail, since bins at that height would not stack. Now
+`body_h = grid_z*unit_h + base_offset` with `base_offset = foot_h + stack_gap`
+(4.75 + 0.1 = 4.85, the measured constant). A one-line parameter change;
+everything downstream followed on its own, which is the point of the design.
+
+### The lip itself
+
+Built as a **join, not a cut**, because `drive_parameter` does not fire on a
+parameter change (§6a) and therefore nothing else may depend on the lip toggle.
+The compartment cut still runs rim-to-floor and never learns the lip exists.
+
+- `Lip slab` refills the top `lip_region` (7.60 mm) of the interior;
+- five cuts carve the socket back out, each a tapered rounded rectangle
+  sketched at the bottom of its segment and extruded up, insets from the outer
+  wall: 2.05 taper (→ `lip_land` 0.1), 1.8 vertical, 0.8 taper (→ 2.95),
+  1.2 vertical, 1.75 taper (back to `wall`).
+
+Every lip dimension **derives from the foot** — `lip_c1 = foot_c1`,
+`lip_wall = foot_wall`, `lip_c2 = foot_c2`, `lip_inset = lip_c1 + lip_c2` — with
+only `lip_vert` (1.2) and `lip_land` (0.1) of its own. That falls out of §7.4:
+the socket *is* the foot, because it is what the next bin's foot drops into.
+
+Twelve features, twelve rules, exact to 1e-15 across grid and height:
+
+```
+pass 2x1x3 div 2x1 h2 LIP   28063.3636 mm3   rel 1.04e-15
+pass 1x1x6 div 1x1 h2 LIP   18580.3712 mm3   rel 5.68e-15
+pass 2x1x3 div 2x1 h0 LIP   28904.0538 mm3   rel 7.55e-16
+```
+
+Toggling `stacking_lip` 1→0 suppresses all six solids together and returns the
+volume exactly (faces 155 → 110).
+
+Two notes for the plugin:
+
+- The **inward taper** is written `"0 deg - 45 deg"`. A bare `-45 deg` was not
+  tried; the `0 - x` form is what `SOLIDCRAFT.md` §3 recommends anyway.
+- The **thin style is not the same features with different numbers**, as first
+  assumed. Measured, it is 0.75 / 1.8 / 1.95 with max inset 1.95 and **no**
+  0.8-chamfer or 1.2-vertical stage — three segments, not five. It can be
+  expressed as this shape with those two stages suppressed, so it is the same
+  construction plus two more rule pairs.
+
+### ⚠️ The scoop and the label shelf now reach into the lip
+
+Raising `body_h` grew `scoop_eff` to 18.85, so the scoop runs floor-to-rim, and
+the shelf hangs 13.2 mm down from the rim — both overlap the lip region. The
+reference has them off, and `sweep.py` **refuses** a case combining them with
+the lip rather than reporting a wrong expectation.
+
+The fix is known and sourced: haashimrehan's README states that *"dividers, the
+label tab and the scoop stop 1 mm under the lip, clear of the feet of a bin
+stacked on top"*. So clamp both against `lip_z0 - stack_room` with
+`stack_room = 1`. **Not done.**
 
 ## 7. Then follow PLAN.md §6
 

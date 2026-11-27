@@ -31,6 +31,10 @@ PITCH, CLEARANCE, UNIT_H = 42.0, 0.5, 7.0
 C1, FWALL, C2 = 0.8, 1.8, 2.15
 R_TOP = 3.75
 FOOT_H = C1 + FWALL + C2
+# Total external height is 7n + 4.85, MEASURED (spec/DIMENSIONS.md 7.4): the
+# stacking lip sits inside this envelope and does not add to it.
+STACK_GAP = 0.1
+BASE_OFFSET = FOOT_H + STACK_GAP
 K = 4 - pi  # a rounded rectangle of side S, radius r, has area S^2 - K r^2
 
 # Interior — all "choice" values, matching the reference design's parameters.
@@ -45,6 +49,33 @@ MAG_D, MAG_DEPTH = 6.5, 2.4
 SCREW_D, SCREW_DEPTH = 3.0, 6.0
 POCKET_VOID = pi * (MAG_D / 2) ** 2 * MAG_DEPTH
 SCREW_VOID = pi * (SCREW_D / 2) ** 2 * (SCREW_DEPTH - MAG_DEPTH)
+
+LIP_LAND, LIP_VERT = 0.1, 1.2   # tip flat; vertical below the socket (measured)
+
+
+def lip_volume(bx: float, by: float, dx: int, dy: int,
+               comp_w: float, comp_d: float) -> float:
+    """Net material the stacking lip adds.
+
+    Built as a slab over the top of the interior with the socket cut back out,
+    because `drive_parameter` does not fire on a parameter change, so no other
+    feature's dimensions may depend on the lip toggle. The socket's profile is
+    the bin's own foot — it is what the next bin's foot drops into.
+    """
+    inset_max = C1 + C2
+    taper, top = inset_max - WALL, C2 - LIP_LAND
+    region = top + FWALL + C1 + LIP_VERT + taper
+
+    def area(i: float) -> float:
+        return (bx - 2 * i) * (by - 2 * i) - K * (R_TOP - i) ** 2
+
+    def seg(i0: float, i1: float, h: float) -> float:
+        return h * (area(i0) + 4 * area((i0 + i1) / 2) + area(i1)) / 6  # exact: area is quadratic
+
+    socket = (seg(C2, LIP_LAND, top) + seg(C2, C2, FWALL) + seg(inset_max, C2, C1)
+              + seg(inset_max, inset_max, LIP_VERT) + seg(WALL, inset_max, taper))
+    return region * dx * dy * (comp_w * comp_d - K * INSIDE_R ** 2) - socket
+
 
 SCOOP_R = 21.0            # DIMENSIONS §6, scoop radius
 SHELF_W, SHELF_T = 12.0, 1.2   # DIMENSIONS §6, label shelf
@@ -108,9 +139,11 @@ FOOT = one_foot()
 
 
 def expected(gx: int, gy: int, gz: int, dx: int, dy: int, holes: int,
-             scoop: int = 0, shelf: int = 0) -> tuple[float, tuple[float, float, float]]:
+             scoop: int = 0, shelf: int = 0,
+             lip: int = 0) -> tuple[float, tuple[float, float, float]]:
     """Volume of the bin, from the spec. Nothing here reads the model."""
-    bx, by, bh = gx * PITCH - CLEARANCE, gy * PITCH - CLEARANCE, gz * UNIT_H
+    bx, by = gx * PITCH - CLEARANCE, gy * PITCH - CLEARANCE
+    bh = gz * UNIT_H + BASE_OFFSET
     v = gx * gy * FOOT + (bx * by - K * R_TOP**2) * (bh - FOOT_H)
 
     inner_x, inner_y = bx - 2 * WALL, by - 2 * WALL
@@ -128,10 +161,15 @@ def expected(gx: int, gy: int, gz: int, dx: int, dy: int, holes: int,
             raise ValueError(
                 f"scoop and shelf reach {reach:.1f} mm into a {comp_d:.1f} mm "
                 f"compartment: they would meet, and this model cannot say what that leaves")
+    if lip and (scoop or shelf):
+        raise ValueError("the scoop and the shelf currently reach into the lip "
+                         "region; they must be clamped before this can be modelled")
     if scoop:
         v += dx * dy * scoop_volume(comp_w, bh - FLOOR_H)
     if shelf:
         v += dx * dy * shelf_volume(comp_w, bh)
+    if lip:
+        v += lip_volume(bx, by, dx, dy, comp_w, comp_d)
 
     n = 4 * gx * gy
     if holes >= 1:
@@ -196,19 +234,24 @@ def main() -> int:
     # every base_holes style, including the biggest grid with holes on
     cases += [(2, 1, 3, 2, 1, h) for h in (0, 1, 2)]
     cases += [(4, 3, 3, 1, 1, 0), (m, m, 3, 2, 2, 2)]
-    cases = [c + (0, 0) for c in cases]
+    cases = [c + (0, 0, 0) for c in cases]
     # scoop and label shelf, on grids where the two cannot meet
-    cases += [(2, 1, 3, 2, 1, 2, 1, 0), (2, 1, 3, 2, 1, 2, 0, 1),
-              (2, 1, 3, 2, 1, 2, 1, 1), (3, 2, 6, 2, 1, 2, 1, 1),
-              (2, 2, 6, 1, 1, 2, 1, 1)]
+    cases += [c + (0,) for c in [(2, 1, 3, 2, 1, 2, 1, 0), (2, 1, 3, 2, 1, 2, 0, 1),
+                                 (2, 1, 3, 2, 1, 2, 1, 1), (3, 2, 6, 2, 1, 2, 1, 1),
+                                 (2, 2, 6, 1, 1, 2, 1, 1)]]
+    # the stacking lip, with scoop and shelf off until they are clamped clear of it
+    cases += [(2, 1, 3, 2, 1, 2, 0, 0, 1), (1, 1, 6, 1, 1, 2, 0, 0, 1),
+              (3, 2, 6, 2, 2, 2, 0, 0, 1), (6, 6, 3, 1, 1, 2, 0, 0, 1),
+              (2, 1, 3, 2, 1, 0, 0, 0, 1)]
 
     failures = 0
     with tempfile.TemporaryDirectory() as workdir:
-        for gx, gy, gz, dx, dy, holes, scoop, shelf in cases:
+        for gx, gy, gz, dx, dy, holes, scoop, shelf, lip in cases:
             label = (f"{gx}x{gy}x{gz} div {dx}x{dy} h{holes}"
-                     f"{' scoop' if scoop else ''}{' shelf' if shelf else ''}")
+                     f"{' scoop' if scoop else ''}{' shelf' if shelf else ''}"
+                     f"{' LIP' if lip else ''}")
             try:
-                want_v, (bx, by, bh) = expected(gx, gy, gz, dx, dy, holes, scoop, shelf)
+                want_v, (bx, by, bh) = expected(gx, gy, gz, dx, dy, holes, scoop, shelf, lip)
             except ValueError as e:
                 print(f"SKIP {label:<30} {e}")
                 continue
@@ -216,7 +259,8 @@ def main() -> int:
             got = measure(a.cli, a.design,
                           {"grid_x": gx, "grid_y": gy, "grid_z": gz,
                            "div_x": dx, "div_y": dy, "base_holes": holes,
-                           "scoop": scoop, "label_shelf": shelf},
+                           "scoop": scoop, "label_shelf": shelf,
+                           "stacking_lip": lip},
                           workdir, a.timeout)
             secs = time.monotonic() - t0
             if "error" in got:
