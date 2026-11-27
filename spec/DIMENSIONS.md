@@ -27,7 +27,7 @@ Legend for **Conf**:
 | Height unit | 7 mm | agreed | the written source `HEIGHT_UNIT_VALUE`; haashimrehan `UNIT_H`; kennetek |
 | Bin clearance in its cell | 0.25 mm per side = 0.5 mm total | agreed | the written source `CLEARANCE` = 0.25 (per side); haashimrehan `CLEARANCE` = 0.5 (total). Same number, stated differently — **not** a conflict |
 | Bin outer size | `42n − 0.5` mm | agreed | derived from the two above |
-| Baseplate outer size | `42n` mm exactly (no clearance) | single | haashimrehan README |
+| Baseplate outer size | `42n` mm exactly (no clearance) | **measured** | A 2×2 plate measured 84.000 × 84.000 |
 
 ## 2. Bin base ("foot") profile, bottom → top
 
@@ -86,8 +86,8 @@ deeper than the magnet) — all **choice**, not spec:
 |---|---|---|---|
 | Bottom chamfer | 0.7 mm | agreed | the written source `BASEPLATE_BOTTOM_CHAMFER`; haashimrehan `PLATE_CHAMFER` |
 | Vertical section | 1.8 mm | agreed | the written source `BASEPLATE_VERTICAL_SECTION`; haashimrehan `PLATE_WALL` |
-| Top chamfer | 1.75 or 2.15 mm | conflict | the written source `BASEPLATE_TOP_CHAMFER` = 1.75 vs haashimrehan `PLATE_FLARE` = 2.15 — see §7.1 |
-| Top ledge | 0.4 mm | conflict | the written source `BASEPLATE_TOP_LEDGE_WIDTH` = 0.4 vs haashimrehan `PLATE_LAND` = 0.1 — see §7.1 |
+| Top chamfer | **2.15 mm** | **measured** | §7.1 resolved: one 45° chamfer, 2.50 → 4.65, pocket 37.70 → 42.00 |
+| Top ledge (vertical) | **none** | **measured** | §7.1 resolved: no breakpoint at 4.25. Knife-edge ridges; a small flat is a printability choice |
 | **Total plate height** | **4.65 mm** | agreed | 0.7 + 1.8 + 1.75 + 0.4 = 0.7 + 1.8 + 2.15 = 4.65. **Both sources agree on the total** and disagree only on how the top 2.15 mm is divided |
 | Outer corner radius | 4.0 mm | agreed | the written source `BASEPLATE_OUTER_RADIUS`; haashimrehan `PLATE_R` |
 | Corner radius at vertical section | 1.85 mm | single | the written source `BASEPLATE_VERTICAL_RADIUS` |
@@ -118,13 +118,31 @@ Each one names the drawing in
 the published engineering drawings
 that settles it.
 
-### 7.1 How is the top 2.15 mm of the baseplate pocket divided?
-Both sources agree the plate is **4.65 mm** tall. They disagree on the top:
-the written source has a **1.75 mm 45° chamfer then a 0.4 mm vertical ledge**; haashimrehan
-has a **2.15 mm 45° flare with a 0.1 mm flat** on the ridge. A vertical ledge and
-a continued chamfer are different surfaces, and the bin's foot seats against
-them.
-→ `drawing_svg/baseplate_profile.svg`. **Blocks Phase 3.**
+### 7.1 How is the top 2.15 mm of the baseplate pocket divided? — ✅ **RESOLVED 2026-11-27**
+
+**One 45° chamfer. There is no vertical ledge.** Measured off a baseplate from
+[gridfinitygenerator.com](https://gridfinitygenerator.com/) (2×2, thin, no
+magnets), sectioned through a cell centre:
+
+| z | pocket width | |
+|---|---|---|
+| 0 → 0.70 | 36.30 → 37.70 | 45° chamfer, rise = run = 0.70 |
+| 0.70 → 2.50 | 37.70 | vertical, 1.80 |
+| 2.50 → 4.65 | 37.70 → **42.00** | 45° chamfer, rise = run = **2.15** |
+
+A 1.75 + 0.4 split would put a breakpoint at z = 4.25. There is none: the only
+intermediate vertex level in that band is 3.575, exactly the midpoint of the
+2.15 chamfer, i.e. tessellation. So the profile is **0.7 / 1.8 / 2.15**, and
+the written source's `BASEPLATE_TOP_CHAMFER` 1.75 + `BASEPLATE_TOP_LEDGE_WIDTH` 0.4 do not
+describe a vertical rise.
+
+Two things fell out of the same measurement:
+
+- **The pocket opens to 42.00 — the full pitch — so the ridges between cells
+  come to a knife edge.** haashimrehan's 0.1 mm flat is a deliberate
+  printability deviation, not the spec. Do the same, and say so.
+- Outer size **84.000 × 84.000 exactly** and total height **4.650**, confirming
+  baseplates are `42n` with no clearance, and §5's total.
 
 ### 7.2 What does the top of the stacking lip do?
 0.4 mm ledge (the written source) vs 0.25 mm flat (haashimrehan). the written source's own
@@ -140,8 +158,16 @@ For a nominally 6 mm magnet. This is a **press-fit allowance, not a spec value**
 it depends on the printer and filament. Ship it as a parameter with presets;
 pick one default and say why.
 
-### 7.4 Does a bin's height in units include the stacking lip?
-**The most consequential open question.** haashimrehan: "Height units of 7 mm,
+### 7.4 Does a bin's height in units include the stacking lip? — ⬜ still open
+**The most consequential open question.** The measured bins (§9) **have no
+stacking lip at all** — 9 distinct Z levels, nothing between the floor at 5.96
+and the rim — so they cannot answer it. They do show `height(n) = 7n + 4.85`,
+with the difference between 3 and 6 units exactly 21.000; but with no lip
+present that 4.85 is about the base, not the lip.
+
+Needs the same two bins **with the stacking lip switched on**.
+
+ haashimrehan: "Height units of 7 mm,
 **without** the stacking lip". kennetek: `height()` takes `style_lip` as an
 argument, so the lip is **inside** the height, and `style_lip: 2` exists
 precisely to "disable lip while retaining height".
@@ -171,3 +197,37 @@ Nothing here yet. The Skådis T-mount clip needs its own measured spec —
 peg pitch, slot size, clip engagement — in `spec/MOUNTS.md`, held to the same
 source-and-confidence rule. **Measure the real pegboard; do not trust a
 third-party model.**
+
+---
+
+## 9. Measured reference implementations
+
+Transcription settles little when two sources disagree; measuring a working
+implementation settles a lot. Models generated from
+[gridfinitygenerator.com](https://gridfinitygenerator.com/) and measured
+straight off the STL (files in `reference/gridfinity-rebuilt/`, gitignored).
+
+### What it confirmed
+
+| Quantity | Measured | Verdict |
+|---|---|---|
+| Baseplate outer | 84.000 for 2×2 | `42n` exactly ✅ |
+| Baseplate height | 4.650 | ✅ |
+| Baseplate pocket | 0.70 / 1.80 / 2.15, opening 42.00 | §7.1 resolved ✅ |
+| Bin foot profile | 0.80 / 1.80 / 2.15 (35.48 → 37.08 → 41.38) | ✅ exactly as §2 |
+| Height per unit | `height(6) − height(3)` = **21.000** | 7 mm/unit ✅ |
+
+### Where it deviates — and why that matters
+
+This generator is **not** spec-faithful on the bin, though its baseplate is
+exact. Three differences, all on quantities §1 and §6 already mark `choice`:
+
+| Quantity | This generator | The two written sources |
+|---|---|---|
+| Bin outer (1×1) | **41.38** → clearance 0.62 total | 41.5 → clearance 0.50 |
+| Floor height | **5.96** | 7.0 (one height unit) |
+| Stacking lip | **absent entirely** | present |
+
+The clearance and floor differences are evidence *for* keeping both as
+parameters rather than constants: real implementations disagree, so any fixed
+number is wrong for somebody. The missing lip is why §7.4 is still open.

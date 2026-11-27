@@ -28,3 +28,8 @@ reference/skadis/*
 
 # direnv/nix
 .direnv/
+
+# Generated reference meshes: regenerable, and large. Measurements are
+# committed in spec/DIMENSIONS.md instead.
+reference/gridfinity-rebuilt/*
+!reference/gridfinity-rebuilt/README.md
