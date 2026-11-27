@@ -24,7 +24,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from math import pi
+from math import pi, sqrt
 
 # Spec — see spec/DIMENSIONS.md. Values marked "agreed" there.
 PITCH, CLEARANCE, UNIT_H = 42.0, 0.5, 7.0
@@ -37,13 +37,55 @@ K = 4 - pi  # a rounded rectangle of side S, radius r, has area S^2 - K r^2
 WALL, DIV_T, INSIDE_R = 1.2, 1.2, 1.85
 FLOOR_H = UNIT_H
 
-# The void one base hole leaves at base_holes = 3 (counterbore + screw +
-# printable slit). MEASURED, not derived: the slot-and-square bridging geometry
-# is SolidCraft's `solid.hole bridge` implementation, not a Gridfinity spec
-# dimension, so there is nothing to derive it from. Taken once from the 2x1
-# reference ((69843.30021306129 - 68980.39858895383) / 8) and then asserted to
-# scale exactly with the hole count — which is the property under test.
-HOLE_VOID = 107.86270301343250
+# Base holes. Since the holes became extrude-cuts rather than `solid.hole`
+# counterbores, the voids are plain cylinders and every number here is DERIVED:
+# nothing in this file is measured from the model any more.
+#   base_holes 0 none / 1 magnet / 2 magnet + screw   (3 = +printable slit, TODO)
+MAG_D, MAG_DEPTH = 6.5, 2.4
+SCREW_D, SCREW_DEPTH = 3.0, 6.0
+POCKET_VOID = pi * (MAG_D / 2) ** 2 * MAG_DEPTH
+SCREW_VOID = pi * (SCREW_D / 2) ** 2 * (SCREW_DEPTH - MAG_DEPTH)
+
+SCOOP_R = 21.0            # DIMENSIONS §6, scoop radius
+SHELF_W, SHELF_T = 12.0, 1.2   # DIMENSIONS §6, label shelf
+
+
+def _corner_overlap(height_at, steps: int = 200_000) -> float:
+    """Volume of a full-width prism that lands in already-solid material.
+
+    The scoop and the label shelf are extruded across the whole compartment,
+    but the compartment void is a ROUNDED rectangle, so near its two corners
+    the prism sits in material that is already there and adds nothing. At depth
+    u into the compartment the void is short of the full width by
+    2*(INSIDE_R - sqrt(2*INSIDE_R*u - u^2)) on the two sides together;
+    `height_at(u)` is how tall the prism is there.
+
+    Confirmed against the model to four decimals: 16.1038 mm3 predicted and
+    measured for the scoop at INSIDE_R 1.85, scoop radius 14.
+    """
+    h = INSIDE_R / steps
+    return sum(
+        2 * (INSIDE_R - sqrt(max(0.0, 2 * INSIDE_R * u - u * u))) * height_at(u)
+        for u in ((i + 0.5) * h for i in range(steps))
+    ) * h
+
+
+def scoop_volume(comp_w: float, interior: float) -> float:
+    """One compartment's scoop: a 45-degree-tangent fillet of material at the
+    floor/front-wall corner, clamped to what the interior height allows."""
+    sr = min(SCOOP_R, interior)
+    area = sr * sr * (1 - pi / 4)
+    return area * comp_w - _corner_overlap(
+        lambda u: sr - sqrt(max(0.0, 2 * sr * u - u * u)))
+
+
+def shelf_volume(comp_w: float, bh: float) -> float:
+    """One compartment's label shelf, hung off the back wall with a 45-degree
+    underside. The underside drops by the shelf's own width, so a short bin
+    gets a narrower shelf rather than one that runs below the floor."""
+    sw = min(SHELF_W, bh - SHELF_T - FLOOR_H)
+    area = sw * SHELF_T + sw * sw / 2
+    return area * comp_w - _corner_overlap(lambda u: SHELF_T + sw - u)
 
 
 def _taper(side: float, radius: float, h: float) -> float:
@@ -65,8 +107,8 @@ def one_foot() -> float:
 FOOT = one_foot()
 
 
-def expected(gx: int, gy: int, gz: int, dx: int, dy: int,
-             holes: int) -> tuple[float, tuple[float, float, float]]:
+def expected(gx: int, gy: int, gz: int, dx: int, dy: int, holes: int,
+             scoop: int = 0, shelf: int = 0) -> tuple[float, tuple[float, float, float]]:
     """Volume of the bin, from the spec. Nothing here reads the model."""
     bx, by, bh = gx * PITCH - CLEARANCE, gy * PITCH - CLEARANCE, gz * UNIT_H
     v = gx * gy * FOOT + (bx * by - K * R_TOP**2) * (bh - FOOT_H)
@@ -76,8 +118,26 @@ def expected(gx: int, gy: int, gz: int, dx: int, dy: int,
     comp_d = (inner_y - (dy - 1) * DIV_T) / dy
     v -= dx * dy * (comp_w * comp_d - K * INSIDE_R**2) * (bh - FLOOR_H)
 
-    if holes:
-        v -= 4 * gx * gy * HOLE_VOID
+    if scoop or shelf:
+        # Both are extruded across the compartment from opposite walls. If they
+        # met, this arithmetic would double-count the overlap, so refuse rather
+        # than quietly report a wrong expectation.
+        reach = (min(SCOOP_R, bh - FLOOR_H) if scoop else 0) + \
+                (min(SHELF_W, bh - SHELF_T - FLOOR_H) if shelf else 0)
+        if reach > comp_d:
+            raise ValueError(
+                f"scoop and shelf reach {reach:.1f} mm into a {comp_d:.1f} mm "
+                f"compartment: they would meet, and this model cannot say what that leaves")
+    if scoop:
+        v += dx * dy * scoop_volume(comp_w, bh - FLOOR_H)
+    if shelf:
+        v += dx * dy * shelf_volume(comp_w, bh)
+
+    n = 4 * gx * gy
+    if holes >= 1:
+        v -= n * POCKET_VOID
+    if holes >= 2:
+        v -= n * SCREW_VOID
     return v, (bx, by, bh)
 
 
@@ -126,29 +186,41 @@ def main() -> int:
 
     m = a.max
     # (grid_x, grid_y, grid_z, div_x, div_y, base_holes)
-    cases = [(x, 1, 3, 1, 1, 3) for x in range(1, m + 1)]
-    cases += [(1, y, 3, 1, 1, 3) for y in range(2, m + 1)]
-    cases += [(m, m, 3, 1, 1, 3), (2, 3, 3, 1, 1, 3)]
-    cases += [(2, 1, int(z), 1, 1, 3) for z in a.heights.split(",")]
+    cases = [(x, 1, 3, 1, 1, 2) for x in range(1, m + 1)]
+    cases += [(1, y, 3, 1, 1, 2) for y in range(2, m + 1)]
+    cases += [(m, m, 3, 1, 1, 2), (2, 3, 3, 1, 1, 2)]
+    cases += [(2, 1, int(z), 1, 1, 2) for z in a.heights.split(",")]
     # compartments, on a grid big enough for them
-    cases += [(3, 2, 6, d, 1, 3) for d in range(1, 5)]
-    cases += [(3, 2, 6, 2, d, 3) for d in range(1, 4)]
-    # the holes themselves, on and off
-    cases += [(2, 1, 3, 2, 1, 0), (2, 1, 3, 2, 1, 3), (4, 3, 3, 1, 1, 0)]
+    cases += [(3, 2, 6, d, 1, 2) for d in range(1, 5)]
+    cases += [(3, 2, 6, 2, d, 2) for d in range(1, 4)]
+    # every base_holes style, including the biggest grid with holes on
+    cases += [(2, 1, 3, 2, 1, h) for h in (0, 1, 2)]
+    cases += [(4, 3, 3, 1, 1, 0), (m, m, 3, 2, 2, 2)]
+    cases = [c + (0, 0) for c in cases]
+    # scoop and label shelf, on grids where the two cannot meet
+    cases += [(2, 1, 3, 2, 1, 2, 1, 0), (2, 1, 3, 2, 1, 2, 0, 1),
+              (2, 1, 3, 2, 1, 2, 1, 1), (3, 2, 6, 2, 1, 2, 1, 1),
+              (2, 2, 6, 1, 1, 2, 1, 1)]
 
     failures = 0
     with tempfile.TemporaryDirectory() as workdir:
-        for gx, gy, gz, dx, dy, holes in cases:
-            label = f"{gx}x{gy}x{gz} div {dx}x{dy} holes {holes}"
-            want_v, (bx, by, bh) = expected(gx, gy, gz, dx, dy, holes)
+        for gx, gy, gz, dx, dy, holes, scoop, shelf in cases:
+            label = (f"{gx}x{gy}x{gz} div {dx}x{dy} h{holes}"
+                     f"{' scoop' if scoop else ''}{' shelf' if shelf else ''}")
+            try:
+                want_v, (bx, by, bh) = expected(gx, gy, gz, dx, dy, holes, scoop, shelf)
+            except ValueError as e:
+                print(f"SKIP {label:<30} {e}")
+                continue
             t0 = time.monotonic()
             got = measure(a.cli, a.design,
                           {"grid_x": gx, "grid_y": gy, "grid_z": gz,
-                           "div_x": dx, "div_y": dy, "base_holes": holes},
+                           "div_x": dx, "div_y": dy, "base_holes": holes,
+                           "scoop": scoop, "label_shelf": shelf},
                           workdir, a.timeout)
             secs = time.monotonic() - t0
             if "error" in got:
-                print(f"FAIL {label:<26} {secs:6.1f}s  {got['error'][0]}")
+                print(f"FAIL {label:<30} {secs:6.1f}s  {got['error'][0]}")
                 failures += 1
                 continue
             bodies = got.get("body_count")
@@ -159,7 +231,7 @@ def main() -> int:
                 continue
             rel = abs(have_v - want_v) / want_v
             ok = rel <= a.tol and bodies == 1
-            print(f"{'pass' if ok else 'FAIL'} {label:<26} {secs:6.1f}s  "
+            print(f"{'pass' if ok else 'FAIL'} {label:<30} {secs:6.1f}s  "
                   f"bodies {bodies}  {have_v:13.4f} mm3  "
                   f"expected {want_v:13.4f}  rel {rel:.2e}")
             failures += not ok

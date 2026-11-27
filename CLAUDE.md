@@ -57,6 +57,12 @@ move with the grid, so the cap does not exist here.
   body, plausible volume, missing holes. The sketch pattern itself is fine, and
   an extrude-cut over the same sketch follows correctly. Patterning the *hole
   feature* also works but cost 9.4 s for four cells against 0.9 s for one cut.
+- **Set `expect`'s `tol` explicitly, and give the value at full precision.** The
+  default is 0.002 — 0.2% relative — which waved through a real 16 mm³ geometry
+  error. Use `1e-9`.
+- **A toggle over a patterned feature needs TWO rule pairs** — one for the
+  source feature, one for its pattern. Suppressing only the source leaves the
+  pattern with nothing to copy.
 - **No edge or face picks. Anywhere.** `SOLIDCRAFT.md` §5 — picks break when
   topology changes, and here topology changes with every parameter. Every radius
   that would be a fillet is a rounded-rectangle corner or a sketch arc instead.
@@ -117,6 +123,15 @@ move with the grid, so the cap does not exist here.
   devShell. Hence `flake.nix` + `.envrc` here; `nix develop` or direnv for
   `wasm-tools`. The flake locks to the fleet's exact nixpkgs rev.
 - `gh` is authenticated as `stuartforsyth`.
+- `min()` and friends work in parameter expressions — used to clamp the scoop
+  and label shelf to what the interior height allows.
+- `timeline.redefine` cannot redefine a sketch (`sketch.create does not make a
+  feature`); use `sketch.edit` + `sketch.delete` + redraw.
+- `solidcraft-cli run --param` **does** fire configuration rules, same as
+  `parameters.change`. Verified directly.
+- A prism extruded across a compartment overlaps the rounded corners of the
+  void, where it adds nothing. `scripts/sweep.py` integrates that shortfall
+  rather than ignoring it.
 - `solid.hole`: `depth` on a counterbore is **total from the face**, not extra
   beyond the counterbore. `bridge` **removes** material — it cuts a slot then a
   square below the counterbore floor, which is Gridfinity's sequential

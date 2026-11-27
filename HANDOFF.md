@@ -279,16 +279,70 @@ obvious:
 Both of those still apply when the hole count is fixed. For the gridfinity base
 it is not, so the extrude-cut route wins.
 
-### 0e — the interior: compartments ✅, scoop and label shelf ⬜ NOT DONE
+### 0e — the interior ✅ compartments, scoop and label shelf
 
-The compartment cut is a rounded rectangle patterned `div_x` × `div_y` with
-pitch `(inner_x + div_t)/div_x`. **The inside fillet comes free from the corner
-radius** — no fillet feature, and therefore no edge pick, exactly as the plan
-needed. Exact volume for 1 and 2 compartments.
+**Compartments.** A rounded rectangle patterned `div_x` × `div_y` at pitch
+`(inner_x + div_t)/div_x`. The inside fillet comes free from the corner radius —
+no fillet feature, so no edge pick.
 
-**Still to spike: the scoop and the label shelf.** Both are XZ profiles
-extruded across the compartment, and neither has been attempted. They are the
-only part of Phase 0 still open, along with `reference/baseplate-3x2.sc`.
+**Scoop.** A YZ profile: a line up the front wall, a 45°-tangent arc, a line
+back along the floor, extruded across the compartment and patterned. `min()`
+works in expressions, so the radius is clamped:
+`scoop_eff = min(scoop_r, body_h - floor_h)` — a 21 mm scoop cannot fit a 14 mm
+interior, and a short bin gets the biggest scoop that does fit.
+
+**Label shelf.** A four-point closed profile hung off the back wall with a 45°
+underside, extruded and patterned. It needs the same clamp for a different
+reason: the underside drops by the shelf's own *width*, so on a 2-unit bin a
+12 mm shelf would run below the floor.
+`shelf_eff = min(shelf_w, body_h - shelf_t - floor_h)`.
+
+Both are driven by rule pairs, and both need **two** pairs — one for the
+feature, one for its pattern — because suppressing only the source leaves the
+pattern with nothing to copy. Four rules per toggle, eight for the two.
+
+#### A full-width prism overlaps the compartment's rounded corners
+
+The scoop measured 16.1 mm³ less than the obvious `area × comp_w`. The cause is
+real geometry: the prism spans the full compartment width, but the void is a
+*rounded* rectangle, so near its two corners the prism lies in material that is
+already solid and adds nothing.
+
+Predicted by integrating the shortfall over the corner radius:
+
+```
+predicted corner overlap  16.1038 mm3
+observed discrepancy      16.1038 mm3
+```
+
+`scripts/sweep.py` now carries that integral (`_corner_overlap`) for both the
+scoop and the shelf, so its expectations stay derived rather than captured.
+
+It also **refuses** a case where the scoop and the shelf would reach far enough
+into a shallow compartment to meet, rather than quietly reporting a
+double-counted expectation. Handling that collision properly — clamping both
+against `comp_d` — is still open, and the plugin will need it.
+
+#### ⚠️ Set `expect`'s tolerance explicitly
+
+The 16 mm³ error above **passed** `expect`. Its default `tol` is `0.002` —
+0.2% relative — and 16 mm³ in 27,000 is 0.06%. A default that loose will wave
+through real modelling mistakes.
+
+Pass `"tol": 1e-9` (or `1e-7`) on every `expect`, and give the expected value at
+full precision rather than rounded to four decimals, or the tolerance itself
+becomes the thing that fails.
+
+#### Two smaller traps
+
+- **`timeline.redefine` cannot redefine a sketch** — `sketch.create does not
+  make a feature`. Use `sketch.edit`, `sketch.delete` the curves, redraw,
+  `sketch.finish`.
+- **Save, *then* copy.** A sweep run that looked like a product bug — rules not
+  firing under `--param` — was a reference file copied from a save taken before
+  the rules were added. `--param` does fire configuration rules, confirmed
+  directly against both `--param` and `parameters.change` (26188.3014 either
+  way).
 
 ## 6. Phase 1 — the plugin skeleton (~1 day)
 
@@ -309,6 +363,19 @@ Only now write Rust. `gridfinity-src/README.md` has the module layout and why.
 
 **Exit:** installs via Preferences › Plugins, and `gridfinity.bin` shows up as an
 MCP tool so Claude Code can drive it.
+
+## 6a. Phase 0 — what is left
+
+| | |
+|---|---|
+| 0a spec conflicts | ⬜ **§7.4** (does bin height include the lip?) and **§7.1** (baseplate top) still open. §7.5 answered: the radii are derived from the chamfers. |
+| 0b parametric base | ✅ |
+| 0c configuration rules | ✅ (rule pairs; two pairs over a patterned feature) |
+| 0d base holes | ✅ as extrude-cuts; **the printable slit (`base_holes` 3) is not built** — 0/1/2 are |
+| 0e compartments, scoop, label shelf | ✅ |
+| scoop/shelf collision in a shallow compartment | ⬜ the harness refuses such a case; the plugin will need a real clamp |
+| stacking lip | ⬜ **not started** — blocked on §7.4 |
+| `reference/baseplate-3x2.sc` | ⬜ not started |
 
 ## 7. Then follow PLAN.md §6
 
