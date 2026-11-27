@@ -346,12 +346,14 @@ something. The grid side is already solved by `profile.rs`; the new work is the
   `reference/skadis/`: an unpacked Fusion archive of the
   [T-clip system](https://www.printables.com/model/256896-skadis-t-clip-system/collections),
   ShapeManager solids SolidCraft cannot read, no STEP. Its ten parameter **names**
-  have been recovered; every **value** is still unknown. Two things close it, and
-  they are kept apart: Fusion's **Modify › Change Parameters** table (names,
-  values, expressions at once) plus a **STEP export** for geometry — and
-  independently, **calipers on a real pegboard**, because the archive carries the
-  author's idea of the board, not a board. Where they disagree, that difference
-  is the fit allowance and it becomes a parameter.
+  have been recovered; every **value** is still unknown. Two sources close it,
+  kept apart: **STEP downloaded from the model page** (SolidCraft reads it, so
+  every quantity is *measured* rather than transcribed), and **calipers on a real
+  pegboard**, because the archive carries the author's idea of the board, not a
+  board. Neither alone reconstructs the parameter table — STEP gives a clip
+  length but not how the author split it into a nominal and a tolerance, and the
+  measured board thickness is exactly what recovers that split. Their difference
+  *is* the fit allowance, and it becomes a parameter.
   **Settle the model's licence first** — it governs what this repo may ship, and
   the repo is public.
 - **6b — the shelf itself.** Back plate + floor + a gridfinity grid surface

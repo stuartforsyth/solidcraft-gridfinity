@@ -103,8 +103,10 @@ Not blocking yet:
    derives anything from its files.
 5. **Every numeric value of the T-clip.** Its ten parameter *names* were
    recovered from the Fusion archive; the values were not, and guessing a fit
-   tolerance is worse than having none. Needs Fusion's Change Parameters table.
-   See `reference/skadis/SOURCE.md`.
+   tolerance is worse than having none. Closed by measuring a downloaded STEP
+   (`solidcraft-cli eval --in part.step`) plus calipers on a real pegboard — the
+   two together recover the nominal/tolerance split that neither gives alone.
+   No Fusion is available here. See `reference/skadis/SOURCE.md`.
 
 Resolved: whether a flexing T-clip can print in the shelf's orientation. It
 does not arise — the clip is a separate part by its author's design, and the

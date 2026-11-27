@@ -90,16 +90,40 @@ design.
 
 ## What would unblock this
 
-Two things, in this order:
+**STEP files, downloaded from the model page.** No Fusion needed, and none is
+available here. Drop them in this folder:
 
-1. **The parameters table, as text.** Open the archive in Fusion →
-   **Modify › Change Parameters** → copy the table out. That gives every name,
-   value, expression, unit and comment at once — strictly better than anything
-   recoverable from the file, and it is what `spec/MOUNTS.md` needs.
-2. **STEP exports.** Fusion → **File › Export** → type **STEP (\*.step, \*.stp)**,
-   one file per part (the clip; and the dummy board separately if useful).
-   SolidCraft opens STEP, so the clip can then be `measure`d directly.
+```
+reference/skadis/t-clip.step            the clip itself
+reference/skadis/<other parts>.step     whatever else the collection ships
+```
 
-Independently of both: **measure the real pegboard with calipers.** The archive
-gives the author's board, not the board. Where they differ, that difference is
-the fit allowance, and it belongs in a parameter. Keep the two apart.
+SolidCraft reads STEP (and IGES, FreeCAD `.FCStd`, Rhino `.3dm`) through
+`file.insert_step`, and the CLI measures one without opening the app at all:
+
+```sh
+solidcraft-cli eval --in reference/skadis/t-clip.step --json-out /tmp/clip.json
+```
+
+### Why STEP alone is enough
+
+The parameter *names* above say what matters; the STEP lets each one be
+**measured** rather than transcribed. That is the better half of the two — a
+measurement on the actual geometry beats a number copied off a dialog.
+
+One thing STEP does not carry is the author's split between a nominal and its
+tolerance: `ResultingClipLength = SkadisBoardThickness + ClipLengthTolerance` is
+a single measurable length in the solid. But **the pegboard measurement recovers
+the split**: measure the real board's thickness, subtract it from the clip
+length measured in the STEP, and the remainder *is* `ClipLengthTolerance`. The
+same trick gives `EndPegTolerance` and `AttachmentSlotTolerance` against the
+measured slot. So the two sources together reconstruct every parameter in the
+table, and neither alone does.
+
+### Still needed independently: calipers on a real pegboard
+
+The archive carries the author's "Dummy Skådis Board", which is the author's
+idea of the board, not a board. Measure a real one. Where it and the STEP
+disagree, that difference is the fit allowance — which, per the paragraph above,
+is exactly the quantity we are trying to recover. Keep the two apart in the
+record: STEP-measured and caliper-measured are different provenances.

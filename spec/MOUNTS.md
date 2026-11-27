@@ -17,7 +17,7 @@ grow a second copy of the grid code. See PLAN.md §5 (`mount.rs`) and Phase 6.
 
 | # | Backend | Status |
 |---|---|---|
-| 1 | **IKEA Skådis T-mount clip** | reference CAD received (Fusion archive, no STEP); parameter names recovered, values unknown; licence unresolved |
+| 1 | **IKEA Skådis T-mount clip** | parameter names recovered from the supplied Fusion archive; values pending STEP download + pegboard measurement; licence unresolved |
 | 2 | French cleat | idea only |
 | 3 | Generic pegboard (1 in / 25 mm) | idea only |
 | 4 | Screw-to-wall / keyhole | idea only |
@@ -71,8 +71,23 @@ attached part is clamped against the front face.
 **Every value is unknown.** The names came from a contiguous name table in the
 Fusion stream; the numbers are binary doubles stored elsewhere and cannot be
 paired with them soundly. Guessing a fit tolerance is worse than having none, so
-nothing numeric has been written here. To fill the column: open the archive in
-Fusion → **Modify › Change Parameters** → copy the table out.
+nothing numeric has been written here.
+
+**How the column gets filled: measure, don't transcribe.** STEP files are
+downloadable from the model page; SolidCraft reads STEP directly, so each
+quantity above is measured on the actual geometry:
+
+```sh
+solidcraft-cli eval --in reference/skadis/t-clip.step --json-out /tmp/clip.json
+```
+
+The one thing STEP cannot carry is the author's split between a nominal and its
+tolerance — `ResultingClipLength = SkadisBoardThickness + ClipLengthTolerance`
+is a single measurable length in the solid. The **pegboard measurement recovers
+the split**: real board thickness subtracted from the STEP-measured clip length
+*is* `ClipLengthTolerance`, and the same subtraction against the measured slot
+gives `EndPegTolerance` and `AttachmentSlotTolerance`. Neither source alone
+reconstructs the table; together they do.
 
 ### What this already settles
 

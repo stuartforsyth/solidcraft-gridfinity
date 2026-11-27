@@ -154,9 +154,8 @@ Each phase ships something usable on its own.
 
 | | |
 |---|---|
-| **The T-clip's parameter values** | The Fusion archive is in `reference/skadis/` and its ten parameter **names** are recovered, but **no values** — they are binary doubles with no sound way to pair them to names. Open it in Fusion → **Modify › Change Parameters** → copy the table out. That one paste gives names, values, expressions and comments at once. |
-| **A STEP export** | Fusion → **File › Export** → **STEP**. The archive holds only ShapeManager `.smb` solids, which SolidCraft cannot read, so there is currently no usable reference *geometry* — only the vocabulary. |
-| **Calipers on a real Skådis board** | Slot pitch, slot size, stagger, thickness painted and unpainted. The archive carries the author's "Dummy Skådis Board" — their idea of the board, not a board. Where the two disagree, that difference is the fit allowance. |
+| **The T-clip STEP files** | Download them from the model page into `reference/skadis/`. The supplied Fusion archive holds only ShapeManager `.smb` solids SolidCraft cannot read, so there is no usable reference *geometry* yet — only the parameter vocabulary. With a STEP, every value is **measured** rather than transcribed: `solidcraft-cli eval --in reference/skadis/t-clip.step`. Prefer STEP over STL where both are offered; a mesh measures worse than a B-rep. |
+| **Calipers on a real Skådis board** | Slot pitch, slot size, stagger, thickness painted and unpainted. The archive carries the author's "Dummy Skådis Board" — their idea of the board, not a board. This is **not optional given the STEP**: the STEP gives one measurable clip length, and only the real board's thickness splits it into the author's nominal and tolerance. The two sources together reconstruct the parameter table; neither does alone. |
 | **That model's licence** | Read it on the Printables page and record it in `reference/skadis/SOURCE.md`. **This repo is public**, so everything under `reference/skadis/` is gitignored by default; a licence that forbids redistribution means the files stay local and only your measurements get committed. |
 | **A decision on §7.4** | If you already know whether gridfinity height units include the stacking lip, say so and it saves an hour of drawing-reading. |
 

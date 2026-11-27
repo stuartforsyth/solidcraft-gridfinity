@@ -27,9 +27,11 @@ reference/skadis/<whatever-else-the-collection-has>.step
 reference/skadis/SOURCE.md          # fill this in, see below
 ```
 
-`.f3d` originals are fine to keep alongside for provenance, but the STEP is what
-gets used. Screenshots or dimensioned drawings are a distant third choice —
-record anything taken from them as an **estimate**, per repo convention.
+The `.f3d` archive stays for provenance — it is where the parameter *names* came
+from — but the STEP is what gets measured. Screenshots or dimensioned drawings
+are a distant third choice; record anything taken from them as an **estimate**,
+per repo convention. An STL would work at a push, but a mesh measures worse than
+a B-rep: prefer STEP wherever both are offered.
 
 ## What to record in SOURCE.md
 
