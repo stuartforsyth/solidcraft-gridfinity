@@ -12,13 +12,14 @@
 //! reference models rather than reading documentation, because the written
 //! sources disagreed.
 
+pub mod baseplate;
 pub mod bin;
 pub mod emit;
 pub mod params;
 pub mod spec;
 
 pub use emit::{Recorder, Runner};
-pub use params::{Bin, Invalid};
+pub use params::{Baseplate, Bin, Invalid};
 
 use serde_json::Value;
 
@@ -26,6 +27,7 @@ use serde_json::Value;
 pub fn check(entry: &str, params: &Value) -> Result<(), Invalid> {
     match entry {
         "bin" => Bin::from_json(params).validate(),
+        "baseplate" => Baseplate::from_json(params).validate(),
         other => Err(("entry".into(), format!("no entry `{other}`"))),
     }
 }
@@ -68,15 +70,25 @@ mod guest {
             if let Err((field, reason)) = check(&entry, &v) {
                 return Err(PluginError::InvalidInput(FieldFailure { field, reason }));
             }
-            let b = Bin::from_json(&v);
-            log::log(
-                log::Level::Info,
-                &format!("making a {}x{}x{} bin", b.grid_x, b.grid_y, b.grid_z),
-            );
             let mut host = Host { failure: None };
-            match bin::build(&mut host, &b) {
-                Ok((cells, calls)) => Ok(json!({
-                    "cells": cells, "commands": calls, "volume_mm3": b.volume(),
+            let built = if entry == "baseplate" {
+                let p = Baseplate::from_json(&v);
+                log::log(
+                    log::Level::Info,
+                    &format!("making a {}x{} baseplate", p.grid_x, p.grid_y),
+                );
+                baseplate::build(&mut host, &p).map(|(cells, calls)| (cells, calls, p.volume()))
+            } else {
+                let b = Bin::from_json(&v);
+                log::log(
+                    log::Level::Info,
+                    &format!("making a {}x{}x{} bin", b.grid_x, b.grid_y, b.grid_z),
+                );
+                bin::build(&mut host, &b).map(|(cells, calls)| (cells, calls, b.volume()))
+            };
+            match built {
+                Ok((cells, calls, volume)) => Ok(json!({
+                    "cells": cells, "commands": calls, "volume_mm3": volume,
                 })
                 .to_string()),
                 Err(text) => Err(host.failure.take().unwrap_or(PluginError::Trap(text))),
@@ -300,6 +312,30 @@ mod tests {
             check("nope", &json!({})).expect_err("unknown entry").0,
             "entry"
         );
+    }
+
+    #[test]
+    fn a_baseplate_builds_and_measures() {
+        let mut r = Recorder::default();
+        let p = Baseplate::default();
+        baseplate::build(&mut r, &p).expect("builds");
+        // Measured on reference/baseplate-3x2.sc.
+        assert!(
+            (p.volume() - 7_684.943_883_967_3).abs() < 1e-6,
+            "{}",
+            p.volume()
+        );
+        // 42n exactly: the clearance lives entirely in the bin.
+        assert_eq!(p.size(), (126.0, 84.0, 4.65));
+        assert_eq!(
+            r.args_for("solid.pattern.rectangular")[0]["count1"],
+            json!("grid_x")
+        );
+        for (_, args) in &r.calls {
+            for key in ["edges", "faces", "face", "edge"] {
+                assert!(args.get(key).is_none(), "a pick crept into {args}");
+            }
+        }
     }
 
     #[test]

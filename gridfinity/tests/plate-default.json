@@ -1,0 +1,18 @@
+{
+  "entry": "baseplate",
+  "params": {},
+  "expect": {
+    "reply": {
+      "result": {
+        "cells": 6
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 7684.943883967
+      }
+    },
+    "tolerance": 1e-09
+  }
+}

@@ -1,7 +1,7 @@
 {
   "id": "gridfinity",
   "name": "Gridfinity",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Gridfinity bins as an editable parametric model: change the grid in the parameters table afterwards and the bin follows, feet and holes with it.",
   "capabilities": ["commands@0.2"],
   "runtime": {
@@ -104,6 +104,28 @@
           }
         },
         "slots": [{"kind": "menu", "name": "Bin"}]
+      },
+      {
+        "name": "baseplate",
+        "effect": "edit",
+        "job": true,
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "grid_x": {
+              "type": "integer", "title": "Width", "default": 3,
+              "minimum": 1, "maximum": 16, "unit": "u",
+              "description": "Cells along X, 42 mm each. A baseplate is 42n exactly, with no clearance: the clearance lives in the bin."
+            },
+            "grid_y": {
+              "type": "integer", "title": "Depth", "default": 2,
+              "minimum": 1, "maximum": 16, "unit": "u",
+              "description": "Cells along Y, 42 mm each."
+            }
+          }
+        },
+        "slots": [{"kind": "menu", "name": "Baseplate"}]
       }
     ],
     "limits": {"fuel": 1000000000, "memory_mib": 32, "deadline_ms": 30000}

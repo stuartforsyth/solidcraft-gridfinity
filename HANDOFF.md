@@ -376,10 +376,23 @@ parameter carries a comment, and that each toggle gets a rule **pair**.
 
 ### What the plugin makes
 
-**The whole bin.** Body, feet and foot grid, compartments and compartment grid,
-magnet pockets, screw holes, scoop, label shelf and stacking lip — all
-parametric, all switchable afterwards in the parameters table. The baseplate is
-proved in `reference/baseplate-3x2.sc` but is not yet a second entry.
+**Both families.**
+
+`gridfinity.bin` — body, feet and foot grid, compartments and compartment grid,
+magnet pockets, screw holes, scoop, label shelf and stacking lip. All
+parametric, all switchable afterwards in the parameters table.
+
+`gridfinity.baseplate` — slab at `42n` exactly, one pocket patterned across the
+grid. Nine features, and far fewer knobs than the bin because almost every
+dimension is spec rather than taste.
+
+```
+pass  big-grid (bin), 75321 ms          pass  plate-1x1 (baseplate), 505 ms
+pass  everything (bin), 10196 ms        pass  plate-5x4 (baseplate), 8411 ms
+pass  magnets-only (bin), 11138 ms      pass  plate-default (baseplate), 1632 ms
+pass  compartments / default / no-holes / no-lip / refuse-narrow-compartments
+11 passed, 0 failed, 0 skipped
+```
 
 ### ⚠️ The entry is a long job, because 30 s is not enough
 

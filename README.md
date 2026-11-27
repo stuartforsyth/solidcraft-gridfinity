@@ -4,10 +4,10 @@ A [Gridfinity](https://gridfinity.xyz) generator for
 [SolidCraft](https://github.com/tangency-labs/solidcraft): bins, baseplates and
 (later) wall-mounted shelves, as a sandboxed WebAssembly plugin.
 
-**Status: Phase 1.** The plugin builds, installs and makes bins; the baseplate
-family is designed and proved but not yet in the plugin. See
-[PLAN.md](PLAN.md) for the design and [HANDOFF.md](HANDOFF.md) for what is done
-and what is next.
+**Status: Phase 1 complete.** The plugin builds, installs, and makes both bins
+and baseplates — parametric, and editable afterwards in the parameters table.
+See [PLAN.md](PLAN.md) for the design and [HANDOFF.md](HANDOFF.md) for what is
+done and what is next.
 
 ## The idea
 
@@ -70,8 +70,9 @@ solidcraft-cli plugin check gridfinity      # what Install would refuse
 solidcraft-cli plugin test  gridfinity      # tests/*.json on the real host
 ```
 
-Install with **Preferences › Plugins › Install plugin…**. Every entry is then
-also an MCP tool (`gridfinity.bin`), so Claude Code can drive it directly.
+Install with **Preferences › Plugins › Install plugin…**. Both entries are then
+also MCP tools (`gridfinity.bin`, `gridfinity.baseplate`), so Claude Code can
+drive them directly.
 
 ## Attribution
 

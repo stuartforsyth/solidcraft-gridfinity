@@ -196,3 +196,75 @@ impl Bin {
         Ok(())
     }
 }
+
+/// A baseplate. Far fewer knobs than a bin, because almost every dimension is
+/// spec rather than taste: the whole plate is `42n` by `42m` by 4.65, and the
+/// pocket profile is fixed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Baseplate {
+    pub grid_x: u32,
+    pub grid_y: u32,
+}
+
+impl Default for Baseplate {
+    fn default() -> Self {
+        Baseplate {
+            grid_x: 3,
+            grid_y: 2,
+        }
+    }
+}
+
+impl Baseplate {
+    pub fn from_json(v: &Value) -> Self {
+        let d = Baseplate::default();
+        let int = |k: &str, fallback: u32| {
+            v.get(k)
+                .and_then(Value::as_f64)
+                .map_or(fallback, |n| n.round().max(0.0) as u32)
+        };
+        Baseplate {
+            grid_x: int("grid_x", d.grid_x),
+            grid_y: int("grid_y", d.grid_y),
+        }
+    }
+
+    /// Outer size and height. **No clearance**: a baseplate is `42n` exactly,
+    /// measured. The clearance lives entirely in the bin.
+    pub fn size(&self) -> (f64, f64, f64) {
+        (
+            self.grid_x as f64 * spec::PITCH,
+            self.grid_y as f64 * spec::PITCH,
+            spec::plate_h(),
+        )
+    }
+
+    pub fn volume(&self) -> f64 {
+        use std::f64::consts::PI;
+        const K: f64 = 4.0 - PI;
+        let (px, py, ph) = self.size();
+
+        // A pocket cross-section, inset `i` from the cell's 42 mm square.
+        let area = |i: f64| (spec::PITCH - 2.0 * i).powi(2) - K * (spec::PLATE_R - i).powi(2);
+        // Simpson is exact here: the area is quadratic in the inset.
+        let seg = |i0: f64, i1: f64, h: f64| {
+            h * (area(i0) + 4.0 * area((i0 + i1) / 2.0) + area(i1)) / 6.0
+        };
+        let i_mid = spec::PLATE_C2;
+        let i_bot = spec::PLATE_C2 + spec::PLATE_C1;
+        let pocket = seg(i_bot, i_mid, spec::PLATE_C1)
+            + seg(i_mid, i_mid, spec::PLATE_WALL)
+            + seg(i_mid, 0.0, spec::PLATE_C2);
+
+        (px * py - K * spec::PLATE_R.powi(2)) * ph - (self.grid_x * self.grid_y) as f64 * pocket
+    }
+
+    pub fn validate(&self) -> Result<(), Invalid> {
+        for (field, n) in [("grid_x", self.grid_x), ("grid_y", self.grid_y)] {
+            if n < 1 {
+                return Err(bad(field, "at least 1 grid unit"));
+            }
+        }
+        Ok(())
+    }
+}
