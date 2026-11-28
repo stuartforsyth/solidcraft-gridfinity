@@ -9,6 +9,8 @@ re-pinned, rebuilt, all green. The upgrade was additive — see `CLAUDE.md`
 `parameters.change`, re-tested directly, so every design decision that worked
 around it stands.
 
+- [CHANGELOG.md](CHANGELOG.md) — what each version added, and what it is known
+  not to do
 - [PLAN.md](PLAN.md) — the design and the phases
 - [FINDINGS.md](FINDINGS.md) — **read before writing plugin code.** Platform
   behaviour that is not in the docs, and some that contradicts them
@@ -29,9 +31,10 @@ direnv allow                               # or: nix develop
 solidcraft-cli plugin test gridfinity --require-cases
 ```
 
-Installed plugin version is **0.2.1**, against SolidCraft **0.51.1**. After any
-rebuild the content hash changes, so reinstall from `dist/` through
-**Preferences › Plugins** — a plugin cannot be installed headlessly, by design.
+Current plugin version is **0.3.0**, against SolidCraft **0.51.1** — see
+[CHANGELOG.md](CHANGELOG.md). After any rebuild the content hash changes, so
+reinstall from `dist/` through **Preferences › Plugins** — a plugin cannot be
+installed headlessly, by design.
 
 The sweep that guards the reference designs:
 

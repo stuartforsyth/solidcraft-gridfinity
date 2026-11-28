@@ -1,8 +1,8 @@
 {
   "id": "gridfinity",
   "name": "Gridfinity",
-  "version": "0.2.1",
-  "description": "Gridfinity bins as an editable parametric model: change the grid in the parameters table afterwards and the bin follows, feet and holes with it.",
+  "version": "0.3.0",
+  "description": "Gridfinity bins and baseplates as an editable parametric model: change the grid in the parameters table afterwards and the object follows, feet and holes with it. Several objects can share one design.",
   "capabilities": [
     "commands@0.2"
   ],
