@@ -230,11 +230,18 @@ Where a design decision trades off, favour the several-objects-in-one-file case.
 
 **`plugin check` does not check the dialog, and neither does `plugin test`.**
 An input schema the host cannot draw leaves Run greyed out under "This entry
-needs to be run from the agent or CLI", and every CLI and MCP path still works,
-because they pass parameters directly and open no dialog. That hid a dead
-dialog through every version until 0.3.1 — the cause was `"unit": "u"`, and
-`u` is not a unit. The `manifest` test module checks the shipped `plugin.json`
-the way the dialog does; add to it rather than relying on `plugin check`.
+needs to be run from the agent or CLI", while every CLI and MCP path keeps
+working, because they pass parameters directly and open no dialog. That hid a
+dialog that had never drawn, through every version up to 0.3.2.
+
+- **Dropdowns are string-only.** An integer with `enum`/`oneOf` is undrawable,
+  and **one undrawable field blanks the whole form**.
+- The `manifest` test module in `lib.rs` ports the renderer's own match arm.
+  Add to it rather than relying on `plugin check`.
+- When the dialog misbehaves, **read `crates/ui-egui/src/plugin_menu.rs` or a
+  shipped example plugin.** Reasoning from the guide's prose cost two wrong
+  releases; the source gave the answer at once. `FINDINGS.md` §0 has the
+  post-mortem.
 
 ## Host calls are not a constraint — a job gets a million
 

@@ -1,7 +1,7 @@
 {
   "id": "gridfinity",
   "name": "Gridfinity",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Gridfinity bins and baseplates as an editable parametric model: change the grid in the parameters table afterwards and the object follows, feet and holes with it. Several objects can share one design.",
   "capabilities": [
     "commands@0.2"
@@ -87,22 +87,10 @@
               "type": "integer",
               "title": "Stacking lip",
               "default": 1,
+              "minimum": 0,
+              "maximum": 2,
               "x-solidcraft-section": "Rim",
-              "description": "The lip another bin's feet sit in. Neither style makes the bin taller: both are formed inside the same envelope. Thin is a different, shallower profile rather than a trimmed one, and uses about a fifth of the material.",
-              "oneOf": [
-                {
-                  "const": 0,
-                  "title": "None"
-                },
-                {
-                  "const": 1,
-                  "title": "Stacking"
-                },
-                {
-                  "const": 2,
-                  "title": "Thin"
-                }
-              ]
+              "description": "0 = none, 1 = stacking, 2 = thin. The lip another bin's feet sit in. Neither style makes the bin taller: both are formed inside the same envelope. Thin is a different, shallower profile rather than a trimmed one, and uses about a fifth of the material."
             },
             "scoop": {
               "type": "boolean",
@@ -121,26 +109,10 @@
               "type": "integer",
               "title": "Base holes",
               "default": 2,
+              "minimum": 0,
+              "maximum": 3,
               "x-solidcraft-section": "Base",
-              "description": "Switchable afterwards: the cuts are driven by a base_holes parameter. The printable slit adds two bridging layers so the screw hole prints over the magnet pocket without support.",
-              "oneOf": [
-                {
-                  "const": 0,
-                  "title": "None"
-                },
-                {
-                  "const": 1,
-                  "title": "Magnet pockets"
-                },
-                {
-                  "const": 2,
-                  "title": "Magnet pockets and screw holes"
-                },
-                {
-                  "const": 3,
-                  "title": "Magnet pockets, screw holes and printable slit"
-                }
-              ]
+              "description": "0 = none, 1 = magnet pockets, 2 = magnet pockets and screw holes, 3 = magnet pockets, screw holes and printable slit. Switchable afterwards: the cuts are driven by a base_holes parameter. The printable slit adds two bridging layers so the screw hole prints over the magnet pocket without support."
             },
             "magnet_d": {
               "type": "number",

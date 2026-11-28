@@ -1,13 +1,23 @@
 # Handoff
 
-**Last worked: 2026-11-28. Phase 1 complete.** The plugin builds, installs, and
-makes both bins and baseplates as editable parametric models.
+**Last worked: 2026-11-28.** Everything on the old remainders list is done, and
+the plugin now makes bins (with a printable slit and either lip style),
+baseplates, and several objects in one design.
 
-**Re-verified against SolidCraft 0.51.1 on 2026-11-28** (up from 0.49.1): WIT
-re-pinned, rebuilt, all green. The upgrade was additive — see `CLAUDE.md`
-*Environment facts*. `drive_parameter` is **still** broken on
-`parameters.change`, re-tested directly, so every design decision that worked
-around it stands.
+> ## ⚠ Start here: **0.3.3 has never been opened by a person**
+>
+> The dialog was dead in every version until last night, and the fix in
+> `dist/gridfinity-0.3.3.zip` is **unverified by a human click**. Install it,
+> click **Bin**, and expect twelve fields under collapsible headings.
+>
+> Nothing else is worth starting until that is confirmed, because until it is,
+> nobody can make a bin from the app at all. The rest of the project is in good
+> order and will keep.
+
+**Running against SolidCraft 0.51.1** (up from 0.49.1 on 2026-11-28). The
+upgrade was additive — see `CLAUDE.md` *Environment facts*. `drive_parameter`
+is **still** broken on `parameters.change`, re-tested directly, so every design
+decision that worked around it stands.
 
 - [CHANGELOG.md](CHANGELOG.md) — what each version added, and what it is known
   not to do
@@ -31,7 +41,7 @@ direnv allow                               # or: nix develop
 solidcraft-cli plugin test gridfinity --require-cases
 ```
 
-Current plugin version is **0.3.0**, against SolidCraft **0.51.1** — see
+Current plugin version is **0.3.3**, against SolidCraft **0.51.1** — see
 [CHANGELOG.md](CHANGELOG.md). After any rebuild the content hash changes, so
 reinstall from `dist/` through **Preferences › Plugins** — a plugin cannot be
 installed headlessly, by design.
@@ -57,30 +67,48 @@ scripts/multi.py                 # several objects in one design, on the real en
 | volumes | `volume.rs` computes what every variant should measure from the spec; all 10 measured cases agree below 1e-9 relative |
 | references | `bin-2x1x3.sc` 44/44 on the sweep, `baseplate-3x2.sc` 13/13 |
 | spec | every §7 conflict resolved **by measuring real models**, not by reading |
+| the dialog | **fixed but unconfirmed** — see the warning at the top |
 
 ---
 
 ## Next, in order
 
-### 1. ~~The host-call ceiling~~ — **there is no ceiling; I got this wrong**
+### 1. Confirm the dialog, then the two follow-ups it leaves
 
-Retracted the same day it was written. A bin build makes **220** host calls,
-and I read `plugin.inspect`'s `max_host_calls: 256` as a hard limit that left
-no room for Phase 3. It is not the limit that applies to us.
+**Install `dist/gridfinity-0.3.3.zip` and click Bin.** If twelve fields appear,
+tick this off and do the two tidy-ups below. If the orange *"This entry needs
+to be run from the agent or CLI"* note is still there, read the post-mortem in
+`FINDINGS.md` §0 and bisect: strip `input_schema` to one integer field with
+nothing but `type`, `title` and `default`, confirm *that* draws, then add back
+one keyword at a time. Baseplate is the control — its fields have always been
+plain integers, so it should draw whatever happens to Bin.
 
-`docs/plugins.md` under **Long jobs**: *"Each job has at least 1,048,576 host
-calls, including progress reports; a `host_calls` the plugin asks for above
-that, within the user's ceiling, is honoured."* Both entries declare
-`"job": true`, so both get that floor. 220 against 1,048,576 is nothing, and
-the 256 figure is the default for a non-job entry.
+Once it is confirmed:
 
-So **no calls need finding back**, and the parameters table does not have to
-give up the derived position ladders that make it readable. Phase 3's
-baseplate variants fit.
+- **Make the two option fields real dropdowns.** `stacking_lip` and
+  `base_holes` are plain bounded integers now, with their options spelled out
+  in the description ("0 = none, 1 = stacking, 2 = thin"), because **the
+  renderer draws dropdowns on strings only**. Strings would read far better in
+  the dialog. It needs `Bin::from_json` and `check()` in `params.rs` to accept
+  `"stacking"`/`"thin"` as well as the numbers — and the *parameter* written
+  into the design must stay numeric, because the configuration rules compare
+  it with `eq`/`ge`. **1–2 h.**
+- **Put `unit: "mm"` back** on `wall`, `magnet_d` and `magnet_depth`, and drop
+  the "(mm)" I bodged into their titles. It was never the problem: the
+  renderer's annotation list accepts `unit`, and SolidCraft's own
+  `plate-maker` example ships `"unit": "mm"`. **10 min.**
 
-`the_run_fits_in_the_host_call_budget` still pins the count at 220, which is
-worth keeping as a tripwire against accidental growth — but it is a tidiness
-check now, not a ceiling.
+### ~~1a. The host-call ceiling~~ — **withdrawn, I had it wrong**
+
+A bin build makes **220** host calls and I read `plugin.inspect`'s
+`max_host_calls: 256` as a hard ceiling that would block Phase 3. It is the
+default for an ordinary entry. `docs/plugins.md` under *Long jobs*: **"Each job
+has at least 1,048,576 host calls"**, and both entries declare `"job": true`.
+
+So nothing needs trimming, and the derived position ladders that make the
+parameters table readable stay. `the_run_fits_in_the_host_call_budget` still
+pins the count, as a tripwire against a feature emitting per-cell work it
+should be patterning — not as a limit.
 
 ### ~~2. More than one object per design~~ — **DONE 2026-11-28**
 
@@ -160,28 +188,24 @@ silent wrong answer for speed, so it should not be taken quietly.
 
 ### How long
 
-Hands-on, assuming no new platform surprise:
-
 | | |
 |---|---|
-| ~~multi-object designs~~ | ~~3–5 h~~ **done** |
-| ~~progress reporting~~ | ~~1 h~~ **done** |
-| ~~printable slit~~ | ~~1–2 h~~ **done** |
-| ~~thin lip~~ | ~~2–3 h~~ **done** |
-| ~~scoop/shelf clamp~~ | ~~30 min~~ **done** |
-| | **0 h — the list is clear** |
+| confirm the dialog | one click |
+| string dropdowns for the two option fields | 1–2 h |
+| put `unit: "mm"` back | 10 min |
+| ~~multi-object, progress, printable slit, thin lip, scoop/shelf clamp~~ | **all done 2026-11-28** |
 
-**Treat that as the floor.** This project has averaged roughly one platform
-surprise per task — Phase 0 ran well over its plan estimate, and even the
-"transcription" of the scoop, shelf and lip needed two iterations.
+Every estimate on the old list held, which is worth recording because they
+were written pessimistically and the pessimism turned out to be about the
+right size. The two things the multi-object plan had wrong — which constants
+are really shared, and placement, which it omitted entirely — cost less than
+the expression rewrite did.
 
-The multi-object estimate held: it came in around its 3–5 h, and the two things
-the plan had wrong (shared constants, placement) cost less than the expression
-rewrite did. The rule-id collision the plan flagged was real and is handled.
-Progress reporting and the scoop/shelf clamp also came in on estimate. What is
-left is the **printable slit and the thin lip, 3–5 h**, still a floor — and
-both now need a `volume.rs` term as well as geometry, which the estimates
-above did not allow for.
+**The surprises are not in the modelling any more.** Phase 0 and Phase 1 each
+hit about one platform surprise per task and the estimates absorbed them. The
+two that bit hardest yesterday were both *outside* the geometry: a volume the
+entry reported that no test compared against the model, and a dialog that had
+never drawn. Budget for that kind, not for the kernel.
 
 ~~The iteration loop is slow enough to be worth fixing first.~~ **0.51.1 fixed
 it for us:** `plugin test` is 58 s, with `big-grid` 27.6 s of that. Leave the
@@ -196,6 +220,16 @@ Phase 6 shelves and Skådis mounts.
 ---
 
 ## Open questions
+
+**Nothing in this repo tests what a person sees.** The dialog was dead in every
+version and every automated check passed throughout — `plugin check` said "no
+problems", 15 plugin cases passed, MCP and the CLI built correct geometry —
+because all of them pass parameters directly and never open a dialog. The
+`manifest` test module in `lib.rs` now ports the renderer's own rules, which
+closes the specific hole, but the general one stands: **the only test of the
+app is a person clicking.** Progress reporting is in the same position — the
+calls provably reach the host, and nobody has seen the bar.
+
 
 **`spec/DIMENSIONS.md` §5 marks the 0.6 mm skin under a magnet baseplate's
 pockets as `unsourced`.** It came from one prior implementation and is no longer

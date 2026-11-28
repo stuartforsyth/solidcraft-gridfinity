@@ -142,26 +142,69 @@ mod manifest {
     use super::MANIFEST;
     use serde_json::Value;
 
-    /// The only keywords `docs/plugins.md` ever puts on a field. The host
-    /// draws the dialog from these; anything else is an **unsupported schema
-    /// keyword**, and one of those leaves Run greyed out under "This entry
-    /// needs to be run from the agent or CLI" — with the whole dialog blank,
-    /// not just that field.
+    /// Annotations the dialog's field builder accepts on ANY field: the
+    /// `ANNOTATIONS` list in `field()`, `crates/ui-egui/src/plugin_menu.rs`,
+    /// solidcraft commit `6ee89ced` (the 0.49 renderer). This is the renderer's
+    /// real contract, read from its source — not inferred from the guide's
+    /// examples. Note `unit` IS accepted (the official plate-maker example
+    /// ships one), which is why deleting it in 0.3.1/0.3.2 fixed nothing.
     const FIELD_KEYS: &[&str] = &[
         "type",
         "title",
         "description",
         "default",
-        "minimum",
-        "maximum",
-        "enum",
-        "oneOf",
-        "x-solidcraft-section",
+        "unit",
+        "x-unit",
+        "units",
+        "examples",
+        "$comment",
+        "deprecated",
         "x-solidcraft-visible-when",
         "x-solidcraft-enabled-when",
+        "x-solidcraft-defaults",
+        "x-solidcraft-grant",
+        "x-solidcraft-section",
+        "x-solidcraft-unit-from",
+        "x-solidcraft-help",
     ];
 
-    /// Keywords on the schema root.
+    /// The constraint keywords `field()` accepts, by (type, has enum/oneOf).
+    /// **Any combination missing here hits `_ => return None`.** In
+    /// particular `("integer", true)`: dropdowns are STRING-ONLY — `choices()`
+    /// also requires every `const` to be a string. One undrawable field makes
+    /// `form()` return `None` for the WHOLE schema, and the dialog opens with
+    /// zero fields, Run greyed out, under "This entry needs to be run from the
+    /// agent or CLI". That was this plugin's bug through 0.3.2: `stacking_lip`
+    /// and `base_holes` were integer `oneOf`s. Neither `plugin check` nor
+    /// `plugin test` can catch it — they never draw a dialog — so this test is
+    /// the only guard.
+    fn constraints(ty: &str, choice: bool) -> Option<&'static [&'static str]> {
+        match (ty, choice) {
+            ("number", false) => Some(&[
+                "minimum",
+                "maximum",
+                "exclusiveMinimum",
+                "exclusiveMaximum",
+                "multipleOf",
+            ]),
+            ("integer", false) => {
+                Some(&["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"])
+            }
+            ("boolean", false) => Some(&[]),
+            // The installed 0.49.1 (commit 7b2bd2be) allows nothing else on a
+            // dropdown; newer builds add minLength/maxLength/format. Keep the
+            // stricter list so the dialog draws on both.
+            ("string", true) => Some(&["enum", "oneOf"]),
+            ("string", false) => {
+                Some(&["minLength", "maxLength", "format", "x-solidcraft-font"])
+            }
+            _ => None,
+        }
+    }
+
+    /// Keywords on the schema root. `form()` rejects a root carrying `$ref`,
+    /// `oneOf`, `anyOf`, `allOf`, `if` or `not`, or a `type` that is not
+    /// "object"; this list is the conservative subset this plugin uses.
     const ROOT_KEYS: &[&str] = &[
         "type",
         "properties",
@@ -177,20 +220,18 @@ mod manifest {
 
     #[test]
     fn the_schema_uses_only_keywords_the_dialog_draws() {
-        // **This is why the dialog never worked.** The fields carried a `unit`
-        // key — `"u"` on the grid counts and `"mm"` on the lengths — and
-        // `unit` is not a keyword the host draws. `docs/plugins.md` never puts
-        // it on a field: its only "units" are ordinary string properties a
-        // plugin declares, and `x-solidcraft-unit-from` names one of those.
+        // **This is why the dialog never worked.** The renderer's `field()`
+        // matches on (type, has enum/oneOf) and returns `None` for every
+        // combination it does not draw — above all an integer with `oneOf`,
+        // because dropdowns exist only on strings. One `None` field makes the
+        // whole form `None`, and the dialog opens blank with Run greyed out
+        // under "This entry needs to be run from the agent or CLI".
         //
-        // One unsupported keyword blanks the **whole** dialog and greys out
-        // Run under "This entry needs to be run from the agent or CLI". The
-        // unit now lives in the title, where it reads the same.
-        //
-        // Nothing else catches this. `plugin check` said "no problems" with
-        // both spellings, and every plugin test passed, because a test calls
-        // the entry with parameters and never opens a dialog. So the allowed
-        // list is the guard: widen it only against the guide.
+        // Nothing else catches this. `plugin check` said "no problems" and
+        // every plugin test passed, because a test calls the entry with
+        // parameters and never opens a dialog. So this port of `field()`'s
+        // keyword tables is the guard: widen it only against the renderer's
+        // source (`crates/ui-egui/src/plugin_menu.rs`), never against prose.
         for e in entries() {
             let name = e["name"].as_str().unwrap_or("?");
             let schema = &e["input_schema"];
@@ -201,11 +242,46 @@ mod manifest {
                 );
             }
             for (field, f) in schema["properties"].as_object().expect("properties") {
-                for key in f.as_object().expect("a field").keys() {
+                let f = f.as_object().expect("a field");
+                let ty = f["type"].as_str().expect("a type");
+                let choice = f.contains_key("enum") || f.contains_key("oneOf");
+                let allowed = constraints(ty, choice).unwrap_or_else(|| {
+                    panic!(
+                        "{name}.{field} is a {ty} with enum/oneOf — the dialog draws \
+                         dropdowns on strings ONLY, and one such field blanks the \
+                         whole dialog (Run off, \"run from the agent or CLI\")"
+                    )
+                });
+                if choice {
                     assert!(
-                        FIELD_KEYS.contains(&key.as_str()),
-                        "{name}.{field} has `{key}`, which the dialog does not draw — \
-                         one of these blanks the whole dialog, not just the field"
+                        f.contains_key("enum") != f.contains_key("oneOf"),
+                        "{name}.{field} has both enum and oneOf; the dialog draws neither"
+                    );
+                    let consts: Vec<&Value> = f
+                        .get("enum")
+                        .and_then(Value::as_array)
+                        .map(|a| a.iter().collect())
+                        .unwrap_or_else(|| {
+                            f["oneOf"]
+                                .as_array()
+                                .expect("oneOf options")
+                                .iter()
+                                .map(|o| &o["const"])
+                                .collect()
+                        });
+                    for v in consts {
+                        assert!(
+                            v.is_string(),
+                            "{name}.{field} offers {v}: dropdown values must be strings, \
+                             or the dialog blanks"
+                        );
+                    }
+                }
+                for key in f.keys() {
+                    assert!(
+                        FIELD_KEYS.contains(&key.as_str()) || allowed.contains(&key.as_str()),
+                        "{name}.{field} ({ty}) has `{key}`, which the dialog does not \
+                         draw — one of these blanks the whole dialog, not just the field"
                     );
                 }
             }
@@ -233,10 +309,19 @@ mod manifest {
                 let target = props
                     .get(controller)
                     .unwrap_or_else(|| panic!("{name}.{field} names missing {controller}"));
-                let Some(options) = target["oneOf"].as_array() else {
+                // A bounded integer's values are its range; a dropdown's are
+                // its consts. (A dropdown is string-only in the dialog, but an
+                // old manifest reintroducing one should still be checked.)
+                let allowed: Vec<Value> = if let Some(options) = target["oneOf"].as_array() {
+                    options.iter().map(|o| o["const"].clone()).collect()
+                } else if target["type"] == "integer" {
+                    let lo = target["minimum"].as_i64().expect("a minimum");
+                    let hi = target["maximum"].as_i64().expect("a maximum");
+                    (lo..=hi).map(Value::from).collect()
+                } else {
                     continue;
                 };
-                let allowed: Vec<&Value> = options.iter().map(|o| &o["const"]).collect();
+                let allowed: Vec<&Value> = allowed.iter().collect();
                 let wanted: Vec<&Value> = when["in"]
                     .as_array()
                     .map(|a| a.iter().collect())
@@ -245,7 +330,7 @@ mod manifest {
                     assert!(
                         allowed.contains(v),
                         "{name}.{field} is shown for {controller} = {v}, which is not \
-                         one of its options"
+                         a value it can take"
                     );
                 }
                 // Every option the pocket is needed for must show its fields.

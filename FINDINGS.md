@@ -10,33 +10,66 @@ finding below still holds.
 
 ---
 
-## 0. `plugin check` does not check the dialog
+## 0. Nothing but a person clicking tests the dialog
 
-The one that cost the most for the least reason. `grid_x` declared
-`"unit": "u"` for "cells", `u` is not a unit SolidCraft knows, and **an input
-schema the host cannot draw leaves the dialog's Run button off** under the note
-*"This entry needs to be run from the agent or CLI."* Both commands were
-unusable from the app, in every version, until 2026-11-28.
+The costliest finding of the project, and the cheapest to have avoided.
 
-Nothing caught it:
+**The dialog never drew, in any version**, until 2026-11-28. Clicking **Bin**
+gave an empty dialog, Run greyed out, and an orange *"This entry needs to be
+run from the agent or CLI."*
+
+### The cause: dropdowns are string-only
+
+`stacking_lip` and `base_holes` were **integers with `oneOf`**. The renderer
+(`crates/ui-egui/src/plugin_menu.rs`, `field()`) matches on `(type, has
+enum/oneOf)` and has no arm for an integer choice — only `("string", true)`.
+An unmatched field returns `None`, and `form()` collects with
+`collect::<Option<Vec<_>>>()`, so **one undrawable field nulls the whole
+form**. Its doc comment says it outright: *"`None` when the schema has parts
+this dialog does not draw (the entry is then run from the agent or the CLI)."*
+Confirmed at the installed commit and at `6ee89ced`; the arm is identical in
+both, which is why it was broken from the start.
+
+Also: `choices()` rejects a non-string `const`, so there is no integer
+dropdown anywhere in the app.
+
+### Why no test saw it
+
+Every automated path passes parameters directly and opens no dialog:
 
 - `solidcraft-cli plugin check` said "no problems" throughout;
-- `plugin test` passed every case, because cases call the entry with explicit
-  parameters and never open a dialog;
+- all 15 `plugin test` cases passed — a case calls the entry with explicit
+  parameters;
 - so did MCP and the CLI, for the same reason.
 
-The host is strict about the schema only when it draws it. `plugin.run` and the
-tool call both accept the same manifest happily.
+The host is strict about the schema **only when it draws it**. `plugin.run`,
+the tool call and `engine.describe` all accept the manifest happily and pass
+it straight through.
 
-**So test the manifest as data.** `gridfinity-src/src/lib.rs`'s `manifest`
-module reads the shipped `plugin.json` with `include_str!` and checks every
-`unit` against the host's list and every `x-solidcraft-visible-when` against its
-controller's options. Both checks were confirmed by reintroducing the bugs.
+### Two things that are *not* the cause, each of which cost a release
 
-The host's own refusal message is the authoritative unit list — `parameters.add`
-with a bad unit answers `unknown unit \`u\` (mm, cm, m, um, µm, in, inch, ft,
-yd, km, mil, nm, deg, rad, g, kg, lb, ml, mm³, cm³, m³, in³, ft³, mm², cm², m²,
-in², ft² or none)`.
+- **`unit` is fine.** The renderer's annotation list accepts `unit`, `x-unit`
+  and `units`, and SolidCraft's own `plate-maker` example ships
+  `"unit": "mm"`. 0.3.1 removed `"unit": "u"` and 0.3.2 removed the rest; both
+  shipped, both still broken.
+- **`job: true` is fine.** Jobs have dialogs — the guide only says a job's
+  dialog has no Preview box.
+
+`"u"` genuinely is not a unit (`parameters.add` answers ``unknown unit `u` ``
+and lists them), so removing it was right for its own reasons. It just was not
+this.
+
+### What to do instead
+
+**Read the renderer, or an example that works.** Two releases went on
+reasoning from the guide's prose. What settled it in minutes was reading
+`plugin_menu.rs` and diffing against a shipped example plugin. The guide
+documents what is supported; only the source says what happens when something
+is not.
+
+The `manifest` module in `gridfinity-src/src/lib.rs` now ports that match arm,
+so an undrawable schema fails `cargo test` instead of shipping. Widen its
+lists only against the renderer.
 
 ## 1. The configuration system describes transitions, never current state
 

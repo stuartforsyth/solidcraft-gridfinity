@@ -4,20 +4,36 @@ Versions are the plugin's, as `plugin.json` reports them. Installing a new one
 replaces the old: the content hash changes on every rebuild, so SolidCraft
 treats it as a different package.
 
-## 0.3.1 — 2026-11-28
+## 0.3.3 — 2026-11-28
 
-**The dialog never worked, in any version.** Clicking **Bin** or **Baseplate**
-opened an empty dialog with Run greyed out and the note *"This entry needs to
-be run from the agent or CLI."*
+**The dialog fix that actually works** — though nobody has clicked it yet.
 
-`grid_x`, `grid_y` and `grid_z` declared `"unit": "u"`, meaning cells — and `u`
-is not a unit SolidCraft knows. An input schema the host cannot draw leaves Run
-off under exactly that note, so both commands were unusable from the app. The
-fields now say "Width (cells)" and so on instead.
+`stacking_lip` and `base_holes` were integers with `oneOf`. **The dialog draws
+dropdowns on strings only**, an integer choice is undrawable, and one
+undrawable field blanks the entire form — which is why Bin opened with no
+fields and "This entry needs to be run from the agent or CLI".
 
-`solidcraft-cli plugin check` reported "no problems" throughout, and so did
-every test: 15 plugin cases drive the entries directly and never open a dialog.
-Two tests now read the shipped manifest and check it the way the dialog does.
+Both are now plain bounded integers with their options spelled out in the
+description ("0 = none, 1 = stacking, 2 = thin"), so they draw as number
+boxes. Making them proper dropdowns means making them strings, which needs a
+change to how the plugin reads its parameters; that is the next job.
+
+The guard test now ports the renderer's own rule, so an undrawable schema
+fails `cargo test`.
+
+## 0.3.2 — 2026-11-28 (did not fix it)
+
+Removed the remaining `unit` keys, on the theory that `unit` was an
+unsupported keyword. It is not: the renderer accepts it and SolidCraft's own
+`plate-maker` example ships `"unit": "mm"`. Harmless but pointless; the units
+belong back on those fields.
+
+## 0.3.1 — 2026-11-28 (did not fix it)
+
+Removed `"unit": "u"` from the grid counts. `u` genuinely is not a unit — the
+host answers ``unknown unit `u` `` — but it was **not** what broke the dialog,
+and this release did not fix it. See 0.3.3 for the real cause. The fields read
+"Width (cells)" from here on.
 
 Also fixed, introduced in 0.3.0: choosing the printable slit hid the magnet
 pocket's own fields, because the pocket fields were shown only for base-holes 1
