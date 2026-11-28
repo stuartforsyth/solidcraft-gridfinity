@@ -53,6 +53,14 @@ pub const PLATE_C2: f64 = 2.15;
 /// pocket corner.
 pub const PLATE_R: f64 = 4.0;
 
+/// How far apart separate Gridfinity objects are placed in one design.
+///
+/// Not a Gridfinity dimension at all — a layout convenience. Each object is
+/// made by its own action and they would otherwise all start at the origin and
+/// interpenetrate. It seeds a per-object `x0`, which is a parameter, so moving
+/// an object afterwards is editing one number.
+pub const LAYOUT_GAP: f64 = 10.0;
+
 /// Defaults for quantities that are fit allowances or taste, not specification.
 pub mod default {
     pub const WALL: f64 = 1.2;

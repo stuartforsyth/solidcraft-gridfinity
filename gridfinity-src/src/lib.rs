@@ -16,6 +16,7 @@ pub mod baseplate;
 pub mod bin;
 pub mod emit;
 pub mod params;
+pub mod scope;
 pub mod spec;
 
 pub use emit::{Recorder, Runner};
@@ -35,22 +36,6 @@ impl From<String> for BuildError {
     }
 }
 
-/// Refuse a second Gridfinity object in one design.
-///
-/// Parameters are design-wide, so the second object would collide with the
-/// first on `pitch`, `grid_x` and everything else. Supporting it properly means
-/// sharing the true constants and giving each object its own prefix for the
-/// rest; until then, say so plainly rather than failing part-built.
-pub fn refuse_if_occupied(existing: &[String]) -> Result<(), BuildError> {
-    if existing.iter().any(|n| n == "pitch") {
-        return Err(BuildError::Unsupported(
-            "this design already holds a Gridfinity object, and its parameters are \
-             design-wide. Make the next one in a new design."
-                .into(),
-        ));
-    }
-    Ok(())
-}
 pub use params::{Baseplate, Bin, Invalid};
 
 use serde_json::Value;
@@ -164,8 +149,19 @@ mod tests {
             .iter()
             .map(|a| a["name"].as_str().unwrap())
             .collect();
-        for wanted in ["grid_x", "body_h", "base_offset", "comp_w", "mag_offset"] {
+        for wanted in [
+            "bin_grid_x",
+            "bin_body_h",
+            "bin_base_offset",
+            "bin_comp_w",
+            "bin_mag_offset",
+        ] {
             assert!(names.contains(&wanted), "missing parameter {wanted}");
+        }
+        // The grid itself is shared, so it keeps its bare name: a bin and its
+        // baseplate in one design must not disagree about the pitch.
+        for shared in ["pitch", "unit_h"] {
+            assert!(names.contains(&shared), "missing shared parameter {shared}");
         }
     }
 
@@ -211,7 +207,7 @@ mod tests {
     fn the_grid_is_an_expression_not_a_number() {
         let r = built(&Bin::default());
         let patterns = r.args_for("solid.pattern.rectangular");
-        assert_eq!(patterns[0]["count1"], json!("grid_x"));
+        assert_eq!(patterns[0]["count1"], json!("bin_grid_x"));
         assert_eq!(patterns[0]["spacing1"], json!("pitch"));
     }
 
@@ -288,7 +284,12 @@ mod tests {
         let suppressed: Vec<&serde_json::Value> = r.args_for("timeline.suppress");
         assert_eq!(suppressed.len(), 1);
         let names = suppressed[0]["features"].as_array().unwrap();
-        for wanted in ["Magnet pocket cut", "Screw hole cut", "Lip slab", "Scoop"] {
+        for wanted in [
+            "Bin Magnet pocket cut",
+            "Bin Screw hole cut",
+            "Bin Lip slab",
+            "Bin Scoop",
+        ] {
             assert!(
                 names.iter().any(|n| n == wanted),
                 "{wanted} should start suppressed"
@@ -350,18 +351,6 @@ mod tests {
     }
 
     #[test]
-    fn a_second_object_in_one_design_is_refused_not_half_built() {
-        // Parameters are design-wide, so the second object would collide on
-        // `pitch`. Better to say so than to stop part-way through.
-        let err = refuse_if_occupied(&["pitch".to_owned()]).expect_err("should refuse");
-        match err {
-            BuildError::Unsupported(why) => assert!(why.contains("new design"), "{why}"),
-            other => panic!("wrong kind: {other:?}"),
-        }
-        refuse_if_occupied(&["something_else".to_owned()]).expect("an empty design is fine");
-    }
-
-    #[test]
     fn a_baseplate_builds_and_measures() {
         let mut r = Recorder::default();
         let p = Baseplate::default();
@@ -376,12 +365,255 @@ mod tests {
         assert_eq!(p.size(), (126.0, 84.0, 4.65));
         assert_eq!(
             r.args_for("solid.pattern.rectangular")[0]["count1"],
-            json!("grid_x")
+            json!("plate_grid_x")
         );
         for (_, args) in &r.calls {
             for key in ["edges", "faces", "face", "edge"] {
                 assert!(args.get(key).is_none(), "a pick crept into {args}");
             }
+        }
+    }
+
+    // ---- more than one object in one design -------------------------------
+    //
+    // Each object is its own action; nothing here builds two at once. What
+    // these check is that the second and third actions land cleanly beside
+    // what is already there. One `Recorder` is the whole design, because it
+    // answers `parameters.list` from what it has been asked to add — so the
+    // second build reads the first's parameters exactly as the host would, and
+    // a duplicate name comes back as the error the host would give.
+
+    /// Build a bin and then a baseplate into one design, as two actions.
+    fn bin_then_plate() -> Recorder {
+        let mut r = Recorder::default();
+        let b = Bin::default();
+        bin::build(&mut r, &b).expect("the bin builds");
+        // The host evaluates expressions; this fake does not, so stand in for
+        // it with the same arithmetic the test cases assert against.
+        r.set_value("bin_span_x", b.size().0);
+        baseplate::build(&mut r, &Baseplate::default()).expect("the baseplate builds too");
+        r
+    }
+
+    #[test]
+    fn a_bin_and_a_baseplate_fit_in_one_design() {
+        // This used to be refused outright. It is the first thing you hit when
+        // you want a bin and the plate it sits on.
+        let r = bin_then_plate();
+        let names = r.parameter_names();
+        assert!(names.contains(&"bin_grid_x"));
+        assert!(names.contains(&"plate_grid_x"));
+    }
+
+    #[test]
+    fn no_parameter_is_added_twice() {
+        // The host refuses a duplicate name, and `Recorder` does too, so a
+        // collision would already have failed the build above. This states the
+        // property directly rather than relying on that.
+        let r = bin_then_plate();
+        let mut names = r.parameter_names();
+        let count = names.len();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), count, "a parameter name was added twice");
+    }
+
+    #[test]
+    fn the_shared_grid_is_added_once_and_reused() {
+        // Not a saving — the point. Both objects read the same `pitch`, so
+        // changing it moves the bin and its baseplate together, and they
+        // cannot drift apart into something that will not mate.
+        let r = bin_then_plate();
+        let added: Vec<&str> = r
+            .args_for("parameters.add")
+            .iter()
+            .map(|a| a["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(added.iter().filter(|n| **n == "pitch").count(), 1);
+        // And the baseplate really does use it, rather than carrying its own.
+        let plate_spans: Vec<&serde_json::Value> = r
+            .args_for("parameters.add")
+            .into_iter()
+            .filter(|a| a["name"] == "plate_span_x")
+            .collect();
+        assert_eq!(plate_spans[0]["expression"], json!("plate_grid_x*pitch"));
+    }
+
+    #[test]
+    fn the_second_object_lands_clear_of_the_first() {
+        // Both actions would otherwise start at the origin and interpenetrate.
+        let r = bin_then_plate();
+        let x0 = |name: &str| -> f64 {
+            r.args_for("parameters.add")
+                .into_iter()
+                .find(|a| a["name"] == name)
+                .and_then(|a| a["expression"].as_str())
+                .and_then(|e| e.parse::<f64>().ok())
+                .unwrap_or_else(|| panic!("no literal {name}"))
+        };
+        assert_eq!(x0("bin_x0"), 0.0);
+        // A default bin is 2x1, so 83.5 wide, plus the layout gap.
+        let expected = Bin::default().size().0 + spec::LAYOUT_GAP;
+        assert!(
+            (x0("plate_x0") - expected).abs() < 1e-9,
+            "plate_x0 is {}, expected {expected}",
+            x0("plate_x0")
+        );
+    }
+
+    #[test]
+    fn features_bodies_and_rule_ids_are_all_distinct() {
+        // Four design-wide namespaces, all of which would collide. Two bins
+        // is the hard case: their feature names are otherwise identical.
+        let mut r = Recorder::default();
+        let b = Bin::default();
+        bin::build(&mut r, &b).expect("first bin");
+        r.set_value("bin_span_x", b.size().0);
+        bin::build(&mut r, &b).expect("second bin");
+
+        let mut features: Vec<&str> = r
+            .args_for("solid.extrude")
+            .iter()
+            .map(|a| a["name"].as_str().unwrap())
+            .collect();
+        let n = features.len();
+        features.sort_unstable();
+        features.dedup();
+        assert_eq!(features.len(), n, "two features share a name");
+
+        let mut ids: Vec<&str> = r
+            .args_for("config.rule")
+            .iter()
+            .flat_map(|a| a["rules"].as_array().unwrap())
+            .map(|rule| rule["id"].as_str().unwrap())
+            .collect();
+        let n = ids.len();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), n, "two configuration rules share an id");
+
+        // Each bin owns its own body, and the second is numbered.
+        let bodies: Vec<&str> = r
+            .args_for("solid.extrude")
+            .iter()
+            .filter_map(|a| a["body_name"].as_str())
+            .collect();
+        assert_eq!(bodies, vec!["Bin", "Bin 2"]);
+    }
+
+    #[test]
+    fn a_second_bin_never_touches_the_first_body() {
+        // Every cut and join targets the scope's own body, so a second bin
+        // cannot modify the first.
+        let mut r = Recorder::default();
+        let b = Bin::default();
+        bin::build(&mut r, &b).expect("first bin");
+        r.set_value("bin_span_x", b.size().0);
+        let before = r.calls.len();
+        bin::build(&mut r, &b).expect("second bin");
+        for (_, args) in &r.calls[before..] {
+            if let Some(targets) = args["targets"].as_array() {
+                assert_eq!(targets, &vec![json!("Bin 2")], "reached into {args}");
+            }
+        }
+    }
+
+    // ---- the expression templates ------------------------------------------
+
+    #[test]
+    fn no_expression_template_escapes_unresolved() {
+        // A brace that reached the host would be a syntax error there, but the
+        // real risk is subtler: a template resolved against the wrong scope.
+        // This catches the whole class at the seam.
+        let mut r = Recorder::default();
+        bin::build(&mut r, &Bin::default()).expect("builds");
+        baseplate::build(&mut r, &Baseplate::default()).expect("builds");
+        for s in r.strings() {
+            assert!(
+                !s.contains('{') && !s.contains('}'),
+                "an unresolved template reached the host: {s}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_name_an_expression_uses_is_a_parameter_that_exists() {
+        // The failure this catches: `{foot_cl}` for `{foot_c1}` resolves
+        // happily to `bin_foot_cl`, which no parameter declares. The host
+        // would refuse it, but only at build time and only for the case that
+        // reaches that feature — so a toggled-off path could ship broken.
+        // Checked for both kinds and for a second bin's scope.
+        use std::collections::HashSet;
+        for bin_count in [1, 2] {
+            let mut r = Recorder::default();
+            let b = Bin {
+                base_holes: 2,
+                stacking_lip: 1,
+                scoop: true,
+                label_shelf: true,
+                ..Bin::default()
+            };
+            for _ in 0..bin_count {
+                bin::build(&mut r, &b).expect("builds");
+                r.set_value("bin_span_x", b.size().0);
+            }
+            baseplate::build(&mut r, &Baseplate::default()).expect("builds");
+
+            let declared: HashSet<&str> = r.parameter_names().into_iter().collect();
+            // Every identifier that appears in an expression we emitted. Sketch
+            // curve ids (`l1.end`) and units (`deg`) are not parameters, so the
+            // check is scoped to the arguments that are expressions over them.
+            for a in r.args_for("parameters.add") {
+                let expr = a["expression"].as_str().unwrap();
+                for word in identifiers(expr) {
+                    assert!(
+                        declared.contains(word.as_str()) || word == "min",
+                        "{} uses `{word}`, which no parameter declares",
+                        a["name"]
+                    );
+                }
+            }
+        }
+    }
+
+    /// Every bare identifier in an expression, ignoring numbers.
+    fn identifiers(expr: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut word = String::new();
+        for c in expr.chars() {
+            if c.is_ascii_alphanumeric() || c == '_' {
+                word.push(c);
+            } else {
+                if !word.is_empty() && !word.starts_with(|c: char| c.is_ascii_digit()) {
+                    out.push(std::mem::take(&mut word));
+                } else {
+                    word.clear();
+                }
+            }
+        }
+        if !word.is_empty() && !word.starts_with(|c: char| c.is_ascii_digit()) {
+            out.push(word);
+        }
+        out
+    }
+
+    #[test]
+    fn the_real_knobs_are_favourites_and_the_derived_ones_are_not() {
+        // Sixty-odd parameters, alphabetical, most of them saying "Do not
+        // edit". Without this the ones a user actually wants are buried.
+        let r = built(&Bin::default());
+        let fav = |name: &str| -> bool {
+            r.args_for("parameters.add")
+                .into_iter()
+                .find(|a| a["name"] == name)
+                .map(|a| a["favorite"] == json!(true))
+                .unwrap_or(false)
+        };
+        for knob in ["bin_grid_x", "bin_grid_y", "bin_grid_z", "bin_wall", "bin_x0"] {
+            assert!(fav(knob), "{knob} should be a favourite");
+        }
+        for derived in ["bin_body_h", "bin_comp_w", "bin_lip_z0", "bin_r_bot"] {
+            assert!(!fav(derived), "{derived} should not be a favourite");
         }
     }
 

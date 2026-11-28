@@ -4,8 +4,17 @@
 //! the builders talk to this trait and nothing else. The Wasm guest supplies
 //! the real implementation; `Recorder` supplies a fake, which is what lets the
 //! builders be tested natively with no CAD kernel and no Wasm toolchain.
+//!
+//! `Design` also carries the object's [`Scope`], and every name and expression
+//! that passes through here is resolved against it. That is deliberate: a
+//! builder that could emit a raw parameter name would collide with the other
+//! objects in the design, and making this the only road to the host means the
+//! builders cannot do it by accident. Expressions are written as templates with
+//! their parameter names in braces — see [`Scope::ex`].
 
 use serde_json::{json, Value};
+
+use crate::scope::{Existing, Scope};
 
 /// Runs one SolidCraft command and returns its reply.
 pub trait Runner {
@@ -23,6 +32,21 @@ pub struct Param {
     pub expr: String,
     pub unit: &'static str,
     pub comment: &'static str,
+    /// Floats it to the top of the parameters table.
+    pub favorite: bool,
+}
+
+impl Param {
+    /// Mark this one a favourite, so it sorts above the derived values.
+    ///
+    /// An object emits around sixty parameters and only a handful of them are
+    /// knobs; the rest are derived and say "Do not edit". Without this the
+    /// table is alphabetical, so `grid_x` sits between `foot_wall` and
+    /// `inner_x` and the user has to know which of sixty rows to touch.
+    pub fn fav(mut self) -> Self {
+        self.favorite = true;
+        self
+    }
 }
 
 /// Shorthand for one parameter. Every name and comment is a literal; only the
@@ -38,6 +62,7 @@ pub fn p(
         expr: expr.into(),
         unit,
         comment,
+        favorite: false,
     }
 }
 
@@ -47,11 +72,26 @@ pub const MM: &str = "mm";
 pub struct Design<'r, R: Runner> {
     runner: &'r mut R,
     calls: usize,
+    scope: Scope,
 }
 
 impl<'r, R: Runner> Design<'r, R> {
     pub fn new(runner: &'r mut R) -> Self {
-        Design { runner, calls: 0 }
+        Design {
+            runner,
+            calls: 0,
+            scope: Scope::unscoped(),
+        }
+    }
+
+    /// Adopt the scope this object's names belong to. Called once, after
+    /// reading the design to work out which object this is.
+    pub fn enter(&mut self, scope: Scope) {
+        self.scope = scope;
+    }
+
+    pub fn scope(&self) -> &Scope {
+        &self.scope
     }
 
     /// How many host calls have been made. The host allows 256 per run and will
@@ -66,19 +106,23 @@ impl<'r, R: Runner> Design<'r, R> {
         self.runner.run(command, args)
     }
 
-    /// The user parameters the design already has.
+    /// The user parameters the design already has, with their computed values.
     ///
-    /// Parameters are design-wide, not per body, so a second Gridfinity object
-    /// in the same design would collide with the first on `pitch`, `grid_x` and
-    /// the rest. Checked up front so the run refuses cleanly instead of failing
-    /// part-built.
-    pub fn existing_parameters(&mut self) -> Result<Vec<String>, String> {
+    /// Parameters are design-wide, not per body, so this is the only record of
+    /// what the design already holds: `crate::scope::plan` reads the object
+    /// slugs out of these names and the free space out of their values.
+    pub fn existing_parameters(&mut self) -> Result<Vec<Existing>, String> {
         let reply = self.cmd("parameters.list", json!({"filter": "user"}))?;
         Ok(reply["parameters"]
             .as_array()
             .map(|a| {
                 a.iter()
-                    .filter_map(|p| p["name"].as_str().map(str::to_owned))
+                    .filter_map(|p| {
+                        p["name"].as_str().map(|name| Existing {
+                            name: name.to_owned(),
+                            value: p["value"].as_f64(),
+                        })
+                    })
                     .collect()
             })
             .unwrap_or_default())
@@ -86,19 +130,47 @@ impl<'r, R: Runner> Design<'r, R> {
 
     pub fn params(&mut self, params: &[Param]) -> Result<(), String> {
         for p in params {
-            self.cmd(
-                "parameters.add",
-                json!({"name": p.name, "expression": &p.expr,
-                       "unit": p.unit, "comment": p.comment}),
-            )?;
+            self.add_param(p)?;
+        }
+        Ok(())
+    }
+
+    fn add_param(&mut self, p: &Param) -> Result<(), String> {
+        let name = self.scope.param(p.name);
+        let expr = self.scope.ex(&p.expr);
+        let mut args = json!({"name": name, "expression": expr,
+                              "unit": p.unit, "comment": p.comment});
+        if p.favorite {
+            args.as_object_mut()
+                .expect("object")
+                .insert("favorite".into(), json!(true));
+        }
+        self.cmd("parameters.add", args)?;
+        Ok(())
+    }
+
+    /// Add the shared constants this design does not have yet.
+    ///
+    /// `pitch` and `unit_h` are the Gridfinity grid itself, so every object in
+    /// a design has to agree on them — change `pitch` and the bin and its
+    /// baseplate both follow, which is exactly right. `parameters.add` refuses
+    /// a name the design already has, so the second object must skip them
+    /// rather than re-adding them.
+    pub fn shared_params(&mut self, existing: &[Existing], params: &[Param]) -> Result<(), String> {
+        for p in params {
+            let name = self.scope.param(p.name);
+            if existing.iter().any(|e| e.name == name) {
+                continue;
+            }
+            self.add_param(p)?;
         }
         Ok(())
     }
 
     /// A rounded rectangle on XY at `offset`, given by opposite corners and a
-    /// radius — all expressions, so the sketch follows the parameters. This one
-    /// shape builds the whole of Gridfinity: every foot, pocket, lip and
-    /// compartment is a rounded rectangle, tapered or not.
+    /// radius — all expression templates, so the sketch follows the parameters.
+    /// This one shape builds the whole of Gridfinity: every foot, pocket, lip
+    /// and compartment is a rounded rectangle, tapered or not.
     pub fn rrect(
         &mut self,
         name: &str,
@@ -107,13 +179,17 @@ impl<'r, R: Runner> Design<'r, R> {
         p1: (&str, &str),
         radius: &str,
     ) -> Result<(), String> {
+        let (name, offset) = (self.scope.feature(name), self.scope.ex(offset));
+        let p0 = [self.scope.ex(p0.0), self.scope.ex(p0.1)];
+        let p1 = [self.scope.ex(p1.0), self.scope.ex(p1.1)];
+        let radius = self.scope.ex(radius);
         self.cmd(
             "sketch.create",
             json!({"plane": "XY", "offset": offset, "name": name}),
         )?;
         self.cmd(
             "sketch.rectangle.rounded",
-            json!({"p0": [p0.0, p0.1], "p1": [p1.0, p1.1], "radius": radius}),
+            json!({"p0": p0, "p1": p1, "radius": radius}),
         )?;
         self.cmd("sketch.finish", json!({}))?;
         Ok(())
@@ -148,7 +224,9 @@ impl<'r, R: Runner> Design<'r, R> {
         body: Body,
     ) -> Result<u64, String> {
         let mut args = json!({
-            "name": name, "sketch": sketch, "distance": distance,
+            "name": self.scope.feature(name),
+            "sketch": self.scope.feature(sketch),
+            "distance": self.scope.ex(distance),
             "operation": op.as_str(),
         });
         let map = args.as_object_mut().expect("object");
@@ -168,9 +246,12 @@ impl<'r, R: Runner> Design<'r, R> {
                 map.insert("corner".into(), json!("round"));
             }
         }
+        // The body belongs to the object, not to the feature, so it is the
+        // scope's own name: `Bin`, `Bin 2`, `Baseplate`.
+        let body_name = self.scope.body();
         match body {
-            Body::New(n) => map.insert("body_name".into(), json!(n)),
-            Body::Into(n) => map.insert("targets".into(), json!([n])),
+            Body::New => map.insert("body_name".into(), json!(body_name)),
+            Body::Own => map.insert("targets".into(), json!([body_name])),
         };
         let reply = self.cmd("solid.extrude", args)?;
         Ok(reply["feature"].as_u64().unwrap_or(0))
@@ -188,14 +269,15 @@ impl<'r, R: Runner> Design<'r, R> {
         count_y: &str,
         spacing_y: &str,
     ) -> Result<u64, String> {
-        let reply = self.cmd(
-            "solid.pattern.rectangular",
-            json!({
-                "name": name, "features": features,
-                "dir1": [1, 0, 0], "count1": count_x, "spacing1": spacing_x,
-                "dir2": [0, 1, 0], "count2": count_y, "spacing2": spacing_y,
-            }),
-        )?;
+        let features: Vec<String> = features.iter().map(|f| self.scope.feature(f)).collect();
+        let args = json!({
+            "name": self.scope.feature(name), "features": features,
+            "dir1": [1, 0, 0], "count1": self.scope.ex(count_x),
+            "spacing1": self.scope.ex(spacing_x),
+            "dir2": [0, 1, 0], "count2": self.scope.ex(count_y),
+            "spacing2": self.scope.ex(spacing_y),
+        });
+        let reply = self.cmd("solid.pattern.rectangular", args)?;
         Ok(reply["feature"].as_u64().unwrap_or(0))
     }
 
@@ -218,23 +300,25 @@ impl<'r, R: Runner> Design<'r, R> {
         count_y: &str,
         spacing_y: &str,
     ) -> Result<(), String> {
+        let (name, offset) = (self.scope.feature(name), self.scope.ex(offset));
         self.cmd(
             "sketch.create",
             json!({"plane": "XY", "offset": offset, "name": name}),
         )?;
         let mut ids = Vec::new();
         for (i, (cx, cy)) in centres.iter().enumerate() {
+            let centre = [self.scope.ex(cx), self.scope.ex(cy)];
+            let diameter = self.scope.ex(diameter);
             self.cmd(
                 "sketch.circle.center",
-                json!({"center": [cx, cy], "diameter": diameter}),
+                json!({"center": centre, "diameter": diameter}),
             )?;
             ids.push(format!("c{}", i + 1));
         }
-        self.cmd(
-            "sketch.pattern.rectangular",
-            json!({"entities": ids, "count": count_x, "spacing": spacing_x,
-                   "count2": count_y, "spacing2": spacing_y}),
-        )?;
+        let args = json!({"entities": ids,
+                          "count": self.scope.ex(count_x), "spacing": self.scope.ex(spacing_x),
+                          "count2": self.scope.ex(count_y), "spacing2": self.scope.ex(spacing_y)});
+        self.cmd("sketch.pattern.rectangular", args)?;
         self.cmd("sketch.finish", json!({}))?;
         Ok(())
     }
@@ -245,26 +329,35 @@ impl<'r, R: Runner> Design<'r, R> {
     /// and is never reverted when the condition stops, so a single rule would
     /// suppress the feature permanently. `drive_parameter` is no use here at
     /// all — it only fires on configuration activation, not on a parameter
-    /// change — which is why nothing else may depend on a toggle.
+    /// change (re-tested on 0.51.1) — which is why nothing else may depend on a
+    /// toggle.
     pub fn toggles(&mut self, toggles: &[Toggle]) -> Result<(), String> {
         for t in toggles {
-            self.cmd("config.column", json!({"feature": t.feature_name}))?;
+            let feature = self.scope.feature(t.feature_name);
+            self.cmd("config.column", json!({"feature": feature}))?;
         }
         let rules: Vec<Value> = toggles
             .iter()
             .flat_map(|t| {
+                let (param, feature) =
+                    (self.scope.param(t.param), self.scope.feature(t.feature_name));
+                // Resolved like any other expression. Every threshold today is
+                // a bare number, but a rule's condition is an expression, so
+                // one that compared against a parameter would otherwise be the
+                // single place a name escaped its scope.
+                let threshold = self.scope.ex(t.threshold);
                 let off = json!({
-                    "id": format!("{}-off", t.id),
-                    "name": format!("No {} below {} {}", t.feature_name, t.param, t.threshold),
-                    "condition": {"type": "parameter", "parameter": t.param,
-                                  "operator": t.off_op, "expression": t.threshold},
+                    "id": self.scope.rule_id(&format!("{}-off", t.id)),
+                    "name": format!("No {feature} below {param} {threshold}"),
+                    "condition": {"type": "parameter", "parameter": param,
+                                  "operator": t.off_op, "expression": threshold},
                     "effect": {"type": "drive_suppression", "feature": t.feature, "value": true},
                 });
                 let on = json!({
-                    "id": format!("{}-on", t.id),
-                    "name": format!("{} from {} {}", t.feature_name, t.param, t.threshold),
-                    "condition": {"type": "parameter", "parameter": t.param,
-                                  "operator": t.on_op, "expression": t.threshold},
+                    "id": self.scope.rule_id(&format!("{}-on", t.id)),
+                    "name": format!("{feature} from {param} {threshold}"),
+                    "condition": {"type": "parameter", "parameter": param,
+                                  "operator": t.on_op, "expression": threshold},
                     "effect": {"type": "drive_suppression", "feature": t.feature, "value": false},
                 });
                 [off, on]
@@ -278,8 +371,10 @@ impl<'r, R: Runner> Design<'r, R> {
 
     /// Start a sketch on YZ, whose x is world Y and whose y is world Z.
     /// Used for the profiles that are swept across a compartment rather than
-    /// stamped on the grid: the scoop and the label shelf.
+    /// stamped on the grid: the scoop and the label shelf. `offset` is
+    /// therefore a world **X**, so it carries the object's origin.
     pub fn sketch_yz(&mut self, name: &str, offset: &str) -> Result<(), String> {
+        let (name, offset) = (self.scope.feature(name), self.scope.ex(offset));
         self.cmd(
             "sketch.create",
             json!({"plane": "YZ", "offset": offset, "name": name}),
@@ -287,11 +382,12 @@ impl<'r, R: Runner> Design<'r, R> {
         Ok(())
     }
 
-    /// A polyline. Each point is `["x expr", "y expr"]`, or the id of a point
-    /// another curve already made (`"l1.end"`), which is how a profile closes
-    /// onto itself without repeating a coordinate.
+    /// A polyline. Each point is `["x template", "y template"]`, or the id of a
+    /// point another curve already made (`"l1.end"`), which is how a profile
+    /// closes onto itself without repeating a coordinate. Resolution leaves an
+    /// id alone, because an id carries no braces.
     pub fn line(&mut self, points: Value, closed: bool, ids: Option<Value>) -> Result<(), String> {
-        let mut args = json!({"points": points});
+        let mut args = json!({"points": self.resolve(points)});
         let map = args.as_object_mut().expect("object");
         if closed {
             map.insert("closed".into(), json!(true));
@@ -305,11 +401,22 @@ impl<'r, R: Runner> Design<'r, R> {
 
     /// An arc by centre, start and end, counter-clockwise.
     pub fn arc(&mut self, center: Value, start: Value, end: Value) -> Result<(), String> {
-        self.cmd(
-            "sketch.arc.center_point",
-            json!({"center": center, "start": start, "end": end}),
-        )?;
+        let args = json!({
+            "center": self.resolve(center),
+            "start": self.resolve(start),
+            "end": self.resolve(end),
+        });
+        self.cmd("sketch.arc.center_point", args)?;
         Ok(())
+    }
+
+    /// Resolve every string in a JSON value as an expression template.
+    fn resolve(&self, v: Value) -> Value {
+        match v {
+            Value::String(s) => Value::String(self.scope.ex(&s)),
+            Value::Array(a) => Value::Array(a.into_iter().map(|x| self.resolve(x)).collect()),
+            other => other,
+        }
     }
 
     pub fn finish_sketch(&mut self) -> Result<(), String> {
@@ -328,6 +435,7 @@ impl<'r, R: Runner> Design<'r, R> {
         if features.is_empty() {
             return Ok(());
         }
+        let features: Vec<String> = features.iter().map(|f| self.scope.feature(f)).collect();
         self.cmd(
             "timeline.suppress",
             json!({"features": features, "suppressed": true}),
@@ -336,6 +444,11 @@ impl<'r, R: Runner> Design<'r, R> {
     }
 
     /// Configuration rules are refused until the table has a row.
+    ///
+    /// The row is the design's, not the object's: a configuration row is a set
+    /// of values for the whole design. `config.row` adds a row for a name the
+    /// table does not have and otherwise just updates that row, so a second
+    /// object asserting the same name is harmless rather than a duplicate.
     pub fn config_row(&mut self, name: &str) -> Result<(), String> {
         self.cmd("config.row", json!({"name": name}))?;
         Ok(())
@@ -417,21 +530,55 @@ impl Op {
     }
 }
 
+/// Which body an extrude lands in. Always this object's own — the name comes
+/// from the scope, so one object can never reach into another's body.
 #[derive(Clone, Copy)]
-pub enum Body<'a> {
-    New(&'a str),
-    Into(&'a str),
+pub enum Body {
+    /// Start this object's body.
+    New,
+    /// Add to or cut from it.
+    Own,
 }
 
 /// A `Runner` that records instead of running, for tests.
+///
+/// It answers `parameters.list` from the parameters it has been asked to add,
+/// which is what lets one `Recorder` build a bin and then a baseplate exactly
+/// as the host would — the second build reads the first's parameters and scopes
+/// itself around them. Values are not evaluated (there is no expression engine
+/// here), so an expression comes back as `None`, the same as a parameter the
+/// host cannot work out.
 #[derive(Default)]
 pub struct Recorder {
     pub calls: Vec<(String, Value)>,
     next_feature: u64,
+    params: Vec<Existing>,
 }
 
 impl Runner for Recorder {
     fn run(&mut self, command: &str, args: Value) -> Result<Value, String> {
+        if command == "parameters.list" {
+            let rows: Vec<Value> = self
+                .params
+                .iter()
+                .map(|p| json!({"name": p.name, "value": p.value}))
+                .collect();
+            self.calls.push((command.to_owned(), args));
+            return Ok(json!({"parameters": rows, "count": rows.len()}));
+        }
+        if command == "parameters.add" {
+            let name = args["name"].as_str().unwrap_or_default().to_owned();
+            if self.params.iter().any(|p| p.name == name) {
+                // The host refuses a duplicate name, and a test that did not
+                // would miss the whole point of scoping.
+                return Err(format!("parameters.add: `{name}` already exists"));
+            }
+            // Only a literal number has a value without an engine to evaluate
+            // it; that is enough, because placement reads `x0` and `span_x`,
+            // and a builder seeds `x0` as a literal for exactly this reason.
+            let value = args["expression"].as_str().and_then(|e| e.parse::<f64>().ok());
+            self.params.push(Existing { name, value });
+        }
         self.calls.push((command.to_owned(), args));
         self.next_feature += 1;
         Ok(json!({"feature": self.next_feature}))
@@ -439,6 +586,24 @@ impl Runner for Recorder {
 }
 
 impl Recorder {
+    /// Give a parameter the value the host would have computed.
+    ///
+    /// There is no expression engine here, so an expression's value is `None`
+    /// and only a literal has one. Placement reads `span_x`, which is derived,
+    /// so a test that wants a second object placed realistically has to supply
+    /// what the real `parameters.list` would report. The value comes from
+    /// `Bin::size()`, which is the same arithmetic the test cases assert.
+    pub fn set_value(&mut self, name: &str, value: f64) {
+        if let Some(p) = self.params.iter_mut().find(|p| p.name == name) {
+            p.value = Some(value);
+        } else {
+            self.params.push(Existing {
+                name: name.to_owned(),
+                value: Some(value),
+            });
+        }
+    }
+
     /// Every command id used, in order.
     pub fn commands(&self) -> Vec<&str> {
         self.calls.iter().map(|(c, _)| c.as_str()).collect()
@@ -451,5 +616,28 @@ impl Recorder {
             .filter(|(c, _)| c == command)
             .map(|(_, a)| a)
             .collect()
+    }
+
+    /// Every parameter name added, in order.
+    pub fn parameter_names(&self) -> Vec<&str> {
+        self.params.iter().map(|p| p.name.as_str()).collect()
+    }
+
+    /// Every string that reached the host, wherever it sat in the arguments.
+    /// Used to prove no expression template escaped unresolved.
+    pub fn strings(&self) -> Vec<&str> {
+        fn walk<'a>(v: &'a Value, out: &mut Vec<&'a str>) {
+            match v {
+                Value::String(s) => out.push(s),
+                Value::Array(a) => a.iter().for_each(|x| walk(x, out)),
+                Value::Object(o) => o.values().for_each(|x| walk(x, out)),
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        for (_, args) in &self.calls {
+            walk(args, &mut out);
+        }
+        out
     }
 }
