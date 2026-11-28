@@ -55,10 +55,29 @@ with nothing to copy.
 **`config.activate` returns a `trace`** listing every rule and whether it
 `matched`. It is the best debugging surface the configuration system has.
 
-### Parameters are design-wide
+### Every namespace is design-wide and flat
 
-Not per body. A second generated object in the same design collides with the
-first on every shared name. Read `parameters.list` first if that matters.
+Not per body, and not only parameters. **Parameters, feature and sketch names,
+body names and configuration rule ids** are all one flat namespace per design,
+so a second generated object collides with the first on every one of them — a
+second bin's `magnet-off` rule hits the first's just as surely as its `grid_x`
+does.
+
+There is nothing in the platform to scope them with: checked against 0.51.1,
+`parameters.add` takes a name, a unit and a comment and nothing that would
+group an object's parameters together. So the scoping has to be in the names.
+This project puts it all in `scope.rs`.
+
+Two details that make it workable:
+
+- **`parameters.list` reports each parameter's computed `value`**, in mm, not
+  just its expression. That is how a new object finds out where the existing
+  ones are and places itself clear of them, with no expression engine of its
+  own — `command-plugin` does not import `evaluate`.
+- **`config.row` is idempotent by name.** "A name the table doesn't have adds a
+  row", and otherwise it updates that row. A configuration row belongs to the
+  design rather than to one object, so the second object asserting the same row
+  name is harmless rather than a duplicate.
 
 ---
 

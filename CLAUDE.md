@@ -35,6 +35,14 @@ gridfinity base, and `scripts/sweep.py` drives it 1×1 → 6×6 and 2–12 units
 6×6 is 36 cells, against the prior art's 25-cell cap. The feature count does not
 move with the grid, so the cap does not exist here.
 
+## What the user wants from it
+
+**Each Gridfinity object is its own action, and one design may hold all of
+them.** A bin, a baseplate and later a shelf are separate entries with separate
+dialogs; no action ever emits two objects. Holding all three in one editable
+parametric design is the point — "none of the existing tools work like that".
+Where a design decision trades off, favour the several-objects-in-one-file case.
+
 ## Hard rules for this project
 
 - **Build the body prism before the feet.** Patterning feet onto nothing leaves
@@ -71,6 +79,26 @@ move with the grid, so the cap does not exist here.
 - **A toggle over a patterned feature needs TWO rule pairs** — one for the
   source feature, one for its pattern. Suppressing only the source leaves the
   pattern with nothing to copy.
+- **Nothing may emit a bare name.** Parameters, feature and sketch names, body
+  names and configuration rule ids are all **design-wide and flat** in
+  SolidCraft, so every one of them collides with the other objects in the
+  design. `scope.rs` is the only place that knows how to mint a name, and
+  `Design` resolves every string on its way to the host. Expressions are
+  **templates** with their parameter names in braces (`"{grid_z}*{unit_h}"`):
+  braces delimit the names, so `min(`, bare numbers, `"0 deg - 45 deg"` and
+  sketch curve ids like `l1.end` cannot be caught by accident. Do **not**
+  substitute textually.
+- **`SHARED` is only `pitch` and `unit_h`**, and they are added only when
+  absent, so a bin and its baseplate cannot disagree about the grid. It is
+  shorter than it looks like it should be because measurement disagrees with
+  the guess: the outer radius is 3.75 on a bin and **4.0** on a plate, and the
+  foot (0.8/1.8/2.15) and pocket (0.7/1.8/2.15) profiles differ in their first
+  chamfer. Nothing else is shared.
+- **Every object declares `x0`/`y0` and `span_x`/`span_y`.** Three actions all
+  starting at the origin would interpenetrate. A new object is placed clear of
+  what is there, read from the values `parameters.list` reports, and seeded as a
+  **plain number** — a cross-object expression would break the moment someone
+  deleted the object it pointed at, which is the edge-pick argument again.
 - **No edge or face picks. Anywhere.** `SOLIDCRAFT.md` §5 — picks break when
   topology changes, and here topology changes with every parameter. Every radius
   that would be a fillet is a rounded-rectangle corner or a sketch arc instead.
@@ -97,6 +125,7 @@ move with the grid, so the cap does not exist here.
 | `gridfinity/` | the package that ships |
 | `gridfinity-src/` | the Rust crate; `wit/plugin.wit` is **pinned** to the installed build |
 | `scripts/bake-wit.sh` | re-pin the WIT after a SolidCraft update |
+| `scripts/multi.py` | the several-objects-in-one-design guard; `plugin test` cannot do it |
 
 ## Environment facts worth not rediscovering
 
@@ -169,6 +198,17 @@ move with the grid, so the cap does not exist here.
   day; it needs an MCP reconnect, so not mid-session.
 
 ## Open questions
+
+**`Bin::volume()` ignores the stacking lip, the scoop and the label shelf**, so
+the volume the entry *replies* with is the lipless one — 26032.37 against a
+measured 27502.46 for the default bin, a 1470 mm³ error on the default
+settings. Pre-existing, and the test cases miss it because `expect.model`
+compares the measured volume against a separately derived constant while
+`expect.reply` only checks `cells`. `scripts/sweep.py` already has the
+arithmetic (`lip_volume`, and the scoop and shelf terms); porting it into
+`params.rs` would both fix the reply and let every test case assert
+`reply.volume_mm3 == model.total.volume_mm3`, which is the cross-check this
+project's discipline actually asks for.
 
 Blocking, in `spec/DIMENSIONS.md` §7:
 

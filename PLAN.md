@@ -1,7 +1,9 @@
 # Gridfinity for SolidCraft — build plan
 
-Status: plan only, nothing built. Written 2026-11-27 against SolidCraft **0.49.1**
-(commit `7b2bd2be50d390d285e934de23ed860ff02ee41b`).
+Written 2026-11-27 against SolidCraft **0.49.1** (commit `7b2bd2be…`), as a
+plan with nothing built. **Phases 0 and 1 are now done** and the project runs
+against **0.51.1** — [HANDOFF.md](HANDOFF.md) is the current state, and this
+file is kept for the reasoning behind the design rather than as a status.
 
 ---
 

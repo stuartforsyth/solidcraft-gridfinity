@@ -38,6 +38,7 @@ The sweep that guards the reference designs:
 ```sh
 scripts/sweep.py reference/bin-2x1x3.sc
 scripts/sweep.py reference/baseplate-3x2.sc --kind baseplate
+scripts/multi.py                 # several objects in one design, on the real engine
 ```
 
 ---
@@ -48,7 +49,8 @@ scripts/sweep.py reference/baseplate-3x2.sc --kind baseplate
 |---|---|
 | `gridfinity.bin` | body, feet, compartments, magnet and screw holes, scoop, label shelf, stacking lip |
 | `gridfinity.baseplate` | slab at `42n` exactly, one pocket patterned across the grid |
-| tests | 16 native, 11 plugin cases, clippy clean |
+| several objects | a bin, a second bin and a baseplate in one design, each its own action, each placed clear of the last |
+| tests | 37 native, 11 plugin cases, 18 real-engine multi-object checks, clippy clean |
 | references | `bin-2x1x3.sc` 44/44 on the sweep, `baseplate-3x2.sc` 13/13 |
 | spec | every §7 conflict resolved **by measuring real models**, not by reading |
 
@@ -56,26 +58,25 @@ scripts/sweep.py reference/baseplate-3x2.sc --kind baseplate
 
 ## Next, in order
 
-### 1. More than one object per design — the biggest user-visible gap
+### ~~1. More than one object per design~~ — **DONE 2026-11-28**
 
-Parameters are design-wide, so a second object collides with the first on
-`pitch`, `grid_x` and the rest. The plugin currently **refuses cleanly** with
-`unsupported` and a sentence saying to use a new design. That is a refusal, not
-a fix, and you hit it the first time you try to make a bin and its baseplate
-together.
+A design now holds a bin, a second bin and a baseplate at once, each from its
+own action. `scope.rs` mints every name that would collide — parameter,
+feature, body and rule id — and `scripts/multi.py` guards it on the real engine
+with 18 checks in 35 s, including that an object built second is geometrically
+identical to the same object built alone.
 
-The shape of the fix:
+Two things the plan got wrong, worth knowing:
 
-- **True constants** — `pitch`, `unit_h`, `corner_r`, the foot and plate
-  profiles — really are shared by every Gridfinity object in a design. Add them
-  only if `parameters.list` says they are absent.
-- **Per-object values** — `grid_x`, `grid_z`, `div_*` and every derived size —
-  need a prefix (`bin1_grid_x`).
+- **`corner_r` and the profiles are not shared.** Measurement says the outer
+  radius is 3.75 on a bin and 4.0 on a plate, and the foot and pocket chamfers
+  differ. `SHARED` is only `pitch` and `unit_h`.
+- **Placement was missing from the plan entirely.** Three actions all starting
+  at the origin interpenetrate. Every object now declares `x0`/`y0` and
+  `span_x`/`span_y`.
 
-The second half is the work. Expressions are string literals today
-(`"grid_z*unit_h + base_offset"`), so prefixing wants a name helper threaded
-through all ~60 of them. **Do not** try textual substitution: it would mangle
-`min(` and numeric literals.
+Prefixing really did want braces rather than a threaded helper — see the hard
+rule in `CLAUDE.md`.
 
 ### 2. Progress reporting
 
@@ -99,20 +100,21 @@ Hands-on, assuming no new platform surprise:
 
 | | |
 |---|---|
-| multi-object designs | 3–5 h |
+| ~~multi-object designs~~ | ~~3–5 h~~ **done** |
 | progress reporting | ~1 h |
 | printable slit | 1–2 h |
 | thin lip | 2–3 h |
 | scoop/shelf clamp | ~30 min |
-| | **8–12 h, about 1½ days** |
+| | **4–6 h** |
 
 **Treat that as the floor.** This project has averaged roughly one platform
 surprise per task — Phase 0 ran well over its plan estimate, and even the
-"transcription" of the scoop, shelf and lip needed two iterations. **1½ to 2½
-days** is the honest range, and the overrun risk sits almost entirely in
-multi-object support: beyond prefixing ~75 expressions, **configuration rule
-ids must be unique per design too**, so a second bin's `magnet-off` would
-collide with the first's.
+"transcription" of the scoop, shelf and lip needed two iterations.
+
+The multi-object estimate held: it came in around its 3–5 h, and the two things
+the plan had wrong (shared constants, placement) cost less than the expression
+rewrite did. The rule-id collision the plan flagged was real and is handled.
+Remaining work is **4–6 h**, still a floor.
 
 ~~The iteration loop is slow enough to be worth fixing first.~~ **0.51.1 fixed
 it for us:** `plugin test` is 58 s, with `big-grid` 27.6 s of that. Leave the
@@ -127,6 +129,16 @@ Phase 6 shelves and Skådis mounts.
 ---
 
 ## Open questions
+
+**The volume the entry replies with is wrong whenever the lip, scoop or shelf
+is on.** `Bin::volume()` has no term for any of them, so the default bin
+reports 26032.37 against a measured 27502.46. Pre-existing, and nothing catches
+it: `expect.model` checks the measured volume against a separately derived
+constant, and `expect.reply` only checks `cells`. `scripts/sweep.py` already
+has the arithmetic — porting `lip_volume` and the scoop and shelf terms into
+`params.rs` fixes the reply *and* lets every test case assert
+`reply.volume_mm3 == model.total.volume_mm3`. Worth doing before the printable
+slit and the thin lip, since both add volume terms too. **1–2 h.**
 
 **`spec/DIMENSIONS.md` §5 marks the 0.6 mm skin under a magnet baseplate's
 pockets as `unsourced`.** It came from one prior implementation and is no longer

@@ -6,6 +6,8 @@ A [Gridfinity](https://gridfinity.xyz) generator for
 
 **Status: Phase 1 complete.** The plugin builds, installs, and makes both bins
 and baseplates — parametric, and editable afterwards in the parameters table.
+One design can hold several of them: a bin, its baseplate and another bin are
+each their own action, each placed clear of the last, each editable on its own.
 See [PLAN.md](PLAN.md) for the design and [HANDOFF.md](HANDOFF.md) for what is
 done and what is next.
 
@@ -20,10 +22,12 @@ Every dimension is emitted as a SolidCraft parameter and every feature field is
 an expression over them. The base array is patterned with `count1: "grid_x"`,
 which SolidCraft accepts as an expression, so:
 
-- change `grid_x` from 2 to 5 and the bin grows — feet, magnet holes, dividers
+- change `bin_grid_x` from 2 to 5 and the bin grows — feet, magnet holes, dividers
 - untick `stacking_lip` and `config.rule` suppresses the lip features
 - the feature count stays constant (~20) whatever the grid size, so there is no
   cell cap, and live Preview keeps working
+- and it is per object: `bin2_grid_x` grows the second bin and leaves the first
+  and the baseplate exactly as they were
 
 See [PLAN.md §3](PLAN.md) for why. **Proven in Phase 0** before any Rust was
 written: `reference/bin-2x1x3.sc` is a hand-built parametric bin, and
@@ -47,7 +51,7 @@ spec/            the dimensions of record, each with source and confidence
 reference/       hand-built .sc proofs (Phase 0), the spec made geometry
 gridfinity/      the plugin package that ships (plugin.json, .wasm, icons, tests)
 gridfinity-src/  the Rust crate that builds the component
-scripts/         bake-wit.sh — pin the WIT to the running app's build
+scripts/         bake-wit.sh pins the WIT; sweep.py and multi.py are the guards
 ```
 
 ## Build
