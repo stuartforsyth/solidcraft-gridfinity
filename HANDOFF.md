@@ -62,36 +62,25 @@ scripts/multi.py                 # several objects in one design, on the real en
 
 ## Next, in order
 
-### 1. The host-call ceiling, before any new feature
+### 1. ~~The host-call ceiling~~ — **there is no ceiling; I got this wrong**
 
-**Every bin build makes 220 host calls, and the hard limit is 256.** Not a
-preference: the manifest already asks for the maximum, `plugin.inspect` reports
-`max_host_calls: 256` as the host's own limit, and only fuel and memory can be
-approved above their limits at install. The count does not vary with the grid —
-that is the whole design — so 220 is the figure for every bin.
+Retracted the same day it was written. A bin build makes **220** host calls,
+and I read `plugin.inspect`'s `max_host_calls: 256` as a hard limit that left
+no room for Phase 3. It is not the limit that applies to us.
 
-Where it goes:
+`docs/plugins.md` under **Long jobs**: *"Each job has at least 1,048,576 host
+calls, including progress reports; a `host_calls` the plugin asks for above
+that, within the user's ceiling, is honoured."* Both entries declare
+`"job": true`, so both get that floor. 220 against 1,048,576 is nothing, and
+the 256 figure is the default for a non-job entry.
 
-| | |
-|---|---|
-| `parameters.add` | 78, one call each |
-| sketches | 21, at `create` + `finish` = 42 |
-| `solid.extrude` | 21 |
-| `config.column` | 18, one per driven feature |
-| patterns, lines, arcs, circles, rules, the rest | the balance |
+So **no calls need finding back**, and the parameters table does not have to
+give up the derived position ladders that make it readable. Phase 3's
+baseplate variants fit.
 
-**The 18 columns are not optional.** Dropping them was tried: the host refuses
-with `rule target is not configured`. `FINDINGS.md` only knew that rules need a
-*row*; they need a column per feature they drive as well.
-
-So there is room for about one more feature the size of the lip, and Phase 3's
-baseplate variants will not fit. The parameters are where the calls are. The
-derived position ladders — `lip_z0..4`, `thin_z0..2` — are expressions over
-other parameters, so inlining them into the feature fields they feed loses no
-parametricity at all and gives back about nine calls. The cost is a parameters
-table that explains itself less well, which this project has deliberately paid
-for up to now. `the_run_fits_in_the_host_call_budget` holds the line at 220 and
-carries this reasoning.
+`the_run_fits_in_the_host_call_budget` still pins the count at 220, which is
+worth keeping as a tripwire against accidental growth — but it is a tidiness
+check now, not a ceiling.
 
 ### ~~2. More than one object per design~~ — **DONE 2026-11-28**
 

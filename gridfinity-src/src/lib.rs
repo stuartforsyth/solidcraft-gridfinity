@@ -142,11 +142,32 @@ mod manifest {
     use super::MANIFEST;
     use serde_json::Value;
 
-    /// Every unit SolidCraft knows, from the host's own refusal message:
-    /// `unknown unit \`u\` (mm, cm, m, um, µm, in, …)`.
-    const UNITS: &[&str] = &[
-        "mm", "cm", "m", "um", "µm", "in", "inch", "ft", "yd", "km", "mil", "nm", "deg", "rad",
-        "g", "kg", "lb", "ml", "mm³", "cm³", "m³", "in³", "ft³", "mm²", "cm²", "m²", "in²", "ft²",
+    /// The only keywords `docs/plugins.md` ever puts on a field. The host
+    /// draws the dialog from these; anything else is an **unsupported schema
+    /// keyword**, and one of those leaves Run greyed out under "This entry
+    /// needs to be run from the agent or CLI" — with the whole dialog blank,
+    /// not just that field.
+    const FIELD_KEYS: &[&str] = &[
+        "type",
+        "title",
+        "description",
+        "default",
+        "minimum",
+        "maximum",
+        "enum",
+        "oneOf",
+        "x-solidcraft-section",
+        "x-solidcraft-visible-when",
+        "x-solidcraft-enabled-when",
+    ];
+
+    /// Keywords on the schema root.
+    const ROOT_KEYS: &[&str] = &[
+        "type",
+        "properties",
+        "required",
+        "x-solidcraft-field-order",
+        "x-solidcraft-sections",
     ];
 
     fn entries() -> Vec<Value> {
@@ -155,29 +176,38 @@ mod manifest {
     }
 
     #[test]
-    fn every_unit_is_one_the_host_knows() {
-        // **This is why the dialog never worked.** `grid_x`, `grid_y` and
-        // `grid_z` declared `"unit": "u"` for "cells", and `u` is not a unit.
-        // An input schema the host cannot draw leaves Run switched off under
-        // the note "This entry needs to be run from the agent or CLI", so both
-        // commands opened an empty dialog and could not be used at all.
+    fn the_schema_uses_only_keywords_the_dialog_draws() {
+        // **This is why the dialog never worked.** The fields carried a `unit`
+        // key — `"u"` on the grid counts and `"mm"` on the lengths — and
+        // `unit` is not a keyword the host draws. `docs/plugins.md` never puts
+        // it on a field: its only "units" are ordinary string properties a
+        // plugin declares, and `x-solidcraft-unit-from` names one of those.
         //
-        // `solidcraft-cli plugin check` does **not** catch it: it reported "no
-        // problems" throughout. The only way to see it was to open the dialog.
+        // One unsupported keyword blanks the **whole** dialog and greys out
+        // Run under "This entry needs to be run from the agent or CLI". The
+        // unit now lives in the title, where it reads the same.
+        //
+        // Nothing else catches this. `plugin check` said "no problems" with
+        // both spellings, and every plugin test passed, because a test calls
+        // the entry with parameters and never opens a dialog. So the allowed
+        // list is the guard: widen it only against the guide.
         for e in entries() {
             let name = e["name"].as_str().unwrap_or("?");
-            for (field, schema) in e["input_schema"]["properties"]
-                .as_object()
-                .expect("properties")
-            {
-                let Some(unit) = schema["unit"].as_str() else {
-                    continue;
-                };
+            let schema = &e["input_schema"];
+            for key in schema.as_object().expect("a schema").keys() {
                 assert!(
-                    UNITS.contains(&unit),
-                    "{name}.{field} declares unit `{unit}`, which the host does not know, \
-                     so the whole dialog refuses to draw"
+                    ROOT_KEYS.contains(&key.as_str()),
+                    "{name}'s schema root has `{key}`, which the dialog does not draw"
                 );
+            }
+            for (field, f) in schema["properties"].as_object().expect("properties") {
+                for key in f.as_object().expect("a field").keys() {
+                    assert!(
+                        FIELD_KEYS.contains(&key.as_str()),
+                        "{name}.{field} has `{key}`, which the dialog does not draw — \
+                         one of these blanks the whole dialog, not just the field"
+                    );
+                }
             }
         }
     }
@@ -306,26 +336,20 @@ mod tests {
 
     #[test]
     fn the_run_fits_in_the_host_call_budget() {
-        // **256 host calls per run is a hard ceiling**, not a preference: the
-        // manifest already asks for the maximum and `plugin.inspect` reports
-        // `max_host_calls: 256` as the host's own limit. Only fuel and memory
-        // can be approved above their limits at install; host calls cannot.
+        // A tripwire against accidental growth, **not** a ceiling. The 256 in
+        // `plugin.inspect`'s `max_host_calls` is the default for an ordinary
+        // entry; an entry declaring `"job": true` gets at least 1,048,576
+        // (`docs/plugins.md`, *Long jobs*), and both entries here are jobs.
         //
         // The count does not vary with the grid — that is the whole design —
-        // so this is the count for *every* bin. As of the thin lip it is 220,
-        // and the budget breaks down as roughly: 78 `parameters.add` (one call
+        // so this is the count for *every* bin: 78 `parameters.add` (one call
         // each), 21 sketches at two calls apiece, 21 extrudes, 18
-        // `config.column` (one per driven feature, and they are **not**
-        // optional — dropping them is refused with "rule target is not
-        // configured"), and the rest patterns and cuts.
+        // `config.column` (one per driven feature, and **not** optional:
+        // dropping them is refused with "rule target is not configured"), and
+        // the rest patterns and cuts.
         //
-        // So there is room for about one more optional feature of the lip's
-        // size, and Phase 3's baseplate variants will not fit without finding
-        // calls back. The parameters are the place to look: the derived
-        // position ladders (`lip_z0..4`, `thin_z0..2`) are expressions over
-        // other parameters and could be inlined into the feature fields they
-        // feed without losing any parametricity — about nine calls — at the
-        // cost of a parameters table that explains itself less well.
+        // Worth noticing if it jumps, since a jump means a feature is emitting
+        // per-cell work it should be patterning instead.
         let b = Bin {
             grid_x: 6,
             grid_y: 6,
@@ -341,9 +365,9 @@ mod tests {
         let (_, calls) = bin::build(&mut r, &b).expect("builds");
         assert!(
             calls <= 220,
-            "{calls} host calls, up from 220: the ceiling is 256 and this is \
-             how close the plugin runs to it. Read the comment above before \
-             raising this number."
+            "{calls} host calls, up from 220. Not a limit — a job may make a \
+             million — but a jump usually means per-cell work that should have \
+             been a pattern. Check that, then raise this number."
         );
     }
 

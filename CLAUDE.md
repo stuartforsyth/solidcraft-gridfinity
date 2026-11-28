@@ -69,8 +69,7 @@ Where a design decision trades off, favour the several-objects-in-one-file case.
   then set it to 0.
 - **A toggle costs a `config.column` as well as its rule pair.** Rules need a
   row *and* a column for each feature they drive — dropping the columns is
-  refused with `rule target is not configured`, tested directly. That is 18 of
-  the 220 host calls.
+  refused with `rule target is not configured`, tested directly.
 - **Every boolean toggle needs a RULE PAIR, not one rule.** `config.rule`'s
   `drive_suppression` applies while its condition holds and is *not* reverted
   when it stops holding. Emit `X eq <off>` → suppress true **and**
@@ -237,14 +236,13 @@ dialog through every version until 0.3.1 — the cause was `"unit": "u"`, and
 `u` is not a unit. The `manifest` test module checks the shipped `plugin.json`
 the way the dialog does; add to it rather than relying on `plugin check`.
 
-## The ceiling to watch
+## Host calls are not a constraint — a job gets a million
 
-**A bin build is 220 host calls against a hard limit of 256.** The manifest
-already asks for the maximum and only fuel and memory can be approved higher,
-so this is the project's real constraint now — 78 of those calls are
-`parameters.add`, one per parameter. Read `HANDOFF.md` §1 before adding a
-feature; `the_run_fits_in_the_host_call_budget` holds the line and explains
-where to find calls back.
+A bin build makes 220 host calls. The 256 in `plugin.inspect`'s
+`max_host_calls` is the default for an ordinary entry; **an entry with
+`"job": true` gets at least 1,048,576** (`docs/plugins.md`, *Long jobs*), and
+both entries here are jobs. Written down because 256 was briefly believed and
+nearly cost the parameters table its readable derived values.
 
 ## Open questions
 

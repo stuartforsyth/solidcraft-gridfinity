@@ -68,8 +68,8 @@ and a baseplate at once. Previously the second action refused outright.
 
 ### Known
 
-- A bin build uses **220** of the 256 host calls allowed, which is a hard
-  ceiling. Little room for another feature; see `HANDOFF.md` §1.
+- A bin build uses 220 host calls. Not a problem: an entry declaring
+  `"job": true` gets at least 1,048,576 of them, and both entries do.
 - The printable slit costs build time even when switched off — a 6×6×6 bin goes
   from about 28 to about 40 seconds — because the geometry must exist for the
   option to be switchable afterwards.

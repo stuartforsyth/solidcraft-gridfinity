@@ -1,7 +1,7 @@
 {
   "id": "gridfinity",
   "name": "Gridfinity",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Gridfinity bins and baseplates as an editable parametric model: change the grid in the parameters table afterwards and the object follows, feet and holes with it. Several objects can share one design.",
   "capabilities": [
     "commands@0.2"
@@ -78,11 +78,10 @@
             },
             "wall": {
               "type": "number",
-              "title": "Wall thickness",
+              "title": "Wall thickness (mm)",
               "default": 1.2,
               "minimum": 0.4,
-              "maximum": 4,
-              "unit": "mm"
+              "maximum": 4
             },
             "stacking_lip": {
               "type": "integer",
@@ -145,11 +144,10 @@
             },
             "magnet_d": {
               "type": "number",
-              "title": "Magnet pocket diameter",
+              "title": "Magnet pocket diameter (mm)",
               "default": 6.5,
               "minimum": 3,
               "maximum": 8.5,
-              "unit": "mm",
               "description": "A press fit for a 6 mm magnet, so it depends on your printer and filament.",
               "x-solidcraft-visible-when": {
                 "field": "base_holes",
@@ -162,11 +160,10 @@
             },
             "magnet_depth": {
               "type": "number",
-              "title": "Magnet pocket depth",
+              "title": "Magnet pocket depth (mm)",
               "default": 2.4,
               "minimum": 1,
               "maximum": 4,
-              "unit": "mm",
               "x-solidcraft-visible-when": {
                 "field": "base_holes",
                 "in": [
