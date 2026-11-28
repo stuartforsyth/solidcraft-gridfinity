@@ -1,0 +1,24 @@
+{
+  "entry": "bin",
+  "params": {
+    "grid_x": 1,
+    "grid_y": 1,
+    "grid_z": 6,
+    "base_holes": 0,
+    "stacking_lip": 2
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "volume_mm3": 18262.035214848
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 18262.035214848
+      }
+    },
+    "tolerance": 1e-09
+  }
+}

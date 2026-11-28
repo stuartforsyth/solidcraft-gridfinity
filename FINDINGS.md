@@ -15,9 +15,15 @@ finding below still holds.
 Four separate traps, all the same shape. Configuration rules say *what happens
 when something changes*. They never describe how things are now.
 
-**Rules need a row before they will be accepted.** `config.rule` on a virgin
-design is refused: `rules require at least one configuration row`. Order is
-`config.column` → `config.row` → `config.rule`.
+**Rules need a row *and* a column for every feature they drive.** `config.rule`
+on a virgin design is refused: `rules require at least one configuration row`.
+Order is `config.column` → `config.row` → `config.rule`.
+
+The column part is easy to miss, because the row is what the error names.
+Dropping the per-feature columns was tried directly, to save 18 of this
+plugin's 220 host calls: every case failed with `rule target is not
+configured`. So a toggle costs a `config.column` as well as its pair of
+rules.
 
 **`drive_suppression` is one-directional.** A rule applies its effect while its
 condition holds and never reverts it when the condition stops. One rule

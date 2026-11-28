@@ -164,6 +164,25 @@ pub fn lip(bx: f64, by: f64, cells: f64, comp_void: f64, wall: f64, region: f64)
     region * cells * comp_void - socket
 }
 
+/// Net material the **thin** stacking lip adds.
+///
+/// Same shape of calculation as [`lip`] — a slab over the interior with a
+/// socket cut back out — but its own three stages rather than the default's
+/// five: the chamfer off the wall, the vertical, and the flare. There is no
+/// vertical section below the socket and no separate approach; the chamfer *is*
+/// the approach, which is what makes the region 4.40 rather than 7.60.
+pub fn thin_lip(bx: f64, by: f64, cells: f64, comp_void: f64, wall: f64, region: f64) -> f64 {
+    let inset = spec::THIN_INSET;
+    let area = |i: f64| rrect(bx - 2.0 * i, by - 2.0 * i, spec::CORNER_R - i);
+    let seg = |i0: f64, i1: f64, h: f64| inset_seg(area, i0, i1, h);
+
+    let socket = seg(wall, inset, inset - wall)
+        + seg(inset, inset, spec::THIN_WALL)
+        + seg(inset, spec::LIP_LAND, inset - spec::LIP_LAND);
+
+    region * cells * comp_void - socket
+}
+
 /// The baseplate's pocket, cut once per cell.
 pub fn pocket() -> f64 {
     let area = |i: f64| {

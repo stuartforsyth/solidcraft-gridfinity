@@ -119,6 +119,13 @@ impl Bin {
             + (inset - self.wall)
     }
 
+    /// How far the **thin** lip reaches down the wall. Shorter than the
+    /// default's, because it has no vertical below the socket and its chamfer
+    /// doubles as the approach.
+    fn thin_region(&self) -> f64 {
+        (spec::THIN_INSET - self.wall) + spec::THIN_WALL + (spec::THIN_INSET - spec::LIP_LAND)
+    }
+
     fn inner_top(&self) -> f64 {
         self.size().2 - self.lip_region() - spec::STACK_ROOM
     }
@@ -172,8 +179,11 @@ impl Bin {
                     inside_r,
                 );
         }
-        if self.stacking_lip >= 1 {
+        if self.stacking_lip == 1 {
             v += volume::lip(bx, by, compartments, void, self.wall, self.lip_region());
+        }
+        if self.stacking_lip == 2 {
+            v += volume::thin_lip(bx, by, compartments, void, self.wall, self.thin_region());
         }
 
         let holes = 4.0 * cells;
@@ -220,10 +230,23 @@ impl Bin {
                 "0 none, 1 magnet, 2 magnet and screw, or 3 with the printable slit",
             ));
         }
-        if self.stacking_lip > 1 {
+        if self.stacking_lip > 2 {
             return Err(bad(
                 "stacking_lip",
-                "0 none or 1 stacking; the thin style is not built yet",
+                "0 none, 1 stacking, or 2 thin",
+            ));
+        }
+        // The thin lip's chamfer is its inset less the wall, so a wall as thick
+        // as the inset leaves no chamfer at all, and a thicker one would invert
+        // it. The default lip reaches in 2.95 and never hits this.
+        if self.stacking_lip == 2 && self.wall >= spec::THIN_INSET {
+            return Err(bad(
+                "wall",
+                format!(
+                    "too thick for the thin lip, which only reaches in {} mm; use the \
+                     stacking lip or a thinner wall",
+                    spec::THIN_INSET
+                ),
             ));
         }
 

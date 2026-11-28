@@ -110,8 +110,6 @@ fn parameters(b: &Bin, at: &Plan) -> Vec<Param> {
           "DERIVED. The slot's width and the square's side. Do not edit."),
         p("slit_xe", "sqrt({mag_d}*{mag_d} - {slit_w}*{slit_w})/2", MM,
           "DERIVED. Where the slot's straight sides meet the pocket wall, so its ends follow that wall rather than cutting straight across. Do not edit."),
-        p("slit_z", "{mag_depth}", MM,
-          "DERIVED. The slot layer starts at the magnet pocket's floor. Do not edit."),
 
         // The stacking lip. Its socket IS the foot profile, because the socket
         // is what the next bin's foot drops into, so almost nothing here is a
@@ -138,6 +136,21 @@ fn parameters(b: &Bin, at: &Plan) -> Vec<Param> {
         p("lip_z2", "{lip_z1} + {lip_vert}", MM, "DERIVED. Bottom of the foot socket. Do not edit."),
         p("lip_z3", "{lip_z2} + {lip_c1}", MM, "DERIVED. Do not edit."),
         p("lip_z4", "{lip_z3} + {lip_wall}", MM, "DERIVED. Do not edit."),
+
+        p("thin_inset", n(spec::THIN_INSET), MM,
+          "How far the THIN lip reaches in at its deepest. Measured. A different shape from the default lip, not a trimmed one — and the one the written sources actually describe."),
+        p("thin_wall", n(spec::THIN_WALL), MM,
+          "The thin lip's vertical section. Measured; the same 1.8 as the default lip's, but measured separately rather than assumed to be the same number."),
+        p("thin_taper", "{thin_inset} - {wall}", MM,
+          "DERIVED 0.75. The thin lip's 45 deg chamfer off the wall, which is also its whole approach — there is no vertical below its socket. Measured as 0.750, which confirms the derivation. Do not edit."),
+        p("thin_top", "{thin_inset} - {lip_land}", MM,
+          "DERIVED 1.85. The flare, cut short by the land. At 45 deg its full height is the inset itself, measured as 1.950. Do not edit."),
+        p("thin_region", "{thin_taper} + {thin_wall} + {thin_top}", MM,
+          "DERIVED 4.4. How far the thin lip reaches down the wall, against the default's 7.6. Do not edit."),
+        p("thin_z0", "{body_h} - {thin_region}", MM,
+          "DERIVED. Where the thin lip leaves the plain wall. Higher than lip_z0, because the thin lip is shorter. Do not edit."),
+        p("thin_z1", "{thin_z0} + {thin_taper}", MM, "DERIVED. Bottom of the thin socket. Do not edit."),
+        p("thin_z2", "{thin_z1} + {thin_wall}", MM, "DERIVED. Do not edit."),
 
         p("stack_room", n(spec::STACK_ROOM), MM,
           "How far the scoop and the label shelf stop under the lip, clear of the feet of a bin stacked on top."),
@@ -342,7 +355,7 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildEr
 
     // The slot: two straight sides a slit-width apart, closed at each end by an
     // arc of the pocket wall.
-    d.sketch_xy("Slit slots", "{slit_z}")?;
+    d.sketch_xy("Slit slots", "{mag_depth}")?;
     let mut slot_ids: Vec<String> = Vec::new();
     for (i, (cx, cy)) in slit_centres.iter().enumerate() {
         let (lo_y, hi_y) = (
@@ -390,7 +403,7 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildEr
     )?;
 
     // The square above it, which bridges across the slot.
-    d.sketch_xy("Slit squares", "{slit_z} + {slit}")?;
+    d.sketch_xy("Slit squares", "{mag_depth} + {slit}")?;
     let mut square_ids: Vec<String> = Vec::new();
     for (i, (cx, cy)) in slit_centres.iter().enumerate() {
         let lo_x = format!("({cx}) - {{slit_w}}/2");
@@ -578,7 +591,68 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildEr
         lip_cuts.push((feature, id));
     }
 
-    d.stage(0.95, "the switches")?;
+    d.stage(0.90, "the thin lip")?;
+
+    // The thin lip: the other style, and a different shape rather than a
+    // trimmed one (DIMENSIONS.md 7.2). It gets its **own** slab rather than
+    // sharing the default's: the slab's offset and height are dimensions, and
+    // the two styles leave the wall at different heights, so one slab would
+    // have to change size with the style — which `drive_parameter` cannot do.
+    // Two slabs, each suppressed opposite the other, costs one join feature
+    // and keeps every dimension a constant.
+    d.rrect(
+        "Thin lip slab outline",
+        "{thin_z0}",
+        ("{x0}", "{y0}"),
+        ("{x0} + {span_x}", "{y0} + {span_y}"),
+        "{corner_r}",
+    )?;
+    let thin_slab = d.extrude(
+        "Thin lip slab",
+        "Thin lip slab outline",
+        "{thin_region}",
+        Taper::None,
+        Op::Join,
+        Body::Own,
+    )?;
+    let mut thin_cuts: Vec<(&str, u64)> = Vec::new();
+    for (sketch, feature, plane, i, dist, taper) in [
+        // The chamfer off the wall, which is also the whole approach.
+        (
+            "Thin lip transition",
+            "Thin lip transition cut",
+            "{thin_z0}",
+            "{wall}",
+            "{thin_taper}",
+            Taper::In,
+        ),
+        (
+            "Thin lip socket wall",
+            "Thin lip socket wall cut",
+            "{thin_z1}",
+            "{thin_inset}",
+            "{thin_wall}",
+            Taper::None,
+        ),
+        (
+            "Thin lip top chamfer",
+            "Thin lip top chamfer cut",
+            "{thin_z2}",
+            "{thin_inset}",
+            "{thin_top}",
+            Taper::Out,
+        ),
+    ] {
+        let p0 = (format!("{{x0}} + {i}"), format!("{{y0}} + {i}"));
+        let p1 = (
+            format!("{{x0}} + {{span_x}} - {i}"),
+            format!("{{y0}} + {{span_y}} - {i}"),
+        );
+        let r = format!("{{corner_r}} - {i}");
+        d.rrect(sketch, plane, (&p0.0, &p0.1), (&p1.0, &p1.1), &r)?;
+        let id = d.extrude(feature, sketch, dist, taper, Op::Cut, Body::Own)?;
+        thin_cuts.push((feature, id));
+    }
 
     // Toggles. A row has to exist before any rule will be accepted. The row is
     // the design's rather than this object's, and asserting a name the table
@@ -632,7 +706,14 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildEr
     for (i, (name, feature)) in lip_cuts.iter().enumerate() {
         lip_ids.push((["lipa", "lipb", "lipc", "lipd", "lipe"][i], *feature, name));
     }
-    toggles.extend(switched_by("stacking_lip", "eq", "ne", "0", &lip_ids));
+    // `ne`/`eq` against **1**, not `eq`/`ne` against 0: with the thin style now
+    // a value, "not 0" would leave the default lip switched on alongside it.
+    toggles.extend(switched_by("stacking_lip", "ne", "eq", "1", &lip_ids));
+    let mut thin_ids: Vec<(&str, u64, &str)> = vec![("thinslab", thin_slab, "Thin lip slab")];
+    for (i, (name, feature)) in thin_cuts.iter().enumerate() {
+        thin_ids.push((["thina", "thinb", "thinc"][i], *feature, name));
+    }
+    toggles.extend(switched_by("stacking_lip", "ne", "eq", "2", &thin_ids));
     d.toggles(&toggles)?;
 
     // The rules govern later edits; they do not reach back and apply
@@ -651,9 +732,13 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildEr
     if !b.label_shelf {
         off.extend(["Label shelf", "Label shelf grid"]);
     }
-    if b.stacking_lip == 0 {
+    if b.stacking_lip != 1 {
         off.push("Lip slab");
         off.extend(lip_cuts.iter().map(|(name, _)| *name));
+    }
+    if b.stacking_lip != 2 {
+        off.push("Thin lip slab");
+        off.extend(thin_cuts.iter().map(|(name, _)| *name));
     }
     d.suppress_now(&off)?;
 

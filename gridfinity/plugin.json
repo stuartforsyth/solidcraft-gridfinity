@@ -92,7 +92,7 @@
               "title": "Stacking lip",
               "default": 1,
               "x-solidcraft-section": "Rim",
-              "description": "The lip another bin's feet sit in. It does not make the bin taller: it is formed inside the same envelope.",
+              "description": "The lip another bin's feet sit in. Neither style makes the bin taller: both are formed inside the same envelope. Thin is a different, shallower profile rather than a trimmed one, and uses about a fifth of the material.",
               "oneOf": [
                 {
                   "const": 0,
@@ -101,6 +101,10 @@
                 {
                   "const": 1,
                   "title": "Stacking"
+                },
+                {
+                  "const": 2,
+                  "title": "Thin"
                 }
               ]
             },

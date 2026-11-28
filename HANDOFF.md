@@ -47,10 +47,10 @@ scripts/multi.py                 # several objects in one design, on the real en
 
 | | |
 |---|---|
-| `gridfinity.bin` | body, feet, compartments, magnet and screw holes, printable slit, scoop, label shelf, stacking lip |
+| `gridfinity.bin` | body, feet, compartments, magnet and screw holes, printable slit, scoop, label shelf, stacking lip **or thin lip** |
 | `gridfinity.baseplate` | slab at `42n` exactly, one pocket patterned across the grid |
 | several objects | a bin, a second bin and a baseplate in one design, each its own action, each placed clear of the last |
-| tests | 53 native, 13 plugin cases, 18 real-engine multi-object checks, clippy clean |
+| tests | 54 native, 15 plugin cases, 18 real-engine multi-object checks, clippy clean |
 | volumes | `volume.rs` computes what every variant should measure from the spec; all 10 measured cases agree below 1e-9 relative |
 | references | `bin-2x1x3.sc` 44/44 on the sweep, `baseplate-3x2.sc` 13/13 |
 | spec | every §7 conflict resolved **by measuring real models**, not by reading |
@@ -59,7 +59,38 @@ scripts/multi.py                 # several objects in one design, on the real en
 
 ## Next, in order
 
-### ~~1. More than one object per design~~ — **DONE 2026-11-28**
+### 1. The host-call ceiling, before any new feature
+
+**Every bin build makes 220 host calls, and the hard limit is 256.** Not a
+preference: the manifest already asks for the maximum, `plugin.inspect` reports
+`max_host_calls: 256` as the host's own limit, and only fuel and memory can be
+approved above their limits at install. The count does not vary with the grid —
+that is the whole design — so 220 is the figure for every bin.
+
+Where it goes:
+
+| | |
+|---|---|
+| `parameters.add` | 78, one call each |
+| sketches | 21, at `create` + `finish` = 42 |
+| `solid.extrude` | 21 |
+| `config.column` | 18, one per driven feature |
+| patterns, lines, arcs, circles, rules, the rest | the balance |
+
+**The 18 columns are not optional.** Dropping them was tried: the host refuses
+with `rule target is not configured`. `FINDINGS.md` only knew that rules need a
+*row*; they need a column per feature they drive as well.
+
+So there is room for about one more feature the size of the lip, and Phase 3's
+baseplate variants will not fit. The parameters are where the calls are. The
+derived position ladders — `lip_z0..4`, `thin_z0..2` — are expressions over
+other parameters, so inlining them into the feature fields they feed loses no
+parametricity at all and gives back about nine calls. The cost is a parameters
+table that explains itself less well, which this project has deliberately paid
+for up to now. `the_run_fits_in_the_host_call_budget` holds the line at 220 and
+carries this reasoning.
+
+### ~~2. More than one object per design~~ — **DONE 2026-11-28**
 
 A design now holds a bin, a second bin and a baseplate at once, each from its
 own action. `scope.rs` mints every name that would collide — parameter,
@@ -79,7 +110,7 @@ Two things the plan got wrong, worth knowing:
 Prefixing really did want braces rather than a threaded helper — see the hard
 rule in `CLAUDE.md`.
 
-### ~~2. Progress reporting~~ — **DONE 2026-11-28**
+### ~~3. Progress reporting~~ — **DONE 2026-11-28**
 
 `Runner` gained `progress` and `cancelled`, both with default implementations
 so an older `Runner` still compiles, and `Design::stage` reports a stage and
@@ -96,7 +127,7 @@ so the calls reach the host and do not trap. But `plugin test` surfaces `log`
 output and **not** progress, so *nothing has confirmed the app draws it.* Watch
 a 6×6×6 bin in the GUI to close that off.
 
-### ~~3a. The printable slit~~ — **DONE 2026-11-28**
+### ~~4a. The printable slit~~ — **DONE 2026-11-28**
 
 `base_holes` 3. Two extrude-cuts over patterned sketches between the magnet
 pocket's floor and the screw hole — the slot, then the square — which is
@@ -127,12 +158,12 @@ If that one-off cost ever matters more than switchability, the only real lever
 is to stop creating the features when they are not wanted — and that trades a
 silent wrong answer for speed, so it should not be taken quietly.
 
-### 3. The remainders
+### 4. The remainders — **all done**
 
 | | |
 |---|---|
 | ~~printable slit (`base_holes` 3)~~ | **done.** See below |
-| thin lip | **not** the stacking construction with stages suppressed, as first thought: its max inset is 1.95 against the stacking lip's 2.95, so `lip_inset` would have to change with the style — a dimension driven by a toggle, which `drive_parameter` cannot do. It needs its **own three cuts**, sharing the slab and suppressed opposite the stacking five. **Needs a term in `volume.rs`** |
+| ~~thin lip~~ | **done.** `stacking_lip` 2. Its own slab *and* three cuts — not a shared slab, since the two styles leave the wall at different heights and one slab would have to change size with the style. Arithmetic matches the kernel to 1.5e-14 |
 | ~~scoop and shelf meeting each other~~ | **done.** The plugin now refuses it too, naming `div_y` and the two reaches, and `refuse-scoop-meets-shelf` covers it. A real clamp — shrinking both to fit — is still the nicer answer, but refusing is honest and `volume()` could not describe the overlap anyway |
 
 ### How long
@@ -144,9 +175,9 @@ Hands-on, assuming no new platform surprise:
 | ~~multi-object designs~~ | ~~3–5 h~~ **done** |
 | ~~progress reporting~~ | ~~1 h~~ **done** |
 | ~~printable slit~~ | ~~1–2 h~~ **done** |
-| thin lip | 2–3 h |
+| ~~thin lip~~ | ~~2–3 h~~ **done** |
 | ~~scoop/shelf clamp~~ | ~~30 min~~ **done** |
-| | **2–3 h** |
+| | **0 h — the list is clear** |
 
 **Treat that as the floor.** This project has averaged roughly one platform
 surprise per task — Phase 0 ran well over its plan estimate, and even the
@@ -164,7 +195,7 @@ above did not allow for.
 it for us:** `plugin test` is 58 s, with `big-grid` 27.6 s of that. Leave the
 6×6 case alone.
 
-### 4. Then PLAN.md §6
+### 5. Then PLAN.md §6
 
 Phase 3 baseplate variants (magnet, screw-together, weighted, skeletonised, and
 drawer-fit sizing), Phase 4 the UX layer, Phase 5 non-rectangular layouts,

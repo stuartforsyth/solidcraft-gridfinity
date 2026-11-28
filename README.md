@@ -40,7 +40,7 @@ parameters.
 
 | Family | Variants |
 |---|---|
-| **Bins** | blank, storage, parts, eco; base holes none / magnet / +screw / +printable slit; stacking lip regular / subtracted / height-preserving; compartments, scoop, label shelf |
+| **Bins** | compartments, scoop, label shelf; base holes none / magnet / +screw / **+printable slit**; lip **none / stacking / thin** — all built. Still to come: blank, storage, parts and eco variants |
 | **Baseplates** | plain, magnet, screw-together, weighted, skeletonised; sized by grid count **or fitted to a drawer** |
 | **Shelves** | gridfinity shelves with pluggable mount backends — **IKEA Skådis T-mount clip first** |
 

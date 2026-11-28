@@ -43,6 +43,24 @@ pub const LIP_LAND: f64 = 0.1;
 /// The lip's vertical section below the socket. Measured.
 pub const LIP_VERT: f64 = 1.2;
 
+/// The **thin** stacking lip, measured on `bin-1x1x6-lip-thin.stl`
+/// (`spec/DIMENSIONS.md` §7.2): 0.75 chamfer, 1.8 vertical, 1.95 flare,
+/// reaching in 1.95 at its deepest.
+///
+/// Only two of those are independent, which is the useful part. At 45° the
+/// flare's height has to equal the inset it closes (1.95, and the measurement
+/// says 1.950), and the chamfer's height has to be the inset less the wall
+/// (1.95 − 1.2 = 0.75, and the measurement says 0.750). So the two measured
+/// chamfers are confirmation rather than input.
+///
+/// A different shape from the default lip, not a trimmed one: the default is
+/// the foot profile, 0.8/1.8/2.15. The written sources describe **this** style.
+pub const THIN_INSET: f64 = 1.95;
+/// The thin lip's vertical section. Measured, and the same 1.8 as the default
+/// lip's — kept separate because the measurement is independent, not because
+/// the two are known to be tied.
+pub const THIN_WALL: f64 = 1.8;
+
 /// Baseplate pocket, bottom to top. Measured; the top is **one** 2.15 chamfer,
 /// not 1.75 plus a vertical ledge.
 pub const PLATE_C1: f64 = 0.7;

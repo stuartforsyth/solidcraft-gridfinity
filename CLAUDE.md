@@ -52,6 +52,13 @@ Where a design decision trades off, favour the several-objects-in-one-file case.
   — order it correctly instead. Expect a benign warning on the first foot
   feature: *"the joined piece doesn't touch `Bin`"* — the wall and flare close
   the gap.
+- **Two styles of one thing are two sets of geometry, not one with stages
+  switched off.** The thin lip reaches in 1.95 and the default 2.95, so a shared
+  `lip_inset` would have to follow the style — a dimension driven by a toggle,
+  which is the rule below. Each style gets its own slab and its own cuts,
+  suppressed opposite the other. Sharing the slab does not work either: the two
+  leave the wall at different heights, so its offset and height would have to
+  change with the style.
 - **`drive_parameter` is unusable here. Only `drive_suppression` works.** A
   `drive_parameter` rule does **not** fire on `parameters.change` — it fires only
   on `config.activate`. Since this project's whole premise is "the parameters
@@ -60,6 +67,10 @@ Where a design decision trades off, favour the several-objects-in-one-file case.
   a unit**, added after everything it would otherwise have changed. Tested
   directly: `stacking_lip` 1→0 left the driven `lip_h` at 7.7; `config.activate`
   then set it to 0.
+- **A toggle costs a `config.column` as well as its rule pair.** Rules need a
+  row *and* a column for each feature they drive — dropping the columns is
+  refused with `rule target is not configured`, tested directly. That is 18 of
+  the 220 host calls.
 - **Every boolean toggle needs a RULE PAIR, not one rule.** `config.rule`'s
   `drive_suppression` applies while its condition holds and is *not* reverted
   when it stops holding. Emit `X eq <off>` → suppress true **and**
@@ -215,6 +226,15 @@ Where a design decision trades off, favour the several-objects-in-one-file case.
   invoked from a shell has no such limit, so `scripts/sweep.py` reads the repo
   copy directly. Worth re-registering with `--allow-path /data/code/CAD` one
   day; it needs an MCP reconnect, so not mid-session.
+
+## The ceiling to watch
+
+**A bin build is 220 host calls against a hard limit of 256.** The manifest
+already asks for the maximum and only fuel and memory can be approved higher,
+so this is the project's real constraint now — 78 of those calls are
+`parameters.add`, one per parameter. Read `HANDOFF.md` §1 before adding a
+feature; `the_run_fits_in_the_host_call_budget` holds the line and explains
+where to find calls back.
 
 ## Open questions
 

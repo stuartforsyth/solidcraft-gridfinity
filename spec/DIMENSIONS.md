@@ -59,7 +59,7 @@ Bottom rectangle of one cell: 41.5 − 2 × (0.8 + 2.15) = **35.6 mm sq, r 0.8**
 | Tip finish | **0.1 mm round** | **measured** | §7.4. the written source's 0.4 ledge is a printability choice, as any flat or round there is |
 | Reach inward at its base | **2.95 mm** | **measured** | §7.4: `lip_c1 + lip_c2` = 0.8 + 2.15 |
 | Room left under the lip for a stacked bin's feet | 1.0 mm | single | One prior implementation's documentation; not cross-checked, and a clearance rather than a spec value |
-| Thin-style lip | option | single | the written source `STACKING_LIP_THIN_STYLE` |
+| Thin-style lip | **built**, 1.95 inset / 1.8 vertical | **measured** | §7.2. Those two settle the whole profile: at 45° the flare's height is the inset it closes and the chamfer's is the inset less the wall, so the measured 1.950 and 0.750 confirm it rather than feed it |
 | Top edge fillet | present | single | kennetek `STACKING_LIP_FILLET_RADIUS` (value not read) |
 
 ## 4. Holes in the base
@@ -202,6 +202,15 @@ units, against 46.8500 with no lip). Insets from the outer wall, going up:
 
 Both reach the same theoretical apex (46.995, cut to 46.854 by the round), so
 neither changes the bin's height.
+
+**Both styles are now built.** The thin one is **not** the default with stages
+suppressed: its max inset is 1.95 against 2.95, so one shared `lip_inset` would
+have to change with the style, and `drive_parameter` cannot do that. It gets its
+own slab and three cuts, suppressed opposite the default's six. Our tip is a
+0.1 flat where the reference rounds it, so our regions run 0.041 taller and the
+material added differs: 941.6 mm³ against the measured 905.44 for the default,
+204.9 against 187.17 for the thin, both at 1×1×6. Self-consistent either way —
+the plugin's own cases agree with this arithmetic to 1.5e-14.
 
 **The written sources describe the *thin* style, not the default.** the written source
 gives 0.7 / 1.8 / 1.9; the measured thin lip is
