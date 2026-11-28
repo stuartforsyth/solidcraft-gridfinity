@@ -18,6 +18,7 @@ pub mod emit;
 pub mod params;
 pub mod scope;
 pub mod spec;
+pub mod volume;
 
 pub use emit::{Recorder, Runner};
 
@@ -619,8 +620,10 @@ mod tests {
 
     #[test]
     fn the_volume_matches_what_the_model_measured() {
-        // Measured on reference/bin-2x1x3.sc, which the Phase 0 sweep checks
-        // against this same arithmetic across the whole parameter range.
+        // `scripts/sweep.py` measures this exact bin on the real kernel and
+        // prints 28063.3636 for "2x1x3 div 2x1 h2 LIP". The default bin is
+        // lipped, so that is the number to match — and it is the one this used
+        // to get wrong, asserting the lipless 26972.19 instead.
         let b = Bin {
             grid_x: 2,
             grid_y: 1,
@@ -629,10 +632,151 @@ mod tests {
             div_y: 1,
             ..Bin::default()
         };
+        assert_eq!(b.stacking_lip, 1, "the default bin is lipped");
         assert!(
-            (b.volume() - 26_972.188_753_106_95).abs() < 1e-6,
+            (b.volume() - 28_063.363_632_801_556).abs() < 1e-6,
             "{}",
             b.volume()
+        );
+
+        // And with the lip off, the number this file asserted before: the two
+        // differ by the lip, which is what was missing.
+        let lipless = Bin {
+            stacking_lip: 0,
+            ..b.clone()
+        };
+        assert!(
+            (lipless.volume() - 26_972.188_753_106_95).abs() < 1e-6,
+            "{}",
+            lipless.volume()
+        );
+    }
+
+    #[test]
+    fn a_scoop_and_a_shelf_that_would_meet_are_refused() {
+        // Both are swept across the compartment from opposite walls, so in a
+        // shallow compartment they overlap — and the overlap is material
+        // `volume()` would count twice. Refusing is the honest answer until
+        // there is a real clamp; `scripts/sweep.py` refuses the same case.
+        let crowded = Bin {
+            grid_x: 2,
+            grid_y: 1,
+            grid_z: 6,
+            div_y: 3,
+            scoop: true,
+            label_shelf: true,
+            ..Bin::default()
+        };
+        let (field, why) = crowded.validate().expect_err("they would meet");
+        assert_eq!(field, "div_y");
+        assert!(why.contains("would meet"), "{why}");
+
+        // Either one alone is fine in the same compartment, which is what makes
+        // this a collision check and not a size check.
+        for only in [
+            Bin { label_shelf: false, ..crowded.clone() },
+            Bin { scoop: false, ..crowded.clone() },
+        ] {
+            only.validate().expect("one of them alone fits");
+        }
+
+        // And the case the test suite actually builds is nowhere near it.
+        Bin {
+            grid_x: 3,
+            grid_y: 2,
+            grid_z: 6,
+            div_x: 2,
+            div_y: 2,
+            scoop: true,
+            label_shelf: true,
+            ..Bin::default()
+        }
+        .validate()
+        .expect("the `everything` case still builds");
+    }
+
+    #[test]
+    fn the_arithmetic_matches_what_the_kernel_measured_for_every_case() {
+        // The cross-check the test cases were missing. Each number on the right
+        // is `expect.model.total.volume_mm3` from gridfinity/tests/<name>.json,
+        // measured by SMLib on the real model; the left side is this crate's
+        // arithmetic, which reads no model at all. They agree only if both are
+        // right, which is the whole reason the arithmetic exists.
+        //
+        // Keep these in step with the JSON. A case added there and not here is
+        // a case whose reply nobody checks.
+        let bins: &[(&str, Bin, f64)] = &[
+            ("big-grid", Bin { grid_x: 6, grid_y: 6, grid_z: 6, base_holes: 2,
+                               stacking_lip: 1, ..Bin::default() }, 428_004.368_903_873),
+            ("compartments", Bin { grid_x: 2, grid_y: 1, grid_z: 3, div_x: 2, div_y: 1,
+                                   base_holes: 2, ..Bin::default() }, 28_063.363_632_802),
+            ("default", Bin::default(), 27_502.462_267_442),
+            ("everything", Bin { grid_x: 3, grid_y: 2, grid_z: 6, div_x: 2, div_y: 2,
+                                 base_holes: 2, stacking_lip: 1, scoop: true,
+                                 label_shelf: true, ..Bin::default() }, 136_235.972_458_905),
+            ("magnets-only", Bin { grid_x: 3, grid_y: 2, grid_z: 6, div_x: 2, div_y: 2,
+                                   base_holes: 1, ..Bin::default() }, 92_885.881_104_372),
+            ("no-holes", Bin { grid_x: 1, grid_y: 1, grid_z: 2, base_holes: 0,
+                               ..Bin::default() }, 13_840.133_038_538),
+            ("no-lip", Bin { grid_x: 2, grid_y: 1, grid_z: 3, base_holes: 2,
+                             stacking_lip: 0, ..Bin::default() }, 26_032.367_354_26),
+        ];
+        let plates: &[(&str, Baseplate, f64)] = &[
+            ("plate-1x1", Baseplate { grid_x: 1, grid_y: 1 }, 1_227.602_725_184),
+            ("plate-5x4", Baseplate { grid_x: 5, grid_y: 4 }, 25_765.499_128_56),
+            ("plate-default", Baseplate::default(), 7_684.943_883_967),
+        ];
+
+        // The JSON compares at 1e-9 relative. Match that here rather than
+        // inventing a looser bound: the measured values are only written to
+        // twelve significant figures, which is what sets the floor.
+        for (name, b, measured) in bins {
+            let got = b.volume();
+            let rel = (got - measured).abs() / measured;
+            assert!(rel < 1e-9, "{name}: arithmetic {got}, kernel {measured} ({rel:.2e})");
+        }
+        for (name, p, measured) in plates {
+            let got = p.volume();
+            let rel = (got - measured).abs() / measured;
+            assert!(rel < 1e-9, "{name}: arithmetic {got}, kernel {measured} ({rel:.2e})");
+        }
+    }
+
+    #[test]
+    fn every_optional_feature_changes_the_volume() {
+        // The defect this replaced: a term that is simply absent makes the
+        // reply wrong without making anything fail. Each switch must move the
+        // number, in the direction it adds or removes material.
+        let bare = Bin {
+            base_holes: 0,
+            stacking_lip: 0,
+            scoop: false,
+            label_shelf: false,
+            ..Bin::default()
+        };
+        let base = bare.volume();
+        let adds = |b: Bin| b.volume() - base;
+
+        assert!(
+            adds(Bin { stacking_lip: 1, ..bare.clone() }) > 0.0,
+            "the lip adds material"
+        );
+        assert!(
+            adds(Bin { scoop: true, ..bare.clone() }) > 0.0,
+            "the scoop adds material"
+        );
+        assert!(
+            adds(Bin { label_shelf: true, ..bare.clone() }) > 0.0,
+            "the label shelf adds material"
+        );
+        assert!(
+            adds(Bin { base_holes: 1, ..bare.clone() }) < 0.0,
+            "magnet pockets remove material"
+        );
+        assert!(
+            adds(Bin { base_holes: 2, ..bare.clone() })
+                < adds(Bin { base_holes: 1, ..bare.clone() }),
+            "screw holes remove more still"
         );
     }
 }

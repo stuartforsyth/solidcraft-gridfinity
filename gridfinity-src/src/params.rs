@@ -7,6 +7,7 @@
 use serde_json::Value;
 
 use crate::spec;
+use crate::volume;
 
 /// A field the user got wrong, named so the host can point at it.
 pub type Invalid = (String, String);
@@ -92,48 +93,99 @@ impl Bin {
         )
     }
 
+    /// One compartment's width and depth, and the interior they divide.
+    fn compartment(&self) -> (f64, f64) {
+        let (bx, by, _) = self.size();
+        let (dx, dy) = (self.div_x as f64, self.div_y as f64);
+        let div = spec::default::DIVIDER;
+        (
+            ((bx - 2.0 * self.wall) - (dx - 1.0) * div) / dx,
+            ((by - 2.0 * self.wall) - (dy - 1.0) * div) / dy,
+        )
+    }
+
+    /// How far the stacking lip reaches down the wall, and the highest anything
+    /// inside the bin may reach.
+    ///
+    /// `inner_top` applies **whether or not the lip is on**, because nothing
+    /// may depend on a toggle — which also keeps a lipped and a lipless bin
+    /// interchangeable.
+    fn lip_region(&self) -> f64 {
+        let inset = spec::FOOT_C1 + spec::FOOT_C2;
+        (spec::FOOT_C2 - spec::LIP_LAND)
+            + spec::FOOT_WALL
+            + spec::FOOT_C1
+            + spec::LIP_VERT
+            + (inset - self.wall)
+    }
+
+    fn inner_top(&self) -> f64 {
+        self.size().2 - self.lip_region() - spec::STACK_ROOM
+    }
+
+    /// The scoop's radius and the shelf's width, each clamped to what the
+    /// interior height allows. The model clamps them the same way, with
+    /// `min()` in the parameter expressions.
+    fn scoop_eff(&self) -> f64 {
+        spec::default::SCOOP_R.min(self.inner_top() - spec::UNIT_H)
+    }
+
+    fn shelf_eff(&self) -> f64 {
+        spec::default::SHELF_W.min(self.inner_top() - spec::default::SHELF_T - spec::UNIT_H)
+    }
+
     /// What the bin should measure, computed from the spec.
     ///
     /// Not a convenience: it is the only thing that can tell a cut that missed
     /// from one that worked, because a feature that quietly does nothing still
-    /// reports success. The plugin's own test cases assert against this, so a
-    /// wrong model and a wrong expectation cannot agree by accident.
+    /// reports success. The plugin's own test cases assert the **measured**
+    /// volume against this one, so a wrong model and a wrong expectation cannot
+    /// agree by accident.
+    ///
+    /// Every optional feature has a term. It did not always: until 2026-11-28
+    /// this ignored the stacking lip, the scoop and the label shelf, so the
+    /// volume the entry replied with was the lipless one — 26032.37 against a
+    /// measured 27502.46 on the default settings, which are lipped. The test
+    /// cases missed it because they compared the measured volume against a
+    /// constant rather than against this.
     pub fn volume(&self) -> f64 {
-        use std::f64::consts::PI;
-        // A rounded rectangle W x H with radius r has area W*H - K*r^2.
-        const K: f64 = 4.0 - PI;
         let (bx, by, bh) = self.size();
-        let foot_h = spec::foot_h();
-
-        let taper = |side: f64, radius: f64, h: f64| {
-            ((side + 2.0 * h).powi(3) - side.powi(3)) / 6.0
-                - K * ((radius + h).powi(3) - radius.powi(3)) / 3.0
-        };
-        let top = spec::PITCH - spec::CLEARANCE;
-        let (r_mid, mid) = (spec::CORNER_R - spec::FOOT_C2, top - 2.0 * spec::FOOT_C2);
-        let (r_bot, bot) = (r_mid - spec::FOOT_C1, mid - 2.0 * spec::FOOT_C1);
-        let one_foot = taper(bot, r_bot, spec::FOOT_C1)
-            + (mid * mid - K * r_mid * r_mid) * spec::FOOT_WALL
-            + taper(mid, r_mid, spec::FOOT_C2);
-
         let cells = (self.grid_x * self.grid_y) as f64;
-        let mut v = cells * one_foot + (bx * by - K * spec::CORNER_R.powi(2)) * (bh - foot_h);
+        let compartments = (self.div_x * self.div_y) as f64;
+        let (comp_w, comp_d) = self.compartment();
+        let inside_r = spec::default::INSIDE_R;
+        let void = volume::comp_void(comp_w, comp_d, inside_r);
 
-        let inner_x = bx - 2.0 * self.wall;
-        let inner_y = by - 2.0 * self.wall;
-        let (dx, dy) = (self.div_x as f64, self.div_y as f64);
-        let comp_w = (inner_x - (dx - 1.0) * spec::default::DIVIDER) / dx;
-        let comp_d = (inner_y - (dy - 1.0) * spec::default::DIVIDER) / dy;
-        let floor_h = spec::UNIT_H;
-        v -= dx * dy * (comp_w * comp_d - K * spec::default::INSIDE_R.powi(2)) * (bh - floor_h);
+        let mut v = cells * volume::one_foot()
+            + volume::body_prism(bx, by, bh - spec::foot_h())
+            - compartments * void * (bh - spec::UNIT_H);
+
+        if self.scoop {
+            v += compartments * volume::scoop(comp_w, self.scoop_eff(), inside_r);
+        }
+        if self.label_shelf {
+            v += compartments
+                * volume::shelf(
+                    comp_w,
+                    self.shelf_eff(),
+                    spec::default::SHELF_T,
+                    inside_r,
+                );
+        }
+        if self.stacking_lip >= 1 {
+            v += volume::lip(bx, by, compartments, void, self.wall, self.lip_region());
+        }
 
         let holes = 4.0 * cells;
         if self.base_holes >= 1 {
-            v -= holes * PI * (self.magnet_d / 2.0).powi(2) * self.magnet_depth;
+            v -= holes * volume::cylinder(self.magnet_d, self.magnet_depth);
         }
         if self.base_holes >= 2 {
-            let below = spec::default::SCREW_DEPTH - self.magnet_depth;
-            v -= holes * PI * (spec::default::SCREW_D / 2.0).powi(2) * below;
+            v -= holes
+                * volume::cylinder(
+                    spec::default::SCREW_D,
+                    spec::default::SCREW_DEPTH - self.magnet_depth,
+                );
         }
         v
     }
@@ -178,6 +230,26 @@ impl Bin {
                 ));
             }
         }
+        // The scoop and the label shelf are extruded across the compartment from
+        // opposite walls. If they met, the model would be a shape nobody asked
+        // for and `volume()` would double-count the overlap, so refuse rather
+        // than build something whose own arithmetic cannot describe it.
+        // `scripts/sweep.py` refuses the same case for the same reason.
+        if self.scoop && self.label_shelf {
+            let (_, comp_d) = self.compartment();
+            let reach = self.scoop_eff() + self.shelf_eff();
+            if reach > comp_d {
+                return Err(bad(
+                    "div_y",
+                    format!(
+                        "the scoop and the label shelf would meet: together they reach \
+                         {reach:.1} mm into a {comp_d:.1} mm compartment. Use fewer \
+                         compartments across the depth, a taller bin, or turn one of them off"
+                    ),
+                ));
+            }
+        }
+
         if self.base_holes >= 1 {
             // The pocket has to leave some foot around it: its edge sits at
             // 13 + d/2 from the cell centre, and the foot's at 17.8. The
@@ -240,23 +312,8 @@ impl Baseplate {
     }
 
     pub fn volume(&self) -> f64 {
-        use std::f64::consts::PI;
-        const K: f64 = 4.0 - PI;
-        let (px, py, ph) = self.size();
-
-        // A pocket cross-section, inset `i` from the cell's 42 mm square.
-        let area = |i: f64| (spec::PITCH - 2.0 * i).powi(2) - K * (spec::PLATE_R - i).powi(2);
-        // Simpson is exact here: the area is quadratic in the inset.
-        let seg = |i0: f64, i1: f64, h: f64| {
-            h * (area(i0) + 4.0 * area((i0 + i1) / 2.0) + area(i1)) / 6.0
-        };
-        let i_mid = spec::PLATE_C2;
-        let i_bot = spec::PLATE_C2 + spec::PLATE_C1;
-        let pocket = seg(i_bot, i_mid, spec::PLATE_C1)
-            + seg(i_mid, i_mid, spec::PLATE_WALL)
-            + seg(i_mid, 0.0, spec::PLATE_C2);
-
-        (px * py - K * spec::PLATE_R.powi(2)) * ph - (self.grid_x * self.grid_y) as f64 * pocket
+        let (px, py, _) = self.size();
+        volume::plate_slab(px, py) - (self.grid_x * self.grid_y) as f64 * volume::pocket()
     }
 
     pub fn validate(&self) -> Result<(), Invalid> {

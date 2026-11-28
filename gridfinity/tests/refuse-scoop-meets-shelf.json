@@ -1,0 +1,15 @@
+{
+  "entry": "bin",
+  "params": {
+    "grid_x": 2,
+    "grid_y": 1,
+    "grid_z": 6,
+    "div_y": 3,
+    "scoop": true,
+    "label_shelf": true
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "would meet"
+  }
+}

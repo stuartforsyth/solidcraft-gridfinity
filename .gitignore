@@ -33,3 +33,6 @@ reference/skadis/*
 # committed in spec/DIMENSIONS.md instead.
 reference/gridfinity-rebuilt/*
 !reference/gridfinity-rebuilt/README.md
+
+# Python leaves these when sweep.py is imported rather than run.
+__pycache__/

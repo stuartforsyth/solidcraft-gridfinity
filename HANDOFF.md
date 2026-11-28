@@ -50,7 +50,8 @@ scripts/multi.py                 # several objects in one design, on the real en
 | `gridfinity.bin` | body, feet, compartments, magnet and screw holes, scoop, label shelf, stacking lip |
 | `gridfinity.baseplate` | slab at `42n` exactly, one pocket patterned across the grid |
 | several objects | a bin, a second bin and a baseplate in one design, each its own action, each placed clear of the last |
-| tests | 37 native, 11 plugin cases, 18 real-engine multi-object checks, clippy clean |
+| tests | 44 native, 12 plugin cases, 18 real-engine multi-object checks, clippy clean |
+| volumes | `volume.rs` computes what every variant should measure from the spec; all 10 measured cases agree below 1e-9 relative |
 | references | `bin-2x1x3.sc` 44/44 on the sweep, `baseplate-3x2.sc` 13/13 |
 | spec | every §7 conflict resolved **by measuring real models**, not by reading |
 
@@ -90,9 +91,9 @@ can ignore it.
 
 | | |
 |---|---|
-| printable slit (`base_holes` 3) | a slot and a square as two more extrude-cuts, below the magnet pocket |
-| thin lip | **not** the stacking construction with stages suppressed, as first thought: its max inset is 1.95 against the stacking lip's 2.95, so `lip_inset` would have to change with the style — a dimension driven by a toggle, which `drive_parameter` cannot do. It needs its **own three cuts**, sharing the slab and suppressed opposite the stacking five |
-| scoop and shelf meeting each other | only in a shallow compartment. `sweep.py` refuses such a case rather than guessing; the plugin needs a real clamp |
+| printable slit (`base_holes` 3) | a slot and a square as two more extrude-cuts, below the magnet pocket. **Needs a term in `volume.rs`** or its test case will fail |
+| thin lip | **not** the stacking construction with stages suppressed, as first thought: its max inset is 1.95 against the stacking lip's 2.95, so `lip_inset` would have to change with the style — a dimension driven by a toggle, which `drive_parameter` cannot do. It needs its **own three cuts**, sharing the slab and suppressed opposite the stacking five. **Needs a term in `volume.rs`** |
+| ~~scoop and shelf meeting each other~~ | **done.** The plugin now refuses it too, naming `div_y` and the two reaches, and `refuse-scoop-meets-shelf` covers it. A real clamp — shrinking both to fit — is still the nicer answer, but refusing is honest and `volume()` could not describe the overlap anyway |
 
 ### How long
 
@@ -104,7 +105,7 @@ Hands-on, assuming no new platform surprise:
 | progress reporting | ~1 h |
 | printable slit | 1–2 h |
 | thin lip | 2–3 h |
-| scoop/shelf clamp | ~30 min |
+| ~~scoop/shelf clamp~~ | ~~30 min~~ **done** |
 | | **4–6 h** |
 
 **Treat that as the floor.** This project has averaged roughly one platform
@@ -129,16 +130,6 @@ Phase 6 shelves and Skådis mounts.
 ---
 
 ## Open questions
-
-**The volume the entry replies with is wrong whenever the lip, scoop or shelf
-is on.** `Bin::volume()` has no term for any of them, so the default bin
-reports 26032.37 against a measured 27502.46. Pre-existing, and nothing catches
-it: `expect.model` checks the measured volume against a separately derived
-constant, and `expect.reply` only checks `cells`. `scripts/sweep.py` already
-has the arithmetic — porting `lip_volume` and the scoop and shelf terms into
-`params.rs` fixes the reply *and* lets every test case assert
-`reply.volume_mm3 == model.total.volume_mm3`. Worth doing before the printable
-slit and the thin lip, since both add volume terms too. **1–2 h.**
 
 **`spec/DIMENSIONS.md` §5 marks the 0.6 mm skin under a magnet baseplate's
 pockets as `unsourced`.** It came from one prior implementation and is no longer

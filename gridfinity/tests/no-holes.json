@@ -9,7 +9,8 @@
   "expect": {
     "reply": {
       "result": {
-        "cells": 1
+        "cells": 1,
+        "volume_mm3": 13840.133038538
       }
     },
     "model": {

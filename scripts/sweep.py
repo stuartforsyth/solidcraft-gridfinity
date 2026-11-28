@@ -24,7 +24,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from math import pi, sqrt
+from math import cos, pi, sin, sqrt
 
 # Spec — see spec/DIMENSIONS.md. Values marked "agreed" there.
 PITCH, CLEARANCE, UNIT_H = 42.0, 0.5, 7.0
@@ -115,7 +115,7 @@ SCOOP_R = 21.0            # DIMENSIONS §6, scoop radius
 SHELF_W, SHELF_T = 12.0, 1.2   # DIMENSIONS §6, label shelf
 
 
-def _corner_overlap(height_at, steps: int = 200_000) -> float:
+def _corner_overlap(height_at, steps: int = 4096) -> float:
     """Volume of a full-width prism that lands in already-solid material.
 
     The scoop and the label shelf are extruded across the whole compartment,
@@ -123,16 +123,33 @@ def _corner_overlap(height_at, steps: int = 200_000) -> float:
     the prism sits in material that is already there and adds nothing. At depth
     u into the compartment the void is short of the full width by
     2*(INSIDE_R - sqrt(2*INSIDE_R*u - u^2)) on the two sides together;
-    `height_at(u)` is how tall the prism is there.
+    `height_at(u)` is how tall the prism is there. So the overlap is
 
-    Confirmed against the model to four decimals: 16.1038 mm3 predicted and
-    measured for the scoop at INSIDE_R 1.85, scoop radius 14.
+        INT(0..r) 2*(r - sqrt(2ru - u^2)) * height_at(u) du
+
+    Substituting u = r(1 - cos t) kills the sqrt singularity at the origin,
+    which is what made a direct sum need 200,000 steps for a handful of
+    decimals: then sqrt(2ru - u^2) = r*sin t and du = r*sin t dt, leaving
+
+        2r^2 INT(0..pi/2) (1 - sin t) * sin t * height_at(r(1 - cos t)) dt
+
+    whose integrand is analytic, so Simpson converges as h^4 and 4096 steps are
+    round-off limited. `gridfinity-src/src/volume.rs` carries the same
+    derivation and pins it against the closed form that exists for the shelf's
+    linear profile.
+
+    Confirmed against the model: 16.1038 mm3 predicted and measured for the
+    scoop at INSIDE_R 1.85, scoop radius 14.
     """
-    h = INSIDE_R / steps
-    return sum(
-        2 * (INSIDE_R - sqrt(max(0.0, 2 * INSIDE_R * u - u * u))) * height_at(u)
-        for u in ((i + 0.5) * h for i in range(steps))
-    ) * h
+    r = INSIDE_R
+    h = (pi / 2) / steps
+
+    def f(t: float) -> float:
+        return (1 - sin(t)) * sin(t) * height_at(r * (1 - cos(t)))
+
+    total = f(0.0) + f(pi / 2)
+    total += sum((2 if i % 2 == 0 else 4) * f(i * h) for i in range(1, steps))
+    return 2 * r * r * total * h / 3
 
 
 def scoop_volume(comp_w: float, top: float) -> float:

@@ -76,6 +76,13 @@ Where a design decision trades off, favour the several-objects-in-one-file case.
 - **Set `expect`'s `tol` explicitly, and give the value at full precision.** The
   default is 0.002 — 0.2% relative — which waved through a real 16 mm³ geometry
   error. Use `1e-9`.
+- **Every test case asserts the reply's volume *and* the measured one, at the
+  same number.** `volume.rs` computes what the model should measure from the
+  spec and reads no model; the kernel measures what was actually built. They
+  agree only if both are right. A new optional feature therefore needs a term
+  in `volume.rs` or its case will fail — which is the point: until 2026-11-28
+  `Bin::volume()` had no term for the lip, scoop or shelf and nothing noticed,
+  because `expect.reply` checked only `cells`.
 - **A toggle over a patterned feature needs TWO rule pairs** — one for the
   source feature, one for its pattern. Suppressing only the source leaves the
   pattern with nothing to copy.
@@ -198,17 +205,6 @@ Where a design decision trades off, favour the several-objects-in-one-file case.
   day; it needs an MCP reconnect, so not mid-session.
 
 ## Open questions
-
-**`Bin::volume()` ignores the stacking lip, the scoop and the label shelf**, so
-the volume the entry *replies* with is the lipless one — 26032.37 against a
-measured 27502.46 for the default bin, a 1470 mm³ error on the default
-settings. Pre-existing, and the test cases miss it because `expect.model`
-compares the measured volume against a separately derived constant while
-`expect.reply` only checks `cells`. `scripts/sweep.py` already has the
-arithmetic (`lip_volume`, and the scoop and shelf terms); porting it into
-`params.rs` would both fix the reply and let every test case assert
-`reply.volume_mm3 == model.total.volume_mm3`, which is the cross-check this
-project's discipline actually asks for.
 
 Blocking, in `spec/DIMENSIONS.md` §7:
 
