@@ -50,7 +50,7 @@ scripts/multi.py                 # several objects in one design, on the real en
 | `gridfinity.bin` | body, feet, compartments, magnet and screw holes, scoop, label shelf, stacking lip |
 | `gridfinity.baseplate` | slab at `42n` exactly, one pocket patterned across the grid |
 | several objects | a bin, a second bin and a baseplate in one design, each its own action, each placed clear of the last |
-| tests | 44 native, 12 plugin cases, 18 real-engine multi-object checks, clippy clean |
+| tests | 48 native, 12 plugin cases, 18 real-engine multi-object checks, clippy clean |
 | volumes | `volume.rs` computes what every variant should measure from the spec; all 10 measured cases agree below 1e-9 relative |
 | references | `bin-2x1x3.sc` 44/44 on the sweep, `baseplate-3x2.sc` 13/13 |
 | spec | every §7 conflict resolved **by measuring real models**, not by reading |
@@ -79,15 +79,24 @@ Two things the plan got wrong, worth knowing:
 Prefixing really did want braces rather than a threaded helper — see the hard
 rule in `CLAUDE.md`.
 
-### 2. Progress reporting
+### ~~2. Progress reporting~~ — **DONE 2026-11-28**
 
-`control.progress(fraction, message)` is already imported by the
-`command-plugin` world and needs no new capability. A 6×6×6 bin takes 74 seconds
-with no feedback, which is the worst thing about the plugin right now. The
-`Runner` trait needs a progress hook so the builders can call it; `Recorder`
-can ignore it.
+`Runner` gained `progress` and `cancelled`, both with default implementations
+so an older `Runner` still compiles, and `Design::stage` reports a stage and
+gives the user a chance to have cancelled. Ten stages for a bin, five for a
+baseplate, named in words rather than identifiers because they go on screen.
 
-### 3. The small remainders
+Cancellation came free from the same interface and is worth more than it looks:
+a 6×6×6 bin is still 28 seconds, and there was previously no way out of it.
+
+**Only partly verified.** The component really does import
+`craft:plugin/control@0.2.0` (checked with `wasm-tools component wit`, and it
+did not before), and all 12 cases pass while calling `progress` ten times each,
+so the calls reach the host and do not trap. But `plugin test` surfaces `log`
+output and **not** progress, so *nothing has confirmed the app draws it.* Watch
+a 6×6×6 bin in the GUI to close that off.
+
+### 3. The remainders
 
 | | |
 |---|---|
@@ -102,11 +111,11 @@ Hands-on, assuming no new platform surprise:
 | | |
 |---|---|
 | ~~multi-object designs~~ | ~~3–5 h~~ **done** |
-| progress reporting | ~1 h |
+| ~~progress reporting~~ | ~~1 h~~ **done** |
 | printable slit | 1–2 h |
 | thin lip | 2–3 h |
 | ~~scoop/shelf clamp~~ | ~~30 min~~ **done** |
-| | **4–6 h** |
+| | **3–5 h** |
 
 **Treat that as the floor.** This project has averaged roughly one platform
 surprise per task — Phase 0 ran well over its plan estimate, and even the
@@ -115,7 +124,10 @@ surprise per task — Phase 0 ran well over its plan estimate, and even the
 The multi-object estimate held: it came in around its 3–5 h, and the two things
 the plan had wrong (shared constants, placement) cost less than the expression
 rewrite did. The rule-id collision the plan flagged was real and is handled.
-Remaining work is **4–6 h**, still a floor.
+Progress reporting and the scoop/shelf clamp also came in on estimate. What is
+left is the **printable slit and the thin lip, 3–5 h**, still a floor — and
+both now need a `volume.rs` term as well as geometry, which the estimates
+above did not allow for.
 
 ~~The iteration loop is slow enough to be worth fixing first.~~ **0.51.1 fixed
 it for us:** `plugin test` is 58 s, with `big-grid` 27.6 s of that. Leave the

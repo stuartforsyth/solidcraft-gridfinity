@@ -29,6 +29,8 @@ pub enum BuildError {
     Host(String),
     /// A valid request this plugin cannot carry out.
     Unsupported(String),
+    /// The user asked to stop while it was building.
+    Cancelled,
 }
 
 impl From<String> for BuildError {
@@ -56,7 +58,7 @@ mod guest {
 
     use super::*;
     use craft::plugin::{
-        commands, log,
+        commands, control, log,
         types::{FieldFailure, PluginError},
     };
     use serde_json::json;
@@ -68,6 +70,14 @@ mod guest {
     }
 
     impl Runner for Host {
+        fn progress(&mut self, fraction: f32, message: &str) {
+            control::progress(fraction, message);
+        }
+
+        fn cancelled(&mut self) -> bool {
+            control::cancelled()
+        }
+
         fn run(&mut self, command: &str, args: Value) -> Result<Value, String> {
             match commands::run(command, &args.to_string()) {
                 Ok(s) => Ok(serde_json::from_str(&s).unwrap_or(Value::Null)),
@@ -110,6 +120,7 @@ mod guest {
                 })
                 .to_string()),
                 Err(BuildError::Unsupported(why)) => Err(PluginError::Unsupported(why)),
+                Err(BuildError::Cancelled) => Err(PluginError::Cancelled),
                 Err(BuildError::Host(text)) => {
                     Err(host.failure.take().unwrap_or(PluginError::Trap(text)))
                 }
@@ -650,6 +661,109 @@ mod tests {
             "{}",
             lipless.volume()
         );
+    }
+
+    // ---- progress and cancellation ----------------------------------------
+
+    #[test]
+    fn both_builders_report_progress_that_only_goes_forwards() {
+        // The time is spent inside the host calls — a 6x6x6 bin is about half a
+        // minute of kernel work — so without this the user watches nothing
+        // happen. A fraction that went backwards would be worse than none.
+        let mut bin_r = Recorder::default();
+        bin::build(&mut bin_r, &Bin::default()).expect("builds");
+        let mut plate_r = Recorder::default();
+        baseplate::build(&mut plate_r, &Baseplate::default()).expect("builds");
+
+        for (what, r) in [("bin", &bin_r), ("baseplate", &plate_r)] {
+            assert!(r.stages.len() >= 4, "{what} reports only {:?}", r.stages);
+            let first = r.stages.first().expect("a first stage");
+            let last = r.stages.last().expect("a last stage");
+            assert_eq!(first.0, 0.0, "{what} should start at 0");
+            assert_eq!(last.0, 1.0, "{what} should finish at 1");
+            for pair in r.stages.windows(2) {
+                assert!(
+                    pair[1].0 > pair[0].0,
+                    "{what} went backwards: {:?} then {:?}",
+                    pair[0],
+                    pair[1]
+                );
+            }
+            for (fraction, message) in &r.stages {
+                assert!((0.0..=1.0).contains(fraction), "{what}: {fraction}");
+                assert!(!message.is_empty(), "{what} has a nameless stage");
+                // The message goes in front of the user, so it reads as a
+                // phrase rather than an identifier.
+                assert!(
+                    !message.contains('_'),
+                    "{what}: `{message}` reads like a parameter name"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn progress_does_not_depend_on_the_options() {
+        // Suppressed geometry is still built and then switched off, so the
+        // stages are the same either way. If that ever stops being true, the
+        // fractions have to stop being constants.
+        let bare = Bin {
+            base_holes: 0,
+            stacking_lip: 0,
+            scoop: false,
+            label_shelf: false,
+            ..Bin::default()
+        };
+        let full = Bin {
+            base_holes: 2,
+            stacking_lip: 1,
+            scoop: true,
+            label_shelf: true,
+            ..Bin::default()
+        };
+        let stages = |b: &Bin| {
+            let mut r = Recorder::default();
+            bin::build(&mut r, b).expect("builds");
+            r.stages
+        };
+        assert_eq!(stages(&bare), stages(&full));
+    }
+
+    #[test]
+    fn cancelling_stops_the_build_without_finishing_it() {
+        // A 6x6x6 bin is half a minute of kernel work, so the user needs a way
+        // out. `control.cancelled` is checked between stages, which is the only
+        // point at which the guest is running rather than blocked in the host.
+        let mut r = Recorder::cancelling_after(3);
+        match bin::build(&mut r, &Bin::default()) {
+            Err(BuildError::Cancelled) => {}
+            other => panic!("should have stopped: {other:?}"),
+        }
+        assert_eq!(r.stages.len(), 3, "it kept going past the cancel");
+        // And it stopped early rather than doing the work and then reporting.
+        let mut whole = Recorder::default();
+        bin::build(&mut whole, &Bin::default()).expect("builds");
+        assert!(
+            r.calls.len() < whole.calls.len(),
+            "cancelling saved nothing: {} calls against {}",
+            r.calls.len(),
+            whole.calls.len()
+        );
+    }
+
+    #[test]
+    fn a_runner_need_not_care_about_progress() {
+        // `progress` and `cancelled` have default implementations, so a Runner
+        // written before they existed still compiles and behaves.
+        struct Bare(Recorder);
+        impl Runner for Bare {
+            fn run(&mut self, command: &str, args: serde_json::Value)
+                -> Result<serde_json::Value, String> {
+                self.0.run(command, args)
+            }
+        }
+        let mut bare = Bare(Recorder::default());
+        bin::build(&mut bare, &Bin::default()).expect("builds without progress");
     }
 
     #[test]

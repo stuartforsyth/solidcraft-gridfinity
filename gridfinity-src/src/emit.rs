@@ -19,6 +19,20 @@ use crate::scope::{Existing, Scope};
 /// Runs one SolidCraft command and returns its reply.
 pub trait Runner {
     fn run(&mut self, command: &str, args: Value) -> Result<Value, String>;
+
+    /// How far along the build is, for the host's progress indicator.
+    ///
+    /// Worth having because the time is spent *inside* the host calls: every
+    /// `solid.extrude` blocks while the kernel computes it, and a 6×6×6 bin is
+    /// around half a minute of that. Reporting between stages is therefore
+    /// reporting real progress, not guessing at it.
+    fn progress(&mut self, _fraction: f32, _message: &str) {}
+
+    /// Whether the user has asked to stop. Checked between stages, which is
+    /// the only place the guest is running rather than blocked in the host.
+    fn cancelled(&mut self) -> bool {
+        false
+    }
 }
 
 /// A design parameter.
@@ -99,6 +113,20 @@ impl<'r, R: Runner> Design<'r, R> {
     /// grows past that is a defect, not a configuration problem.
     pub fn calls(&self) -> usize {
         self.calls
+    }
+
+    /// Mark the start of a stage of the build: report it, and give the user a
+    /// chance to have cancelled.
+    ///
+    /// `fraction` is roughly how much of the work is behind us. The weights are
+    /// not even, because the stages are not: the patterned ones cost with the
+    /// cell count and dominate a large grid.
+    pub fn stage(&mut self, fraction: f32, message: &str) -> Result<(), crate::BuildError> {
+        if self.runner.cancelled() {
+            return Err(crate::BuildError::Cancelled);
+        }
+        self.runner.progress(fraction, message);
+        Ok(())
     }
 
     pub fn cmd(&mut self, command: &str, args: Value) -> Result<Value, String> {
@@ -551,11 +579,24 @@ pub enum Body {
 #[derive(Default)]
 pub struct Recorder {
     pub calls: Vec<(String, Value)>,
+    /// Every `(fraction, message)` the builder reported, in order.
+    pub stages: Vec<(f32, String)>,
+    /// Report cancellation once this many stages have been reported.
+    pub cancel_after: Option<usize>,
     next_feature: u64,
     params: Vec<Existing>,
 }
 
 impl Runner for Recorder {
+    fn progress(&mut self, fraction: f32, message: &str) {
+        self.stages.push((fraction, message.to_owned()));
+    }
+
+    fn cancelled(&mut self) -> bool {
+        self.cancel_after
+            .is_some_and(|after| self.stages.len() >= after)
+    }
+
     fn run(&mut self, command: &str, args: Value) -> Result<Value, String> {
         if command == "parameters.list" {
             let rows: Vec<Value> = self
@@ -586,6 +627,15 @@ impl Runner for Recorder {
 }
 
 impl Recorder {
+    /// A recorder that reports cancellation once `stages` have been reported,
+    /// for testing that a build stops when the user asks it to.
+    pub fn cancelling_after(stages: usize) -> Self {
+        Recorder {
+            cancel_after: Some(stages),
+            ..Recorder::default()
+        }
+    }
+
     /// Give a parameter the value the host would have computed.
     ///
     /// There is no expression engine here, so an expression's value is `None`

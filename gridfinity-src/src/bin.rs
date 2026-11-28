@@ -157,8 +157,11 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildEr
     let at = scope::plan(&existing, Kind::Bin);
     d.enter(at.scope.clone());
 
+    d.stage(0.0, "working out the dimensions")?;
     d.shared_params(&existing, &shared())?;
     d.params(&parameters(b, &at))?;
+
+    d.stage(0.04, "the body")?;
 
     // The body prism first: the feet need something to fuse to.
     d.rrect(
@@ -176,6 +179,8 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildEr
         Op::New,
         Body::New,
     )?;
+
+    d.stage(0.08, "the feet")?;
 
     // One foot: chamfer, wall, flare. Each a 45 degree taper of a rounded
     // rectangle, which grows the corner radius 0.8 -> 1.6 -> 3.75 by itself.
@@ -233,6 +238,8 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildEr
         "{pitch}",
     )?;
 
+    d.stage(0.30, "the compartments")?;
+
     // The interior. The compartment's rounded corners ARE the inside fillet.
     d.rrect(
         "Compartment",
@@ -258,6 +265,8 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildEr
         "{div_y}",
         "{comp_py}",
     )?;
+
+    d.stage(0.48, "magnet and screw holes")?;
 
     // Base holes, as extrude-cuts over patterned sketches.
     let centres = |off: &str| -> Vec<(String, String)> {
@@ -309,6 +318,8 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildEr
         Body::Own,
     )?;
 
+    d.stage(0.62, "the scoop")?;
+
     // The scoop: a 45-degree-tangent arc filling the floor/front-wall corner,
     // swept across the compartment. A YZ profile, so its sketch x is world Y
     // and the sketch's own offset is a world X.
@@ -345,6 +356,8 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildEr
         "{comp_py}",
     )?;
 
+    d.stage(0.74, "the label shelf")?;
+
     // The label shelf: hung off the back wall with a 45 degree underside, which
     // is what lets it print without support.
     d.sketch_yz("Label shelf profile", "{x0} + {wall}")?;
@@ -375,6 +388,8 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildEr
         "{div_y}",
         "{comp_py}",
     )?;
+
+    d.stage(0.82, "the stacking lip")?;
 
     // The stacking lip: a slab refilling the top of the interior, with the
     // socket cut back out of it. A join rather than a cut, because a
@@ -449,6 +464,8 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildEr
         lip_cuts.push((feature, id));
     }
 
+    d.stage(0.95, "the switches")?;
+
     // Toggles. A row has to exist before any rule will be accepted. The row is
     // the design's rather than this object's, and asserting a name the table
     // already has just updates it, so a second object is harmless here.
@@ -515,6 +532,7 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildEr
     }
     d.suppress_now(&off)?;
 
+    d.stage(1.0, "done")?;
     d.view_fit()?;
     Ok((b.grid_x * b.grid_y, d.calls()))
 }

@@ -179,6 +179,11 @@ Where a design decision trades off, favour the several-objects-in-one-file case.
   devShell. Hence `flake.nix` + `.envrc` here; `nix develop` or direnv for
   `wasm-tools`. The flake locks to the fleet's exact nixpkgs rev.
 - `gh` is authenticated as `stuartforsyth`.
+- **`control.progress` and `control.cancelled` need no manifest capability** —
+  `command-plugin` imports `control` unconditionally. But `plugin test` shows
+  `log` output and **not** progress, so the CLI cannot tell you whether a
+  progress call is reaching the screen; `wasm-tools component wit` at least
+  confirms the import is in the component.
 - `config.activate` returns a `trace` listing every rule and whether it
   `matched` — the best debugging surface the configuration system has.
 - `min()` and friends work in parameter expressions — used to clamp the scoop

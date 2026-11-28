@@ -68,9 +68,11 @@ pub fn build<R: Runner>(runner: &mut R, b: &Baseplate) -> Result<(u32, usize), B
     let at = scope::plan(&existing, Kind::Baseplate);
     d.enter(at.scope.clone());
 
+    d.stage(0.0, "working out the dimensions")?;
     d.shared_params(&existing, &shared())?;
     d.params(&parameters(b, &at))?;
 
+    d.stage(0.05, "the plate")?;
     d.rrect(
         "Plate outline",
         "0*{pitch}",
@@ -79,6 +81,8 @@ pub fn build<R: Runner>(runner: &mut R, b: &Baseplate) -> Result<(u32, usize), B
         "{r}",
     )?;
     d.extrude("Plate", "Plate outline", "{h}", Taper::None, Op::New, Body::New)?;
+
+    d.stage(0.25, "the pocket profile")?;
 
     // One pocket: the bin's foot profile, inverted and cut away.
     for (sketch, feature, plane, inset, radius, dist, taper) in [
@@ -119,6 +123,7 @@ pub fn build<R: Runner>(runner: &mut R, b: &Baseplate) -> Result<(u32, usize), B
         d.extrude(feature, sketch, dist, taper, Op::Cut, Body::Own)?;
     }
 
+    d.stage(0.45, "stamping the pockets across the grid")?;
     d.grid(
         "Pocket grid",
         &["Pocket chamfer cut", "Pocket wall cut", "Pocket flare cut"],
@@ -128,6 +133,7 @@ pub fn build<R: Runner>(runner: &mut R, b: &Baseplate) -> Result<(u32, usize), B
         "{pitch}",
     )?;
 
+    d.stage(1.0, "done")?;
     d.view_fit()?;
     Ok((b.grid_x * b.grid_y, d.calls()))
 }
