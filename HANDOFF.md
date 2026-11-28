@@ -47,10 +47,10 @@ scripts/multi.py                 # several objects in one design, on the real en
 
 | | |
 |---|---|
-| `gridfinity.bin` | body, feet, compartments, magnet and screw holes, scoop, label shelf, stacking lip |
+| `gridfinity.bin` | body, feet, compartments, magnet and screw holes, printable slit, scoop, label shelf, stacking lip |
 | `gridfinity.baseplate` | slab at `42n` exactly, one pocket patterned across the grid |
 | several objects | a bin, a second bin and a baseplate in one design, each its own action, each placed clear of the last |
-| tests | 48 native, 12 plugin cases, 18 real-engine multi-object checks, clippy clean |
+| tests | 53 native, 13 plugin cases, 18 real-engine multi-object checks, clippy clean |
 | volumes | `volume.rs` computes what every variant should measure from the spec; all 10 measured cases agree below 1e-9 relative |
 | references | `bin-2x1x3.sc` 44/44 on the sweep, `baseplate-3x2.sc` 13/13 |
 | spec | every §7 conflict resolved **by measuring real models**, not by reading |
@@ -96,11 +96,42 @@ so the calls reach the host and do not trap. But `plugin test` surfaces `log`
 output and **not** progress, so *nothing has confirmed the app draws it.* Watch
 a 6×6×6 bin in the GUI to close that off.
 
+### ~~3a. The printable slit~~ — **DONE 2026-11-28**
+
+`base_holes` 3. Two extrude-cuts over patterned sketches between the magnet
+pocket's floor and the screw hole — the slot, then the square — which is
+Gridfinity's sequential bridging.
+
+**Its shape was measured, not transcribed.** The written sources give the
+0.2 mm layer height and nothing about the profiles. SolidCraft builds the same
+construction in `solid.hole`'s `bridge`, so that was sliced with a 0.04 mm
+`intersect` probe and read off: the slit is the screw hole **+ 0.02 mm**, and
+the slot is the **pocket circle clipped to that width**, so its ends follow the
+pocket wall rather than cutting straight across. Recovered to 1 part in 1e7 at
+four (pocket, hole) combinations and independent of the layer height; written up
+in `spec/DIMENSIONS.md` §4a. Rebuilt from those numbers as two lines and two
+arcs, the slot's area comes to the same 18.898911 mm² `bridge` produces, and the
+bin's measured volume matches `volume.rs` to 5e-11.
+
+**It costs time, and it costs it even when switched off.** A 6×6×6 bin went
+27.5 s → 39.3 s; the default 2×1×3 went 2.9 s → 3.5 s. The features have to be
+*created* whatever `base_holes` says — a rule cannot drive a feature that was
+never built, and leaving it out would make `base_holes` 3 silently do nothing
+later — and creating 1,152 patterned profiles is most of that. Switching it off
+as soon as it is built, rather than with everything else at the end, recovers
+about a third (43.7 s → 39.3 s) by keeping the scoop, shelf and lip booleans off
+a body full of slit voids. Rebuilds are then free: a 4×4×6 rebuilds in 11.0 s
+with the slit off against 17.3 s with it on.
+
+If that one-off cost ever matters more than switchability, the only real lever
+is to stop creating the features when they are not wanted — and that trades a
+silent wrong answer for speed, so it should not be taken quietly.
+
 ### 3. The remainders
 
 | | |
 |---|---|
-| printable slit (`base_holes` 3) | a slot and a square as two more extrude-cuts, below the magnet pocket. **Needs a term in `volume.rs`** or its test case will fail |
+| ~~printable slit (`base_holes` 3)~~ | **done.** See below |
 | thin lip | **not** the stacking construction with stages suppressed, as first thought: its max inset is 1.95 against the stacking lip's 2.95, so `lip_inset` would have to change with the style — a dimension driven by a toggle, which `drive_parameter` cannot do. It needs its **own three cuts**, sharing the slab and suppressed opposite the stacking five. **Needs a term in `volume.rs`** |
 | ~~scoop and shelf meeting each other~~ | **done.** The plugin now refuses it too, naming `div_y` and the two reaches, and `refuse-scoop-meets-shelf` covers it. A real clamp — shrinking both to fit — is still the nicer answer, but refusing is honest and `volume()` could not describe the overlap anyway |
 
@@ -112,10 +143,10 @@ Hands-on, assuming no new platform surprise:
 |---|---|
 | ~~multi-object designs~~ | ~~3–5 h~~ **done** |
 | ~~progress reporting~~ | ~~1 h~~ **done** |
-| printable slit | 1–2 h |
+| ~~printable slit~~ | ~~1–2 h~~ **done** |
 | thin lip | 2–3 h |
 | ~~scoop/shelf clamp~~ | ~~30 min~~ **done** |
-| | **3–5 h** |
+| | **2–3 h** |
 
 **Treat that as the floor.** This project has averaged roughly one platform
 surprise per task — Phase 0 ran well over its plan estimate, and even the

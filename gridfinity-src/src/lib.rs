@@ -293,9 +293,15 @@ mod tests {
             ..Bin::default()
         };
         let r = built(&plain);
+        // Two calls, not one: the slit is switched off the moment it is built,
+        // because every later boolean would otherwise run against a body
+        // carrying four slit voids per cell. Everything else goes at the end.
         let suppressed: Vec<&serde_json::Value> = r.args_for("timeline.suppress");
-        assert_eq!(suppressed.len(), 1);
-        let names = suppressed[0]["features"].as_array().unwrap();
+        assert_eq!(suppressed.len(), 2);
+        let names: Vec<&serde_json::Value> = suppressed
+            .iter()
+            .flat_map(|a| a["features"].as_array().expect("features"))
+            .collect();
         for wanted in [
             "Bin Magnet pocket cut",
             "Bin Screw hole cut",
@@ -303,22 +309,40 @@ mod tests {
             "Bin Scoop",
         ] {
             assert!(
-                names.iter().any(|n| n == wanted),
+                names.iter().any(|n| *n == wanted),
                 "{wanted} should start suppressed"
             );
+        }
+        for wanted in ["Bin Slit slot cut", "Bin Slit square cut"] {
+            assert!(names.iter().any(|n| *n == wanted), "{wanted} too");
         }
     }
 
     #[test]
     fn everything_on_suppresses_nothing() {
+        // `base_holes` 3 is everything: pockets, screw holes and the printable
+        // slit. At 2 the slit starts suppressed, which is the point of it.
         let full = Bin {
-            base_holes: 2,
+            base_holes: 3,
             stacking_lip: 1,
             scoop: true,
             label_shelf: true,
             ..Bin::default()
         };
         assert!(built(&full).args_for("timeline.suppress").is_empty());
+
+        let no_slit = Bin {
+            base_holes: 2,
+            ..full.clone()
+        };
+        let r = built(&no_slit);
+        let calls = r.args_for("timeline.suppress");
+        assert_eq!(calls.len(), 1, "only the slit should be off");
+        let suppressed = calls[0]["features"].clone();
+        let names = suppressed.as_array().expect("features");
+        for wanted in ["Bin Slit slot cut", "Bin Slit square cut"] {
+            assert!(names.iter().any(|n| n == wanted), "{wanted} should be off");
+        }
     }
 
     #[test]
@@ -579,7 +603,7 @@ mod tests {
                 let expr = a["expression"].as_str().unwrap();
                 for word in identifiers(expr) {
                     assert!(
-                        declared.contains(word.as_str()) || word == "min",
+                        declared.contains(word.as_str()),
                         "{} uses `{word}`, which no parameter declares",
                         a["name"]
                     );
@@ -588,25 +612,46 @@ mod tests {
         }
     }
 
-    /// Every bare identifier in an expression, ignoring numbers.
+    /// Every identifier in an expression that ought to be a parameter.
+    ///
+    /// Skips numbers, and skips a name followed by `(` — that is a function the
+    /// expression language provides, `min` or `sqrt`, not a parameter. Picking
+    /// those out by shape rather than by a list means a new one does not need
+    /// this test edited, and a parameter typed with a trailing `(` is not a
+    /// thing that can happen.
     fn identifiers(expr: &str) -> Vec<String> {
         let mut out = Vec::new();
         let mut word = String::new();
         for c in expr.chars() {
             if c.is_ascii_alphanumeric() || c == '_' {
                 word.push(c);
-            } else {
-                if !word.is_empty() && !word.starts_with(|c: char| c.is_ascii_digit()) {
-                    out.push(std::mem::take(&mut word));
-                } else {
-                    word.clear();
-                }
+                continue;
+            }
+            let taken = std::mem::take(&mut word);
+            let is_name = !taken.is_empty() && !taken.starts_with(|c: char| c.is_ascii_digit());
+            if is_name && c != '(' {
+                out.push(taken);
             }
         }
         if !word.is_empty() && !word.starts_with(|c: char| c.is_ascii_digit()) {
             out.push(word);
         }
         out
+    }
+
+    #[test]
+    fn the_identifier_scan_tells_parameters_from_functions() {
+        // The scan above is only worth having if it really separates the two.
+        assert_eq!(
+            identifiers("min(scoop_r, inner_top - floor_h)"),
+            vec!["scoop_r", "inner_top", "floor_h"]
+        );
+        assert_eq!(
+            identifiers("sqrt(mag_d*mag_d - slit_w*slit_w)/2"),
+            vec!["mag_d", "mag_d", "slit_w", "slit_w"]
+        );
+        assert_eq!(identifiers("42"), Vec::<String>::new());
+        assert_eq!(identifiers("grid_z*unit_h + 4.85"), vec!["grid_z", "unit_h"]);
     }
 
     #[test]
@@ -767,6 +812,101 @@ mod tests {
     }
 
     #[test]
+    fn the_printable_slit_is_the_shape_solidcraft_bridge_builds() {
+        // Its geometry is measured, not transcribed: the written sources give
+        // only the 0.2 mm layer height. SolidCraft builds the same thing in
+        // `solid.hole`'s `bridge`, so that was sliced and read off —
+        // spec/DIMENSIONS.md 4a. The volume this predicts matched the kernel
+        // to 5e-11 on a 2x1x3, which is in the cross-check table above.
+        let slit = Bin {
+            base_holes: 3,
+            ..Bin::default()
+        };
+        slit.validate().expect("the stock sizes are fine");
+
+        let r = built(&slit);
+        // Two more cuts, both extrude-cuts over a patterned sketch: a
+        // `solid.hole` would not follow the pattern.
+        let names: Vec<&str> = r
+            .args_for("solid.extrude")
+            .iter()
+            .map(|a| a["name"].as_str().unwrap())
+            .collect();
+        assert!(names.contains(&"Bin Slit slot cut"));
+        assert!(names.contains(&"Bin Slit square cut"));
+        assert!(!r.commands().contains(&"solid.hole"));
+
+        // The slot's ends are arcs of the pocket wall, so the sketch has arcs
+        // in it, and the whole mixed profile is patterned as one.
+        assert!(r.commands().contains(&"sketch.arc.center_point"));
+        let patterns = r.args_for("sketch.pattern.rectangular");
+        let slot_pattern = patterns
+            .iter()
+            .find(|a| {
+                a["entities"]
+                    .as_array()
+                    .is_some_and(|e| e.iter().any(|x| x.as_str().is_some_and(|s| s.starts_with('a'))))
+            })
+            .expect("the slot's pattern carries its arcs");
+        // Four holes per cell, four curves each.
+        assert_eq!(slot_pattern["entities"].as_array().unwrap().len(), 16);
+        assert_eq!(slot_pattern["count"], json!("bin_grid_x"));
+    }
+
+    #[test]
+    fn a_slit_that_will_not_fit_is_refused() {
+        // Two checks the dialog's own ranges cannot make, because each needs
+        // more than one field.
+        let narrow = Bin {
+            base_holes: 3,
+            magnet_d: 3.0,
+            ..Bin::default()
+        };
+        let (field, why) = narrow.validate().expect_err("no arc to follow");
+        assert_eq!(field, "magnet_d");
+        assert!(why.contains("too narrow"), "{why}");
+
+        // It does not bite without the slit asked for.
+        Bin { base_holes: 2, ..narrow.clone() }
+            .validate()
+            .expect("fine without the slit");
+
+        // And 4 is still not a value.
+        assert_eq!(
+            Bin { base_holes: 4, ..Bin::default() }
+                .validate()
+                .expect_err("no such option")
+                .0,
+            "base_holes"
+        );
+    }
+
+    #[test]
+    fn the_slit_always_fits_under_the_screw_hole() {
+        // Why `validate` has no check for it. The deepest pocket allowed is
+        // just under the foot, and the two bridging layers on top of that are
+        // still inside the screw hole, so the case cannot arise. If a constant
+        // moves, this fails rather than a bin shipping with a slit cut into
+        // open air.
+        let deepest = spec::foot_h();
+        let needed = deepest + 2.0 * spec::default::SLIT;
+        assert!(
+            needed < spec::default::SCREW_DEPTH,
+            "the slit no longer fits: {needed} against a {} mm screw hole",
+            spec::default::SCREW_DEPTH
+        );
+        // And the deepest pocket really is refused at the foot, which is the
+        // other half of the argument.
+        assert_eq!(
+            Bin { base_holes: 3, magnet_depth: deepest, ..Bin::default() }
+                .validate()
+                .expect_err("as deep as the foot")
+                .0,
+            "magnet_depth"
+        );
+    }
+
+    #[test]
     fn a_scoop_and_a_shelf_that_would_meet_are_refused() {
         // Both are swept across the compartment from opposite walls, so in a
         // shallow compartment they overlap — and the overlap is material
@@ -834,6 +974,8 @@ mod tests {
                                ..Bin::default() }, 13_840.133_038_538),
             ("no-lip", Bin { grid_x: 2, grid_y: 1, grid_z: 3, base_holes: 2,
                              stacking_lip: 0, ..Bin::default() }, 26_032.367_354_26),
+            ("slit", Bin { grid_x: 2, grid_y: 1, grid_z: 3, base_holes: 3,
+                           ..Bin::default() }, 27_480.250_837_435),
         ];
         let plates: &[(&str, Baseplate, f64)] = &[
             ("plate-1x1", Baseplate { grid_x: 1, grid_y: 1 }, 1_227.602_725_184),
@@ -894,3 +1036,4 @@ mod tests {
         );
     }
 }
+

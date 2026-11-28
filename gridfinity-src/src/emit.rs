@@ -397,6 +397,39 @@ impl<'r, R: Runner> Design<'r, R> {
         Ok(())
     }
 
+    /// Start a sketch on XY at `offset`, for a profile that `rrect` and
+    /// `circle_grid` cannot draw — the printable slit's slot, whose ends are
+    /// arcs of the magnet pocket.
+    pub fn sketch_xy(&mut self, name: &str, offset: &str) -> Result<(), String> {
+        let (name, offset) = (self.scope.feature(name), self.scope.ex(offset));
+        self.cmd(
+            "sketch.create",
+            json!({"plane": "XY", "offset": offset, "name": name}),
+        )?;
+        Ok(())
+    }
+
+    /// Copy everything in the open sketch across the grid.
+    ///
+    /// Patterning in the **sketch** is what keeps one extrude-cut covering the
+    /// whole grid, so the feature count never follows the cell count. It
+    /// handles a mixed profile: verified on the real kernel with eight lines
+    /// and eight arcs, which came out as six slots of exactly the right area.
+    pub fn sketch_grid(
+        &mut self,
+        entities: &[String],
+        count_x: &str,
+        spacing_x: &str,
+        count_y: &str,
+        spacing_y: &str,
+    ) -> Result<(), String> {
+        let args = json!({"entities": entities,
+                          "count": self.scope.ex(count_x), "spacing": self.scope.ex(spacing_x),
+                          "count2": self.scope.ex(count_y), "spacing2": self.scope.ex(spacing_y)});
+        self.cmd("sketch.pattern.rectangular", args)?;
+        Ok(())
+    }
+
     /// Start a sketch on YZ, whose x is world Y and whose y is world Z.
     /// Used for the profiles that are swept across a compartment rather than
     /// stamped on the grid: the scoop and the label shelf. `offset` is

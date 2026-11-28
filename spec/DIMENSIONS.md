@@ -82,6 +82,36 @@ in. How much is **choice**, not spec: it depends on the printer and the
 filament, which is why the plugin exposes the pocket's diameter and depth as
 parameters rather than offering a table of presets.
 
+### 4a. The printable slit, measured rather than transcribed
+
+The written sources give the bridging layer's **height** (0.2 mm) and nothing
+about the two layers' **shape**. SolidCraft implements the same construction
+itself — `solid.hole` takes `bridge: <length>`, documented as "two 3D-printing
+bridge layers this thick below its floor, a slot along X then a square" — so
+the shape was recovered by **measuring that**, on 2026-11-28 against 0.51.1.
+
+Method: a 20×20×10 block with a counterbored hole, `bridge` set, sliced with a
+0.04 mm `intersect` probe centred on each layer, and the void area read off as
+`(slab − material) / thickness`. Repeated over counterbore 6.5 and 8.0 mm and
+hole 3.0 and 4.0 mm, and over bridge 0.2 and 0.3 mm.
+
+| Quantity | Value | Conf | Source |
+|---|---|---|---|
+| Slit width, and the square's side | hole diameter **+ 0.02 mm** | **measured** | Recovered to 1 part in 1e7 at four (counterbore, hole) combinations. A 0.01 mm clearance each side |
+| Slot layer profile | the **counterbore circle clipped to that width** — its ends follow the pocket wall, not a straight chord | **measured** | Fitting a circle-clipped strip recovered the width as exactly `hole + 0.02` at every combination; a plain rectangle of the counterbore's diameter is 0.6 mm² too big |
+| Square layer profile | a square of that side | **measured** | `√area` came to `hole + 0.02` exactly, at both hole diameters |
+| Layer order, bottom → top | pocket, **slot**, **square**, screw hole | **measured** | Each layer one bridging height thick |
+| Dependence on the bridging height | **none** | **measured** | Both areas identical at 0.2 and 0.3 mm |
+
+Rebuilt independently from these numbers as two lines and two arcs patterned
+across the grid, the slot's area comes to 18.898911 mm² — the same value
+`solid.hole`'s own `bridge` produces, to every digit measured.
+
+**Open:** whether kennetek's printable slit is the same shape. It is the other
+implementation that names the feature, and its source is not vendored here, so
+this is one implementation's construction rather than an agreed spec. Treat the
+0.02 mm clearance as `choice` if a second source disagrees.
+
 ## 5. Baseplate pocket profile, bottom → top
 
 | Quantity | Value | Conf | Source |

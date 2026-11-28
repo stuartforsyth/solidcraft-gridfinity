@@ -192,6 +192,38 @@ pub fn comp_void(comp_w: f64, comp_d: f64, inside_r: f64) -> f64 {
     rrect(comp_w, comp_d, inside_r)
 }
 
+/// Area of a circle of radius `r` clipped to a strip of width `w` through its
+/// centre — the printable slit's slot layer, whose ends follow the magnet
+/// pocket's wall rather than cutting straight across.
+///
+/// ```text
+///     ∫_{-w/2}^{w/2} 2√(r² − y²) dy  =  2·[ a√(r² − a²) + r²·asin(a/r) ],  a = w/2
+/// ```
+///
+/// Measured against SolidCraft's own `solid.hole` `bridge`, which builds the
+/// same construction: `spec/DIMENSIONS.md` §4a.
+pub fn clipped_strip(r: f64, w: f64) -> f64 {
+    let a = w / 2.0;
+    if a >= r {
+        return PI * r * r;
+    }
+    2.0 * (a * (r * r - a * a).sqrt() + r * r * (a / r).asin())
+}
+
+/// What the printable slit removes at one hole, beyond the screw hole that
+/// already passes through both of its layers.
+///
+/// Two layers, each `slit` thick, between the magnet pocket's floor and the
+/// screw hole: the slot, then the square. Both are wider than the screw hole
+/// by `gap` in total, so each contributes its own area less the screw circle's.
+pub fn slit(magnet_d: f64, screw_d: f64, slit: f64, gap: f64) -> f64 {
+    let w = screw_d + gap;
+    let screw = PI * (screw_d / 2.0).powi(2);
+    let slot = clipped_strip(magnet_d / 2.0, w);
+    let square = w * w;
+    slit * ((slot - screw) + (square - screw))
+}
+
 /// A cylinder, for the base holes. They are extrude-cuts rather than
 /// `solid.hole` counterbores, so every void is a plain cylinder.
 pub fn cylinder(diameter: f64, depth: f64) -> f64 {
@@ -275,6 +307,41 @@ mod tests {
         // The brute-force sum is only good to a few decimals, hence the loose
         // bound: it is a check on the derivation, not on the precision.
         assert!((quick - slow).abs() < 1e-3, "{quick} against {slow}");
+    }
+
+    #[test]
+    fn the_slit_matches_what_solidcraft_bridge_builds() {
+        // Measured on 2026-11-28 against 0.51.1 by slicing a counterbored hole
+        // with a 0.04 mm probe; see spec/DIMENSIONS.md 4a. The slot's area at
+        // a 6.5 mm pocket and a 3 mm hole came to 18.898911 mm2, and a profile
+        // rebuilt independently as two lines and two arcs cut exactly that.
+        let slot = clipped_strip(6.5 / 2.0, 3.0 + 0.02);
+        assert!((slot - 18.898911).abs() < 1e-6, "{slot}");
+        // And at the other combinations probed.
+        for (cb, sd, want) in [
+            (6.5, 4.0, 24.352473),
+            (8.0, 3.0, 23.573237),
+            (8.0, 4.0, 30.750016),
+        ] {
+            let got = clipped_strip(cb / 2.0, sd + 0.02);
+            assert!((got - want).abs() < 1e-6, "cb {cb} sd {sd}: {got} not {want}");
+        }
+        // The square's side is that same width, so its area is the side
+        // squared — which is what the probe read at both hole diameters.
+        for (sd, want) in [(3.0_f64, 9.1204), (4.0, 16.1604)] {
+            let side = sd + 0.02;
+            assert!((side * side - want).abs() < 1e-9, "sd {sd}: {side}");
+        }
+
+        // A strip wider than the circle is the whole circle, not more.
+        assert!((clipped_strip(1.5, 99.0) - PI * 2.25).abs() < 1e-12);
+
+        // The whole slit removes a little under 3 mm3 at the stock sizes, and
+        // scales with the bridging height.
+        let one = slit(6.5, 3.0, 0.2, 0.02);
+        assert!((one - 2.776429).abs() < 1e-5, "{one}");
+        let thicker = slit(6.5, 3.0, 0.4, 0.02);
+        assert!((thicker - 2.0 * one).abs() < 1e-12);
     }
 
     #[test]

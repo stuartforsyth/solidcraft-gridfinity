@@ -3,7 +3,9 @@
   "name": "Gridfinity",
   "version": "0.2.1",
   "description": "Gridfinity bins as an editable parametric model: change the grid in the parameters table afterwards and the bin follows, feet and holes with it.",
-  "capabilities": ["commands@0.2"],
+  "capabilities": [
+    "commands@0.2"
+  ],
   "runtime": {
     "module": "gridfinity.wasm",
     "commands": [
@@ -35,76 +37,150 @@
           "x-solidcraft-sections": "collapsible",
           "properties": {
             "grid_x": {
-              "type": "integer", "title": "Width", "default": 2,
-              "minimum": 1, "maximum": 16, "unit": "u",
+              "type": "integer",
+              "title": "Width",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 16,
+              "unit": "u",
               "description": "Cells along X, 42 mm each. Editable afterwards in the parameters table.",
               "x-solidcraft-section": "Size"
             },
             "grid_y": {
-              "type": "integer", "title": "Depth", "default": 1,
-              "minimum": 1, "maximum": 16, "unit": "u",
+              "type": "integer",
+              "title": "Depth",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 16,
+              "unit": "u",
               "description": "Cells along Y, 42 mm each."
             },
             "grid_z": {
-              "type": "integer", "title": "Height", "default": 3,
-              "minimum": 2, "maximum": 30, "unit": "u",
+              "type": "integer",
+              "title": "Height",
+              "default": 3,
+              "minimum": 2,
+              "maximum": 30,
+              "unit": "u",
               "description": "Height units of 7 mm. The bin stands 4.85 mm taller than this, which is what makes it stack."
             },
             "div_x": {
-              "type": "integer", "title": "Compartments across", "default": 1,
-              "minimum": 1, "maximum": 12,
+              "type": "integer",
+              "title": "Compartments across",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 12,
               "x-solidcraft-section": "Inside"
             },
             "div_y": {
-              "type": "integer", "title": "Compartments deep", "default": 1,
-              "minimum": 1, "maximum": 12
+              "type": "integer",
+              "title": "Compartments deep",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 12
             },
             "wall": {
-              "type": "number", "title": "Wall thickness", "default": 1.2,
-              "minimum": 0.4, "maximum": 4, "unit": "mm"
+              "type": "number",
+              "title": "Wall thickness",
+              "default": 1.2,
+              "minimum": 0.4,
+              "maximum": 4,
+              "unit": "mm"
             },
             "stacking_lip": {
-              "type": "integer", "title": "Stacking lip", "default": 1,
+              "type": "integer",
+              "title": "Stacking lip",
+              "default": 1,
               "x-solidcraft-section": "Rim",
               "description": "The lip another bin's feet sit in. It does not make the bin taller: it is formed inside the same envelope.",
               "oneOf": [
-                {"const": 0, "title": "None"},
-                {"const": 1, "title": "Stacking"}
+                {
+                  "const": 0,
+                  "title": "None"
+                },
+                {
+                  "const": 1,
+                  "title": "Stacking"
+                }
               ]
             },
             "scoop": {
-              "type": "boolean", "title": "Scoop", "default": false,
+              "type": "boolean",
+              "title": "Scoop",
+              "default": false,
               "x-solidcraft-section": "Inside the compartments",
               "description": "A curved ramp at the front of each compartment, so small parts slide out."
             },
             "label_shelf": {
-              "type": "boolean", "title": "Label shelf", "default": false,
+              "type": "boolean",
+              "title": "Label shelf",
+              "default": false,
               "description": "A shelf along the back of each compartment with a 45 degree underside, so it prints without support."
             },
             "base_holes": {
-              "type": "integer", "title": "Base holes", "default": 2,
+              "type": "integer",
+              "title": "Base holes",
+              "default": 2,
               "x-solidcraft-section": "Base",
-              "description": "Switchable afterwards: the cuts are driven by a base_holes parameter.",
+              "description": "Switchable afterwards: the cuts are driven by a base_holes parameter. The printable slit adds two bridging layers so the screw hole prints over the magnet pocket without support.",
               "oneOf": [
-                {"const": 0, "title": "None"},
-                {"const": 1, "title": "Magnet pockets"},
-                {"const": 2, "title": "Magnet pockets and screw holes"}
+                {
+                  "const": 0,
+                  "title": "None"
+                },
+                {
+                  "const": 1,
+                  "title": "Magnet pockets"
+                },
+                {
+                  "const": 2,
+                  "title": "Magnet pockets and screw holes"
+                },
+                {
+                  "const": 3,
+                  "title": "Magnet pockets, screw holes and printable slit"
+                }
               ]
             },
             "magnet_d": {
-              "type": "number", "title": "Magnet pocket diameter", "default": 6.5,
-              "minimum": 3, "maximum": 8.5, "unit": "mm",
+              "type": "number",
+              "title": "Magnet pocket diameter",
+              "default": 6.5,
+              "minimum": 3,
+              "maximum": 8.5,
+              "unit": "mm",
               "description": "A press fit for a 6 mm magnet, so it depends on your printer and filament.",
-              "x-solidcraft-visible-when": {"field": "base_holes", "in": [1, 2]}
+              "x-solidcraft-visible-when": {
+                "field": "base_holes",
+                "in": [
+                  1,
+                  2
+                ]
+              }
             },
             "magnet_depth": {
-              "type": "number", "title": "Magnet pocket depth", "default": 2.4,
-              "minimum": 1, "maximum": 4, "unit": "mm",
-              "x-solidcraft-visible-when": {"field": "base_holes", "in": [1, 2]}
+              "type": "number",
+              "title": "Magnet pocket depth",
+              "default": 2.4,
+              "minimum": 1,
+              "maximum": 4,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "base_holes",
+                "in": [
+                  1,
+                  2
+                ]
+              }
             }
           }
         },
-        "slots": [{"kind": "menu", "name": "Bin"}]
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Bin"
+          }
+        ]
       },
       {
         "name": "baseplate",
@@ -115,20 +191,37 @@
           "x-solidcraft-field-order": "declared",
           "properties": {
             "grid_x": {
-              "type": "integer", "title": "Width", "default": 3,
-              "minimum": 1, "maximum": 16, "unit": "u",
+              "type": "integer",
+              "title": "Width",
+              "default": 3,
+              "minimum": 1,
+              "maximum": 16,
+              "unit": "u",
               "description": "Cells along X, 42 mm each. A baseplate is 42n exactly, with no clearance: the clearance lives in the bin."
             },
             "grid_y": {
-              "type": "integer", "title": "Depth", "default": 2,
-              "minimum": 1, "maximum": 16, "unit": "u",
+              "type": "integer",
+              "title": "Depth",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 16,
+              "unit": "u",
               "description": "Cells along Y, 42 mm each."
             }
           }
         },
-        "slots": [{"kind": "menu", "name": "Baseplate"}]
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Baseplate"
+          }
+        ]
       }
     ],
-    "limits": {"fuel": 1000000000, "memory_mib": 32, "deadline_ms": 30000}
+    "limits": {
+      "fuel": 1000000000,
+      "memory_mib": 32,
+      "deadline_ms": 30000
+    }
   }
 }

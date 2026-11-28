@@ -187,6 +187,15 @@ impl Bin {
                     spec::default::SCREW_DEPTH - self.magnet_depth,
                 );
         }
+        if self.base_holes >= 3 {
+            v -= holes
+                * volume::slit(
+                    self.magnet_d,
+                    spec::default::SCREW_D,
+                    spec::default::SLIT,
+                    spec::default::SLIT_GAP,
+                );
+        }
         v
     }
 
@@ -205,8 +214,11 @@ impl Bin {
         if !(0.4..=4.0).contains(&self.wall) {
             return Err(bad("wall", "0.4 to 4 mm"));
         }
-        if self.base_holes > 2 {
-            return Err(bad("base_holes", "0 none, 1 magnet, or 2 magnet and screw"));
+        if self.base_holes > 3 {
+            return Err(bad(
+                "base_holes",
+                "0 none, 1 magnet, 2 magnet and screw, or 3 with the printable slit",
+            ));
         }
         if self.stacking_lip > 1 {
             return Err(bad(
@@ -264,6 +276,28 @@ impl Bin {
             if self.magnet_depth >= spec::foot_h() {
                 return Err(bad("magnet_depth", "deeper than the 4.75 mm foot"));
             }
+        }
+        if self.base_holes >= 3 {
+            // The slot's ends are arcs of the pocket wall, so a pocket no wider
+            // than the slit has no arc to follow and the profile degenerates.
+            let slit_w = spec::default::SCREW_D + spec::default::SLIT_GAP;
+            if self.magnet_d <= slit_w {
+                return Err(bad(
+                    "magnet_d",
+                    format!(
+                        "too narrow for the printable slit, which is {slit_w} mm across; \
+                         widen the pocket or use base_holes 2"
+                    ),
+                ));
+            }
+            // No check that the two bridging layers fit between the pocket's
+            // floor and the end of the screw hole: they always do, and a guard
+            // that cannot fire is worse than none because it reads as though
+            // the case were possible. The pocket is already refused at the
+            // 4.75 mm foot, and 4.75 + 2 x 0.2 is still inside the 6 mm screw
+            // hole. `the_slit_always_fits_under_the_screw_hole` holds the
+            // arithmetic to that, so changing a constant fails there instead of
+            // shipping a bin with a slit hanging in open air.
         }
         Ok(())
     }

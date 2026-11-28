@@ -71,6 +71,11 @@ pub mod default {
     pub const SCREW_D: f64 = 3.0;
     pub const SCREW_DEPTH: f64 = 6.0;
     pub const SLIT: f64 = 0.2;
+    /// How much wider the slit and its square are than the screw hole, in
+    /// total — 0.01 mm each side. **Measured** from SolidCraft's own
+    /// `solid.hole` `bridge`, which builds the same construction; see
+    /// `spec/DIMENSIONS.md` §4a for the method. Not in any written source.
+    pub const SLIT_GAP: f64 = 0.02;
     pub const SCOOP_R: f64 = 21.0;
     pub const SHELF_W: f64 = 12.0;
     pub const SHELF_T: f64 = 1.2;

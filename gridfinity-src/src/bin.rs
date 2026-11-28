@@ -102,6 +102,16 @@ fn parameters(b: &Bin, at: &Plan) -> Vec<Param> {
         p("screw_d", n(spec::default::SCREW_D), MM, "M3 screw hole."),
         p("screw_depth", n(spec::default::SCREW_DEPTH), MM,
           "Screw hole depth, measured from the bottom face."),
+        p("slit", n(spec::default::SLIT), MM,
+          "Sequential-bridging layer height: two layers this thick let the screw hole print over the magnet pocket without support. One layer of your slicer's height is the usual value."),
+        p("slit_gap", n(spec::default::SLIT_GAP), MM,
+          "How much wider the slit is than the screw hole, in total. MEASURED from SolidCraft's own bridge construction, not from any written source: 0.01 mm each side. DIMENSIONS.md 4a."),
+        p("slit_w", "{screw_d} + {slit_gap}", MM,
+          "DERIVED. The slot's width and the square's side. Do not edit."),
+        p("slit_xe", "sqrt({mag_d}*{mag_d} - {slit_w}*{slit_w})/2", MM,
+          "DERIVED. Where the slot's straight sides meet the pocket wall, so its ends follow that wall rather than cutting straight across. Do not edit."),
+        p("slit_z", "{mag_depth}", MM,
+          "DERIVED. The slot layer starts at the magnet pocket's floor. Do not edit."),
 
         // The stacking lip. Its socket IS the foot profile, because the socket
         // is what the next bin's foot drops into, so almost nothing here is a
@@ -318,7 +328,111 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildEr
         Body::Own,
     )?;
 
-    d.stage(0.62, "the scoop")?;
+    d.stage(0.56, "the printable slit")?;
+
+    // The printable slit: two bridging layers between the magnet pocket's floor
+    // and the screw hole, so the step from pocket to hole prints without
+    // support. The slot first, then a square, which is Gridfinity's sequential
+    // bridging — and the shape SolidCraft's own `solid.hole` `bridge` builds,
+    // measured rather than guessed (DIMENSIONS.md 4a).
+    //
+    // Both are extrude-cuts over a patterned sketch, like the holes: a
+    // `solid.hole` would not follow the pattern.
+    let slit_centres = centres("{mag_offset}");
+
+    // The slot: two straight sides a slit-width apart, closed at each end by an
+    // arc of the pocket wall.
+    d.sketch_xy("Slit slots", "{slit_z}")?;
+    let mut slot_ids: Vec<String> = Vec::new();
+    for (i, (cx, cy)) in slit_centres.iter().enumerate() {
+        let (lo_y, hi_y) = (
+            format!("({cy}) - {{slit_w}}/2"),
+            format!("({cy}) + {{slit_w}}/2"),
+        );
+        let (lo_x, hi_x) = (
+            format!("({cx}) - {{slit_xe}}"),
+            format!("({cx}) + {{slit_xe}}"),
+        );
+        // Counter-clockwise: the near side, the far arc, the far side, the near
+        // arc. `sketch.arc.center_point` goes counter-clockwise from start.
+        let (bottom, top) = (format!("l{}", 2 * i + 1), format!("l{}", 2 * i + 2));
+        d.line(
+            json!([[&lo_x, &lo_y], [&hi_x, &lo_y]]),
+            false,
+            Some(json!([&bottom])),
+        )?;
+        d.arc(
+            json!([cx, cy]),
+            json!([&hi_x, &lo_y]),
+            json!([&hi_x, &hi_y]),
+        )?;
+        d.line(
+            json!([[&hi_x, &hi_y], [&lo_x, &hi_y]]),
+            false,
+            Some(json!([&top])),
+        )?;
+        d.arc(
+            json!([cx, cy]),
+            json!([&lo_x, &hi_y]),
+            json!([&lo_x, &lo_y]),
+        )?;
+        slot_ids.extend([bottom, top, format!("a{}", 2 * i + 1), format!("a{}", 2 * i + 2)]);
+    }
+    d.sketch_grid(&slot_ids, "{grid_x}", "{pitch}", "{grid_y}", "{pitch}")?;
+    d.finish_sketch()?;
+    let slit_slot = d.extrude(
+        "Slit slot cut",
+        "Slit slots",
+        "{slit}",
+        Taper::None,
+        Op::Cut,
+        Body::Own,
+    )?;
+
+    // The square above it, which bridges across the slot.
+    d.sketch_xy("Slit squares", "{slit_z} + {slit}")?;
+    let mut square_ids: Vec<String> = Vec::new();
+    for (i, (cx, cy)) in slit_centres.iter().enumerate() {
+        let lo_x = format!("({cx}) - {{slit_w}}/2");
+        let hi_x = format!("({cx}) + {{slit_w}}/2");
+        let lo_y = format!("({cy}) - {{slit_w}}/2");
+        let hi_y = format!("({cy}) + {{slit_w}}/2");
+        let ids: Vec<String> = (1..=4).map(|k| format!("l{}", 4 * i + k)).collect();
+        d.line(
+            json!([
+                [&lo_x, &lo_y],
+                [&hi_x, &lo_y],
+                [&hi_x, &hi_y],
+                [&lo_x, &hi_y]
+            ]),
+            true,
+            Some(json!(ids)),
+        )?;
+        square_ids.extend(ids);
+    }
+    d.sketch_grid(&square_ids, "{grid_x}", "{pitch}", "{grid_y}", "{pitch}")?;
+    d.finish_sketch()?;
+    let slit_square = d.extrude(
+        "Slit square cut",
+        "Slit squares",
+        "{slit}",
+        Taper::None,
+        Op::Cut,
+        Body::Own,
+    )?;
+
+    // Switch the slit off *now* rather than with everything else at the end.
+    // The features have to exist either way -- a rule cannot drive a feature
+    // that was never created, and leaving it out would make `base_holes` 3
+    // silently do nothing later. But every feature after this one takes a
+    // boolean against the body, and against a body carrying four slit voids
+    // per cell those booleans cost real time: on a 6x6x6 bin, suppressing here
+    // rather than at the end is worth about a third of the whole build.
+    if b.base_holes < 3 {
+        d.suppress_now(&["Slit slot cut", "Slit square cut"])?;
+    }
+
+    d.stage(0.66, "the scoop")?;
 
     // The scoop: a 45-degree-tangent arc filling the floor/front-wall corner,
     // swept across the compartment. A YZ profile, so its sketch x is world Y
@@ -485,6 +599,16 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildEr
         &[("screw", screw, "Screw hole cut")],
     ));
     toggles.extend(switched_by(
+        "base_holes",
+        "lt",
+        "ge",
+        "3",
+        &[
+            ("slitslot", slit_slot, "Slit slot cut"),
+            ("slitsquare", slit_square, "Slit square cut"),
+        ],
+    ));
+    toggles.extend(switched_by(
         "scoop",
         "eq",
         "ne",
@@ -520,6 +644,7 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildEr
     if b.base_holes < 2 {
         off.push("Screw hole cut");
     }
+    // The slit is already suppressed above, as soon as it was built.
     if !b.scoop {
         off.extend(["Scoop", "Scoop grid"]);
     }

@@ -66,6 +66,13 @@ Where a design decision trades off, favour the several-objects-in-one-file case.
   `X ne <off>` → suppress false. A single rule leaves the feature stuck
   suppressed forever. Rules also need a `config.column` + `config.row` to exist
   first, or they are refused ("rules require at least one configuration row").
+- **Optional geometry is built whether or not it is wanted, so it has to be
+  worth its build time.** A rule cannot drive a feature that was never created,
+  so leaving one out would make its option silently do nothing. The printable
+  slit is the first case where that bites: it costs a 6×6×6 bin 11.8 s even
+  switched off. **Suppress an expensive optional feature the moment it is
+  built**, not with everything else at the end — the features after it take
+  booleans against the body, and that recovered a third of the slit's cost.
 - **Anything whose count varies with a parameter is cut with `solid.extrude`,
   never drilled with `solid.hole`.** `solid.hole` taking a `sketch` captures
   that sketch's points **when the feature is created** and never picks up ones a
