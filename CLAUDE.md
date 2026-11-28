@@ -227,6 +227,16 @@ Where a design decision trades off, favour the several-objects-in-one-file case.
   copy directly. Worth re-registering with `--allow-path /data/code/CAD` one
   day; it needs an MCP reconnect, so not mid-session.
 
+## Before trusting a dialog change
+
+**`plugin check` does not check the dialog, and neither does `plugin test`.**
+An input schema the host cannot draw leaves Run greyed out under "This entry
+needs to be run from the agent or CLI", and every CLI and MCP path still works,
+because they pass parameters directly and open no dialog. That hid a dead
+dialog through every version until 0.3.1 — the cause was `"unit": "u"`, and
+`u` is not a unit. The `manifest` test module checks the shipped `plugin.json`
+the way the dialog does; add to it rather than relying on `plugin check`.
+
 ## The ceiling to watch
 
 **A bin build is 220 host calls against a hard limit of 256.** The manifest

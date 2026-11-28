@@ -4,6 +4,25 @@ Versions are the plugin's, as `plugin.json` reports them. Installing a new one
 replaces the old: the content hash changes on every rebuild, so SolidCraft
 treats it as a different package.
 
+## 0.3.1 — 2026-11-28
+
+**The dialog never worked, in any version.** Clicking **Bin** or **Baseplate**
+opened an empty dialog with Run greyed out and the note *"This entry needs to
+be run from the agent or CLI."*
+
+`grid_x`, `grid_y` and `grid_z` declared `"unit": "u"`, meaning cells — and `u`
+is not a unit SolidCraft knows. An input schema the host cannot draw leaves Run
+off under exactly that note, so both commands were unusable from the app. The
+fields now say "Width (cells)" and so on instead.
+
+`solidcraft-cli plugin check` reported "no problems" throughout, and so did
+every test: 15 plugin cases drive the entries directly and never open a dialog.
+Two tests now read the shipped manifest and check it the way the dialog does.
+
+Also fixed, introduced in 0.3.0: choosing the printable slit hid the magnet
+pocket's own fields, because the pocket fields were shown only for base-holes 1
+and 2 while the slit is 3.
+
 ## 0.3.0 — 2026-11-28
 
 Built against SolidCraft **0.51.1** (commit `6ee89ced`). The 0.49.1 → 0.51.1

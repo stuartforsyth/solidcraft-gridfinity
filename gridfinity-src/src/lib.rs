@@ -131,6 +131,133 @@ mod guest {
     export!(Gridfinity);
 }
 
+/// The shipped manifest, so the tests can check the dialog the host draws from
+/// it. Compiled in rather than read at run time: a test that silently skipped
+/// when the file moved would be worse than no test.
+#[cfg(test)]
+const MANIFEST: &str = include_str!("../../gridfinity/plugin.json");
+
+#[cfg(test)]
+mod manifest {
+    use super::MANIFEST;
+    use serde_json::Value;
+
+    /// Every unit SolidCraft knows, from the host's own refusal message:
+    /// `unknown unit \`u\` (mm, cm, m, um, µm, in, …)`.
+    const UNITS: &[&str] = &[
+        "mm", "cm", "m", "um", "µm", "in", "inch", "ft", "yd", "km", "mil", "nm", "deg", "rad",
+        "g", "kg", "lb", "ml", "mm³", "cm³", "m³", "in³", "ft³", "mm²", "cm²", "m²", "in²", "ft²",
+    ];
+
+    fn entries() -> Vec<Value> {
+        let m: Value = serde_json::from_str(MANIFEST).expect("the manifest is JSON");
+        m["runtime"]["entries"].as_array().expect("entries").clone()
+    }
+
+    #[test]
+    fn every_unit_is_one_the_host_knows() {
+        // **This is why the dialog never worked.** `grid_x`, `grid_y` and
+        // `grid_z` declared `"unit": "u"` for "cells", and `u` is not a unit.
+        // An input schema the host cannot draw leaves Run switched off under
+        // the note "This entry needs to be run from the agent or CLI", so both
+        // commands opened an empty dialog and could not be used at all.
+        //
+        // `solidcraft-cli plugin check` does **not** catch it: it reported "no
+        // problems" throughout. The only way to see it was to open the dialog.
+        for e in entries() {
+            let name = e["name"].as_str().unwrap_or("?");
+            for (field, schema) in e["input_schema"]["properties"]
+                .as_object()
+                .expect("properties")
+            {
+                let Some(unit) = schema["unit"].as_str() else {
+                    continue;
+                };
+                assert!(
+                    UNITS.contains(&unit),
+                    "{name}.{field} declares unit `{unit}`, which the host does not know, \
+                     so the whole dialog refuses to draw"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_condition_names_a_value_its_controller_can_take() {
+        // The other way to break the dialog: a `visible-when` naming a value
+        // outside the controller's `oneOf` is rejected when the plugin loads.
+        // It also catches the subtler mistake, which this had: `base_holes`
+        // grew a third option for the printable slit while the magnet pocket
+        // fields stayed visible only for 1 and 2 — so choosing the slit, which
+        // needs the pocket, hid the pocket's own fields.
+        for e in entries() {
+            let name = e["name"].as_str().unwrap_or("?");
+            let props = e["input_schema"]["properties"]
+                .as_object()
+                .expect("properties");
+            for (field, schema) in props {
+                let Some(when) = schema.get("x-solidcraft-visible-when") else {
+                    continue;
+                };
+                let controller = when["field"].as_str().expect("a controller");
+                let target = props
+                    .get(controller)
+                    .unwrap_or_else(|| panic!("{name}.{field} names missing {controller}"));
+                let Some(options) = target["oneOf"].as_array() else {
+                    continue;
+                };
+                let allowed: Vec<&Value> = options.iter().map(|o| &o["const"]).collect();
+                let wanted: Vec<&Value> = when["in"]
+                    .as_array()
+                    .map(|a| a.iter().collect())
+                    .unwrap_or_else(|| vec![&when["eq"]]);
+                for v in &wanted {
+                    assert!(
+                        allowed.contains(v),
+                        "{name}.{field} is shown for {controller} = {v}, which is not \
+                         one of its options"
+                    );
+                }
+                // Every option the pocket is needed for must show its fields.
+                if controller == "base_holes" && field.starts_with("magnet") {
+                    for v in &allowed {
+                        let n = v.as_u64().unwrap_or(0);
+                        assert_eq!(
+                            n >= 1,
+                            wanted.contains(v),
+                            "{name}.{field} visibility disagrees with base_holes = {n}: \
+                             every option from 1 up uses the magnet pocket"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_manifest_matches_the_entries_the_crate_builds() {
+        // A manifest field the builder does not read, or an entry name that
+        // does not exist, would both pass `plugin check`.
+        let all = entries();
+        let names: Vec<&str> = all
+            .iter()
+            .map(|e| e["name"].as_str().expect("a name"))
+            .collect();
+        assert_eq!(names, vec!["bin", "baseplate"]);
+        for e in entries() {
+            let name = e["name"].as_str().unwrap();
+            let params: serde_json::Map<String, Value> = e["input_schema"]["properties"]
+                .as_object()
+                .expect("properties")
+                .iter()
+                .map(|(k, v)| (k.clone(), v["default"].clone()))
+                .collect();
+            crate::check(name, &Value::Object(params))
+                .unwrap_or_else(|(f, why)| panic!("{name} defaults are refused: {f}: {why}"));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

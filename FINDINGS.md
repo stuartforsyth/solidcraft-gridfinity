@@ -10,6 +10,34 @@ finding below still holds.
 
 ---
 
+## 0. `plugin check` does not check the dialog
+
+The one that cost the most for the least reason. `grid_x` declared
+`"unit": "u"` for "cells", `u` is not a unit SolidCraft knows, and **an input
+schema the host cannot draw leaves the dialog's Run button off** under the note
+*"This entry needs to be run from the agent or CLI."* Both commands were
+unusable from the app, in every version, until 2026-11-28.
+
+Nothing caught it:
+
+- `solidcraft-cli plugin check` said "no problems" throughout;
+- `plugin test` passed every case, because cases call the entry with explicit
+  parameters and never open a dialog;
+- so did MCP and the CLI, for the same reason.
+
+The host is strict about the schema only when it draws it. `plugin.run` and the
+tool call both accept the same manifest happily.
+
+**So test the manifest as data.** `gridfinity-src/src/lib.rs`'s `manifest`
+module reads the shipped `plugin.json` with `include_str!` and checks every
+`unit` against the host's list and every `x-solidcraft-visible-when` against its
+controller's options. Both checks were confirmed by reintroducing the bugs.
+
+The host's own refusal message is the authoritative unit list — `parameters.add`
+with a bad unit answers `unknown unit \`u\` (mm, cm, m, um, µm, in, inch, ft,
+yd, km, mil, nm, deg, rad, g, kg, lb, ml, mm³, cm³, m³, in³, ft³, mm², cm², m²,
+in², ft² or none)`.
+
 ## 1. The configuration system describes transitions, never current state
 
 Four separate traps, all the same shape. Configuration rules say *what happens

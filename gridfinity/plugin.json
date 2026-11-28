@@ -1,7 +1,7 @@
 {
   "id": "gridfinity",
   "name": "Gridfinity",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Gridfinity bins and baseplates as an editable parametric model: change the grid in the parameters table afterwards and the object follows, feet and holes with it. Several objects can share one design.",
   "capabilities": [
     "commands@0.2"
@@ -38,30 +38,27 @@
           "properties": {
             "grid_x": {
               "type": "integer",
-              "title": "Width",
+              "title": "Width (cells)",
               "default": 2,
               "minimum": 1,
               "maximum": 16,
-              "unit": "u",
               "description": "Cells along X, 42 mm each. Editable afterwards in the parameters table.",
               "x-solidcraft-section": "Size"
             },
             "grid_y": {
               "type": "integer",
-              "title": "Depth",
+              "title": "Depth (cells)",
               "default": 1,
               "minimum": 1,
               "maximum": 16,
-              "unit": "u",
               "description": "Cells along Y, 42 mm each."
             },
             "grid_z": {
               "type": "integer",
-              "title": "Height",
+              "title": "Height (units)",
               "default": 3,
               "minimum": 2,
               "maximum": 30,
-              "unit": "u",
               "description": "Height units of 7 mm. The bin stands 4.85 mm taller than this, which is what makes it stack."
             },
             "div_x": {
@@ -158,7 +155,8 @@
                 "field": "base_holes",
                 "in": [
                   1,
-                  2
+                  2,
+                  3
                 ]
               }
             },
@@ -173,7 +171,8 @@
                 "field": "base_holes",
                 "in": [
                   1,
-                  2
+                  2,
+                  3
                 ]
               }
             }
@@ -196,20 +195,18 @@
           "properties": {
             "grid_x": {
               "type": "integer",
-              "title": "Width",
+              "title": "Width (cells)",
               "default": 3,
               "minimum": 1,
               "maximum": 16,
-              "unit": "u",
               "description": "Cells along X, 42 mm each. A baseplate is 42n exactly, with no clearance: the clearance lives in the bin."
             },
             "grid_y": {
               "type": "integer",
-              "title": "Depth",
+              "title": "Depth (cells)",
               "default": 2,
               "minimum": 1,
               "maximum": 16,
-              "unit": "u",
               "description": "Cells along Y, 42 mm each."
             }
           }
