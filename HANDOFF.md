@@ -278,15 +278,19 @@ Pockets are 4 per cell, exactly nominal diameter, cut down from the cell floor
 to exactly the magnet height. §5a has it all. Phase 3's magnet variant is
 unblocked.
 
-**But the same measurements opened a worse one. §7.6: the magnet centre offset
-is 13 or 13.5?** the written source says 13, the measured plates say 13.500, and **a bin's
-magnets must line up with its baseplate's**. It is one source each, so it is a
-conflict rather than a correction — and unlike the rest of §7 it is **already
-compiled in**, as a bare `13.0` in `params.rs`.
+**§7.6, the magnet centre — opened and closed the same day. It is 13.000.**
+gridfinitygenerator's plates said 13.5 against this project's shipped 13, which
+would have mis-aligned every bin from its baseplate by half a millimetre.
+Perplexing Labs — kennetek's lineage, independent of both — measures
+**(±13.000, ±13.000) on a bin *and* on its baseplate**. Two sources against one;
+`spec.rs` was right and nothing changed.
 
-**One file closes it: any bin with magnet holes.** `reference/bins/` is still
-empty; its README has the list. Until then `spec.rs` stays at 13, because
-swapping one single-sourced number for another is not progress.
+Worth keeping as a method note: the rule "do not swap a shipped single-sourced
+number for a different single-sourced number" is what stopped this becoming a
+regression. One more file settled it instead.
+
+**gridfinitygenerator.com is therefore the outlier**, so read §5a's other
+findings as that generator's choices rather than the ecosystem's.
 
 **The Skådis T-clip's licence is still unread** (`reference/skadis/SOURCE.md`).
 This repo is public and `reference/skadis/` is gitignored for that reason.

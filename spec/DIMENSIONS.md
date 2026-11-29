@@ -25,7 +25,7 @@ Legend for **Conf**:
 |---|---|---|---|
 | Grid pitch X, Y | 42 mm | **agreed + measured** | the written source `X_GRID_SIZE`/`Y_GRID_SIZE`; a 2×2 plate measured 84.000 |
 | Height unit | 7 mm | **agreed + measured** | the written source `HEIGHT_UNIT_VALUE`; kennetek; `height(6) − height(3)` measured 21.000 |
-| Bin clearance in its cell | 0.25/side = 0.5 total (written); **0.31/side = 0.62 measured** | choice | Both written sources say 0.5; the measured generator uses 0.62. A fit allowance, so a parameter |
+| Bin clearance in its cell | **0.5 total**, measured; gridfinitygenerator uses 0.62 | choice | Perplexing Labs bins measure **41.500** and gridfinitygenerator's **41.380**. Both written sources say 0.5, so 0.5 is agreed + measured and `spec.rs` ships it. A fit allowance, so still a parameter |
 | Bin outer size | `42n − clearance`, **clearance applied once per bin, not per cell** | **measured** | 1×1 → 41.380, 2×1 → **83.380** = 2×42 − 0.62. Confirms `body_x = grid_x*pitch − clearance` |
 | Baseplate outer size | `42n` mm exactly (no clearance) | **measured** | A 2×2 plate measured 84.000 × 84.000 |
 
@@ -66,7 +66,7 @@ Bottom rectangle of one cell: 41.5 − 2 × (0.8 + 2.15) = **35.6 mm sq, r 0.8**
 
 | Quantity | Value | Conf | Source |
 |---|---|---|---|
-| Magnet centre offset from cell centre | 13 **or 13.5** mm in X and Y | **conflict** | **§7.6.** the written source: 21 − `MAGNET_HOLE_DISTANCE_FROM_EDGE` (8) = 13. A measured baseplate gives **13.500** (21 − 7.5). `spec.rs` ships 13 |
+| Magnet centre offset from cell centre | **13 mm** in X **and** Y | **agreed + measured** | **§7.6 resolved.** the written source written; Perplexing Labs measured at **13.000** on a bin *and* its baseplate. gridfinitygenerator's 13.5 is the outlier |
 | Magnet nominal size | 6 × 2 mm | single | the written source's documentation calls this the ecosystem standard |
 | Magnet **pocket** diameter | 6.2 mm | choice | the written source `MAGNET_HOLE_DIAMETER`. A press fit, so printer- and filament-dependent — a parameter, not a constant. See §7.3 |
 | Magnet pocket depth | 2.4 mm | **agreed** | the written source `MAGNET_HOLE_DEPTH`; kennetek ships the same default. §7.3 |
@@ -360,7 +360,26 @@ redundant. Confirm, then write it down once.
 
 ---
 
-### 7.6 Where is a magnet's centre — 13 or 13.5? — ⚠ **OPEN, and it ships today**
+### 7.6 Where is a magnet's centre — 13 or 13.5? — ✅ **RESOLVED 2026-11-29: 13.000**
+
+Perplexing Labs (kennetek's lineage, independent of both prior sources) puts
+magnet centres at **exactly (±13.000, ±13.000)** — measured on a 1×1×3 bin
+**and** on a 1×1 magnet baseplate, which is the mating condition that actually
+matters. Pocket circles land on the same four centres in both.
+
+| Source | Offset | Kind |
+|---|---|---|
+| the written source | 13 | written |
+| **Perplexing Labs / kennetek** | **13.000** | **measured, bin + plate** |
+| gridfinitygenerator.com (§5a) | 13.500 | measured, plate only |
+
+Two independent sources against one. **`spec.rs` keeps its 13.0 and nothing
+changes** — which is the whole reason it was left alone when one measured plate
+disagreed with it. gridfinitygenerator.com is the outlier, so §5a's other
+findings should be read as that generator's choices rather than as the
+ecosystem's.
+
+<details><summary>The original question</summary>
 
 | Source | Offset from cell centre | From the cell edge |
 |---|---|---|
@@ -395,6 +414,38 @@ magnet pocket that would break out of the foot.
 
 **Do not change `spec.rs` until then.** Swapping a shipped single-sourced number
 for a different single-sourced number is not progress.
+
+</details>
+
+## 7a. Perplexing Labs / kennetek, measured 2026-11-29
+
+Five meshes in `reference/bins/`, generated on the
+[Perplexing Labs](https://gridfinity.perplexinglabs.com/) *Extended* front end
+over kennetek's `gridfinity-rebuilt-openscad`. **An independent lineage from
+both prior sources**, which is why they were asked for.
+
+| Quantity | Measured | Against |
+|---|---|---|
+| **Magnet centre** | **(±13.000, ±13.000)**, bin **and** plate | §7.6 — resolves it |
+| Bin outer, 1×1 | **41.500** | clearance **0.5**, not gridfinitygenerator's 0.62 |
+| Foot profile | 0 / 0.8 / 2.6 / 4.75 | §2's 0.8 / 1.8 / 2.15 ✅ a fourth time |
+| Height per unit | 45.740 − 24.740 = **21.000** | 7 mm/unit ✅ |
+| Screw hole | Ø3.001, top at **z = 6.000** | §4's Ø3 and 6 mm depth ✅ |
+| Magnet pocket | Ø6.000 | see below |
+
+### ⚠ Two things this set does **not** confirm, flagged rather than smoothed over
+
+- **Total height is `7n + 3.74`, not `7n + 4.85`.** 24.740 at 3 units and
+  45.740 at 6. §7.4 settled `7n + 4.85` on gridfinitygenerator models and this
+  project ships it. The per-unit 7.000 and the 4.75 foot both agree, so the
+  disagreement is in what sits above — very likely kennetek's `gridz_define`
+  height convention (units / internal mm / external mm), which §7.4 itself
+  noted. **Unresolved. Do not treat §7.4 as re-confirmed.**
+- **The magnet pocket measures Ø6.000, not the 6.5 default** reported for this
+  generator, with a floor near 2.1 rather than 2.4. Either the settings were not
+  the defaults or the field means something other than the pocket. §7.3 is
+  unaffected — it concluded there is no single right value — but do not cite
+  these two numbers.
 
 ## 8. Lids — **measured 2026-11-29, nothing new to the spec**
 
