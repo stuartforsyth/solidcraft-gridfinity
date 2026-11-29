@@ -66,7 +66,7 @@ Bottom rectangle of one cell: 41.5 − 2 × (0.8 + 2.15) = **35.6 mm sq, r 0.8**
 
 | Quantity | Value | Conf | Source |
 |---|---|---|---|
-| Magnet centre offset from cell centre | 13 mm in X **and** Y | single | the written source: 21 − `MAGNET_HOLE_DISTANCE_FROM_EDGE` (8) = 13 |
+| Magnet centre offset from cell centre | 13 **or 13.5** mm in X and Y | **conflict** | **§7.6.** the written source: 21 − `MAGNET_HOLE_DISTANCE_FROM_EDGE` (8) = 13. A measured baseplate gives **13.500** (21 − 7.5). `spec.rs` ships 13 |
 | Magnet nominal size | 6 × 2 mm | single | the written source's documentation calls this the ecosystem standard |
 | Magnet **pocket** diameter | 6.2 mm | choice | the written source `MAGNET_HOLE_DIAMETER`. A press fit, so printer- and filament-dependent — a parameter, not a constant. See §7.3 |
 | Magnet pocket depth | 2.4 mm | single | the written source `MAGNET_HOLE_DEPTH` |
@@ -124,10 +124,59 @@ this is one implementation's construction rather than an agreed spec. Treat the
 | Outer corner radius | 4.0 mm | **agreed + measured** | the written source `BASEPLATE_OUTER_RADIUS`; measured §7.1 |
 | Corner radius at vertical section | 1.85 mm | single | the written source `BASEPLATE_VERTICAL_RADIUS` |
 | Corner radius at bottom | 1.15 mm | single | the written source `BASEPLATE_BOTTOM_RADIUS` |
-| Skin under a magnet plate's pockets | 0.6 mm | **unsourced** | One prior implementation only, and now unverifiable here. **Measure a magnet baseplate before building this.** |
-| Magnet plate: edge thickness / base / base hole | 1.2 / 0.4 / 3 mm | single | the written source `MAGNET_EDGE_THICKNESS`, `MAGNET_BASE`, `MAGNET_BASE_HOLE` |
+| **Magnet block under the plate** | **3.000 mm**, flat | **measured** | §5a. Total plate 7.650 against the plain 4.650, and the 3.0 does **not** move with magnet size or depth |
+| ~~Skin under a magnet plate's pockets~~ | **there is no such dimension** | **measured** | §5a. The skin is the *remainder*: `3.0 − magnet_depth`, so 1.0 at the standard 2 mm magnet and 0 at 3 mm. The old **unsourced** 0.6 matches nothing measured here |
+| Magnet pocket diameter, on a plate | **exactly nominal**, no clearance | **measured** | §5a: 4.000 / 6.000 / 8.000 for 4 / 6 / 8 mm magnets |
+| Magnet pocket depth, on a plate | **exactly the magnet height**, cut down from the cell floor | **measured** | §5a |
+| Magnet plate: edge thickness / base / base hole | 1.2 / 0.4 / 3 mm | single | the written source `MAGNET_EDGE_THICKNESS`, `MAGNET_BASE`, `MAGNET_BASE_HOLE`. **No base hole appears in the measured plates at all** |
 | Screw-together: connection hole / bottom chamfer / base thickness | 3.2 / 2 / 6.4 mm | single | the written source `CONNECTION_HOLE_DIAMETER`, `MAGNET_BOTTOM_CHAMFER`, `BASE_THICKNESS` |
 | Small fillet | 1 mm | single | the written source `BASEPLATE_SMALL_FILLET` |
+
+## 5a. Magnet baseplates — **measured 2026-11-29**
+
+Seven meshes in `reference/baseplates/` (gitignored): a plain 1×1 control, a
+1×1 magnet plate at Ø4/Ø6/Ø8 and at 1/2/3 mm deep, and a 2×1. **Generator and
+version not recorded — ask before citing this as anything but one
+implementation.**
+
+### The control re-confirms §5 and §7.1
+
+42.000 × 42.000 × **4.650**, Z breakpoints 0 / 0.7 / 2.5 / 4.65 — a 0.7 chamfer,
+1.8 vertical and a single **2.15** chamfer with **no ledge**. Independent
+confirmation of what §7.1 settled by measurement in 2026-11-27.
+
+### A magnet plate is the same plate on a flat 3 mm block
+
+Total **7.650** = 4.650 + **3.000**, and the pocket profile above is unchanged,
+just raised. The 3.000 is **constant** at every diameter and depth tested, so
+the block is not sized to the magnet.
+
+| Quantity | Measured |
+|---|---|
+| Pockets per cell | **4**, at **(±13.5, ±13.5)** from the cell centre |
+| Pocket diameter | **exactly nominal** — 4.000, 6.000, 8.000. No clearance at all |
+| Pocket depth | **exactly the magnet height**, cut **downward from the cell floor** (z = 3.0) |
+| Skin left beneath | `3.0 − depth`: **2.0** at h=1, **1.0** at h=2, **0** at h=3 (a through hole) |
+| 2×1 | 84.000 × 42.000, **8 pockets**, rims at ±4.5/±10.5 and ±31.5/±37.5 — 4 per cell |
+
+**So the skin is not a dimension, it is a remainder.** That resolves the only
+`unsourced` row in this file, and resolves it by deleting it: there is no
+independent skin thickness to get wrong, only a fixed 3.0 mm block. Nothing
+measured here is near 0.6.
+
+No **base hole** (the 3 mm push-out hole §5 lists from one source) appears in
+any of these plates.
+
+### ⚠ Two caveats on this data
+
+- **`mag-1x1-d6.0-h2.0.stl` is not an h=2 plate.** It is byte-for-byte the same
+  geometry as `d6.0-h3.0` — identical volume (3138.298), triangle count (960)
+  and cross-sections — and both show a **through** pocket, depth 3.0. Yet
+  `d4.0-h2.0` and `d8.0-h2.0` both show a proper blind 2.0 pocket. So this is an
+  export slip, not a clamp, and the Ø6 × 2 mm case was never actually captured.
+  The rule above determines it anyway.
+- The depth rule rests on Ø4 and Ø8 at h=2, plus Ø6 at h=1. Three points, one
+  generator.
 
 ## 6. Bin interior — all **choice**, expose as parameters
 
@@ -286,6 +335,33 @@ carry the chamfers and derive the radii, and any source that lists both is
 redundant. Confirm, then write it down once.
 
 ---
+
+### 7.6 Where is a magnet's centre — 13 or 13.5? — ⚠ **OPEN, and it ships today**
+
+| Source | Offset from cell centre | From the cell edge |
+|---|---|---|
+| the written source `MAGNET_HOLE_DISTANCE_FROM_EDGE` = 8 | **13** | 8 |
+| Measured baseplates, §5a | **13.500** | 7.5 |
+
+Half a millimetre, and it matters more than most: **a bin's magnets and its
+baseplate's magnets have to line up.** Get it wrong and they sit 0.5 mm apart in
+both axes on every cell.
+
+**This is a conflict, not a resolution.** One source each, and the measured one
+is a *baseplate* while the number this project ships was quoted for *bins*. It
+is entirely possible both are right for their own family, which would itself be
+worth knowing.
+
+It is also the riskiest open row in this file, because unlike the rest of §7 it
+is **already compiled in**: a bare `13.0` in `params.rs`, used to refuse a
+magnet pocket that would break out of the foot.
+
+**What closes it:** a bin with magnet holes, from any generator, measured the
+same way. That was asked for and not supplied — `reference/bins/` is still
+empty. One file settles it.
+
+**Do not change `spec.rs` until then.** Swapping a shipped single-sourced number
+for a different single-sourced number is not progress.
 
 ## 8. Lids — **measured 2026-11-29, nothing new to the spec**
 

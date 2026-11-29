@@ -271,9 +271,22 @@ progress bar**. The progress calls provably reach the host and do not trap, but
 `plugin test` surfaces `log` and not progress, so nobody has watched one.
 
 
-**`spec/DIMENSIONS.md` §5 marks the 0.6 mm skin under a magnet baseplate's
-pockets as `unsourced`.** It came from one prior implementation and is no longer
-citable. **Measure a real magnet baseplate before building that variant.**
+**~~§5's 0.6 mm skin is `unsourced`~~ — CLOSED 2026-11-29 by measuring seven
+plates.** There is no skin dimension: a magnet plate is the ordinary 4.65 plate
+on a flat **3.000 mm** block, and the skin is the remainder, `3.0 − depth`.
+Pockets are 4 per cell, exactly nominal diameter, cut down from the cell floor
+to exactly the magnet height. §5a has it all. Phase 3's magnet variant is
+unblocked.
+
+**But the same measurements opened a worse one. §7.6: the magnet centre offset
+is 13 or 13.5?** the written source says 13, the measured plates say 13.500, and **a bin's
+magnets must line up with its baseplate's**. It is one source each, so it is a
+conflict rather than a correction — and unlike the rest of §7 it is **already
+compiled in**, as a bare `13.0` in `params.rs`.
+
+**One file closes it: any bin with magnet holes.** `reference/bins/` is still
+empty; its README has the list. Until then `spec.rs` stays at 13, because
+swapping one single-sourced number for another is not progress.
 
 **The Skådis T-clip's licence is still unread** (`reference/skadis/SOURCE.md`).
 This repo is public and `reference/skadis/` is gitignored for that reason.
