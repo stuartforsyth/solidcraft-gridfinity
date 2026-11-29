@@ -112,7 +112,7 @@ def expected_baseplate(gx: int, gy: int) -> tuple[float, tuple[float, float, flo
 
 
 SCOOP_R = 21.0            # DIMENSIONS §6, scoop radius
-SHELF_W, SHELF_T = 12.0, 1.2   # DIMENSIONS §6, label shelf
+SHELF_W, SHELF_T = 12.0, 1.2   # DIMENSIONS §6, label shelf width / thickness
 
 
 def _corner_overlap(height_at, steps: int = 4096) -> float:

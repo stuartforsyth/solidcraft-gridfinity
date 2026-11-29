@@ -21,18 +21,20 @@ grid at whatever fits the 30-second plugin budget, and emitting **plain
 numbers**, which means re-running the plugin to change anything. §3 is about
 avoiding both.
 
-### `the written source/FreeCAD-Gridfinity-Workbench`
-The richest free feature matrix, and the best *spec* source. 4,500 lines of
-Python. Part types: Bin Blank, Simple Storage Bin, Eco Bin, Parts Bin, Bin Base;
+### The FreeCAD workbench
+The richest free feature matrix, and the best *starting point* for the spec.
+4,500 lines of Python. Part types: Bin Blank, Simple Storage Bin, Eco Bin, Parts Bin, Bin Base;
 bottoms Plain / Magnet / Screw / Screw+Magnet; label shelf Centre / Full / Left /
 Right; custom divider heights; scoop. Baseplates: plain / Magnet / Screw-together.
 Plus **Custom\*** variants driven by a click-a-grid dialog, which is how it does
 non-rectangular (L-shaped) layouts.
 
-`freecad/gridfinity_workbench/const.py` is a clean 107-line table of every
-gridfinity dimension. Its companion `the written source/Gridfinity-Documentation` holds the
-authoritative SVG engineering drawings (`drawing_svg/*.svg`). **These two are our
-spec of record.**
+Its `const.py` is a clean 107-line table of every gridfinity dimension, and a
+companion repository holds SVG engineering drawings. Those two seeded
+`spec/DIMENSIONS.md` — but **they are not the spec of record.** Every value that
+mattered was re-measured here, and §7 records three places the measurement
+disagreed with what was written. Both are listed with their licences in
+[spec/sources/README.md](spec/sources/README.md).
 
 ### `gridfinity.perplexinglabs.com`
 A web front end over the OpenSCAD generators — primarily `kennetek/
@@ -279,8 +281,8 @@ version.
 The whole plan rests on §2(a)–(c). Prove them by hand through MCP before writing
 a line of Rust.
 
-- **0a** Write `spec/DIMENSIONS.md` from the the written source drawings, `const.py` and
-  kennetek's `constants.md`. Record each number with **source and confidence**,
+- **0a** Write `spec/DIMENSIONS.md` from the published engineering drawings,
+  the prior implementations' constants tables and kennetek's `constants.md`. Record each number with **source and confidence**,
   and flag every disagreement rather than silently picking one. Known ones:
   **All resolved 2026-11-27 by measuring generated STLs rather than arbitrating
   between sources** — see `spec/DIMENSIONS.md` §7 and §9. The baseplate top is
@@ -447,14 +449,14 @@ parametric foot spike, which everything else waits on**.
 
 ## 10. Attribution
 
-Gridfinity is Zack Freedman's, MIT. The dimension sources are the written source's
-documentation and workbench (LGPL-2.1) and kennetek's
+Gridfinity is Zack Freedman's, MIT. The dimension sources are a set of
+published engineering drawings, a FreeCAD workbench (LGPL-2.1) and kennetek's
 `gridfinity-rebuilt-openscad` (MIT), plus models generated from
 gridfinitygenerator.com and measured here. This is an independent
 implementation of the published dimensions — check each licence before copying
 any code or drawing. Every source is recorded by URL and commit in
-[spec/sources/README.md](spec/sources/README.md); all four are credited in the
-README.
+[spec/sources/README.md](spec/sources/README.md), which is the provenance
+record the README points at.
 
 **This repository is public.** Third-party CAD under `reference/skadis/` is
 gitignored by default so nothing is republished before its licence has been

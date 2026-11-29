@@ -86,11 +86,10 @@ affiliated with neither him nor SolidCraft.
 
 Dimensions were settled by **measuring generated reference models**, not by
 transcription — see [spec/DIMENSIONS.md](spec/DIMENSIONS.md), which records every
-number with its source and confidence. Feature-set and dimension references,
-with their licences, are listed in
-[spec/sources/README.md](spec/sources/README.md):
-the published engineering drawings
-and its [FreeCAD workbench](https://github.com/the written source/FreeCAD-Gridfinity-Workbench),
-and [kennetek/gridfinity-rebuilt-openscad](https://github.com/kennetek/gridfinity-rebuilt-openscad).
+number with its source and confidence. Every feature-set and dimension
+reference consulted is listed, with its licence, in
+[spec/sources/README.md](spec/sources/README.md) — among them
+[kennetek/gridfinity-rebuilt-openscad](https://github.com/kennetek/gridfinity-rebuilt-openscad)
+(MIT), whose option vocabulary this plugin's dialog follows.
 
 MIT, see [LICENSE](LICENSE).
