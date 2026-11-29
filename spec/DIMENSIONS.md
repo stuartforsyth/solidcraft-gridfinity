@@ -135,9 +135,9 @@ this is one implementation's construction rather than an agreed spec. Treat the
 ## 5a. Magnet baseplates — **measured 2026-11-29**
 
 Seven meshes in `reference/baseplates/` (gitignored): a plain 1×1 control, a
-1×1 magnet plate at Ø4/Ø6/Ø8 and at 1/2/3 mm deep, and a 2×1. **Generator and
-version not recorded — ask before citing this as anything but one
-implementation.**
+1×1 magnet plate at Ø4/Ø6/Ø8 and at 1/2/3 mm deep, and a 2×1. Generated on
+[gridfinitygenerator.com](https://gridfinitygenerator.com/) — **the same
+generator as §9's bins**, which matters for §7.6.
 
 ### The control re-confirms §5 and §7.1
 
@@ -356,9 +356,18 @@ It is also the riskiest open row in this file, because unlike the rest of §7 it
 is **already compiled in**: a bare `13.0` in `params.rs`, used to refuse a
 magnet pocket that would break out of the foot.
 
-**What closes it:** a bin with magnet holes, from any generator, measured the
-same way. That was asked for and not supplied — `reference/bins/` is still
-empty. One file settles it.
+**Two different files close two different halves of it, and both are needed.**
+
+1. **A bin with magnet holes from gridfinitygenerator.com.** Its *plates* say
+   13.5; nobody has measured one of its *bins*. If they disagree, that
+   generator's own bins and plates do not mate, which would be a finding about
+   it rather than about Gridfinity. §9's seven bins are no help — measured
+   2026-11-29, every one of them has **no holes at all**, just the bare foot.
+2. **A bin and a plate from an independent generator** — the Perplexing Labs
+   front end over kennetek's `gridfinity-rebuilt-openscad` is a genuinely
+   different lineage. That is the tie-breaker: 13.5 there makes the written source's 13 the
+   outlier and `spec.rs` should change; 13 there leaves it two against one the
+   other way.
 
 **Do not change `spec.rs` until then.** Swapping a shipped single-sourced number
 for a different single-sourced number is not progress.
