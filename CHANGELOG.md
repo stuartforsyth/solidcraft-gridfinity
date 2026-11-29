@@ -51,11 +51,20 @@ no test case reads the enum.
   catches — the integer dropdown, a reordered enum, `unit: "u"`, and the magnet
   fields hidden for `slit`.
 
-### Still unverified by a human
+### The dialog works — confirmed on screen, 2026-11-29
 
-Everything automated is green: 60 native tests, 16 plugin cases, `multi.py`
-18/18, `plugin check` clean. **None of it draws a dialog.** Install
-`dist/gridfinity-0.3.4.zip` and click **Bin**.
+First version any person has successfully opened. Twelve fields across five
+collapsible sections, both option fields as dropdowns, `1.20 mm` / `6.50 mm` /
+`2.40 mm` on the unit fields, and Run enabled.
+
+The renderer puts the unit **inside the value box**, so a field's title must
+not repeat it — the "(mm)" that 0.3.3 bodged into those titles would have
+rendered twice.
+
+Not yet seen by anyone: Run building from the dialog, and the progress bar.
+
+Everything automated is green too: 60 native tests, 16 plugin cases, `multi.py`
+18/18, `plugin check` clean.
 
 ## 0.3.3 — 2026-11-28
 

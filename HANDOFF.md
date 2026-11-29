@@ -5,16 +5,22 @@ the plugin now makes bins (with a printable slit and either lip style),
 baseplates, and several objects in one design. 0.3.4 adds the two dialog
 follow-ups: real dropdowns and the units back.
 
-> ## ⚠ Start here: **no version has ever been opened by a person**
+> ## ✅ **The dialog draws. Confirmed by a person, 2026-11-29, on 0.3.4.**
 >
-> The dialog was dead in every version until 2026-11-28, and neither the fix
-> nor 0.3.4's dropdowns have been **confirmed by a human click**. Install
-> `dist/gridfinity-0.3.4.zip`, click **Bin**, and expect twelve fields under
-> collapsible headings, with **Stacking lip** and **Base holes** as menus.
+> Stuart installed `dist/gridfinity-0.3.4.zip` and clicked **Bin**: twelve
+> fields across five collapsible sections, **Stacking lip** and **Base holes**
+> as real dropdowns reading `stacking` and `screw`, the three mm fields showing
+> `1.20 mm` / `6.50 mm` / `2.40 mm`, the magnet fields visible as `screw`
+> requires, and **Run enabled**. The blocker that led this file through four
+> releases is closed.
 >
-> Nothing else is worth starting until that is confirmed, because until it is,
-> nobody can make a bin from the app at all. The rest of the project is in good
-> order and will keep.
+> Two things that were *not* confirmed by that click, so do not record them as
+> working:
+>
+> 1. **That Run builds.** The dialog drawing and the entry running are
+>    different things; nobody has pressed it yet.
+> 2. **That the progress bar appears.** `plugin test` surfaces `log` and not
+>    progress, so this still needs eyes on a 6×6×6 bin.
 
 **Running against SolidCraft 0.51.1** (up from 0.49.1 on 2026-11-28). The
 upgrade was additive — see `CLAUDE.md` *Environment facts*. `drive_parameter`
@@ -95,7 +101,9 @@ check statically, and the units were never the fault.
   `base_holes` is `none`/`magnet`/`screw`/`slit`, as string `enum`s.
 - **`unit: "mm"` back** on `wall`, `magnet_d` and `magnet_depth`, titles
   cleaned up, and the unit guard restored — 0.3.2 had deleted it along with the
-  units.
+  units. Confirmed on screen: the renderer formats the unit **into the value
+  box** (`1.20 mm`), so a title must never carry its own "(mm)" or the field
+  reads "Wall thickness (mm)  1.20 mm".
 
 **One finding, and it is a breaking change.** The host validates an entry's
 parameters against its input schema **before the plugin runs**, on every path
@@ -242,14 +250,19 @@ Phase 6 shelves and Skådis mounts.
 
 ## Open questions
 
-**Nothing in this repo tests what a person sees.** The dialog was dead in every
-version and every automated check passed throughout — `plugin check` said "no
-problems", 15 plugin cases passed, MCP and the CLI built correct geometry —
-because all of them pass parameters directly and never open a dialog. The
-`manifest` test module in `lib.rs` now ports the renderer's own rules, which
-closes the specific hole, but the general one stands: **the only test of the
-app is a person clicking.** Progress reporting is in the same position — the
-calls provably reach the host, and nobody has seen the bar.
+**Nothing in this repo tests what a person sees.** Still true, even though the
+dialog is now confirmed. It was dead in every version while every automated
+check passed — `plugin check` said "no problems", 15 plugin cases passed, MCP
+and the CLI built correct geometry — because all of them pass parameters
+directly and never open a dialog. The `manifest` test module in `lib.rs` ports
+the renderer's own rules, which closes that specific hole and has since caught
+three more, but the general one stands: **the only test of the app is a person
+clicking.** The screenshot of 2026-11-29 is the whole of this project's
+evidence about its own user interface.
+
+Still unseen by anyone: **Run actually building from the dialog**, and **the
+progress bar**. The progress calls provably reach the host and do not trap, but
+`plugin test` surfaces `log` and not progress, so nobody has watched one.
 
 
 **`spec/DIMENSIONS.md` §5 marks the 0.6 mm skin under a magnet baseplate's
