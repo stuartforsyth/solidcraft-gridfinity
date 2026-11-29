@@ -83,6 +83,17 @@ Where a design decision trades off, favour the several-objects-in-one-file case.
   switched off. **Suppress an expensive optional feature the moment it is
   built**, not with everything else at the end — the features after it take
   booleans against the body, and that recovered a third of the slit's cost.
+- **Order cuts so each one opens into something already open.** The kernel
+  validates after **every** boolean, so no *intermediate* state may contain a
+  sealed void — even one the next feature would open. The lid's socket cuts run
+  **top-down** (flare, wall, chamfer) for this reason; bottom-up left a cavity
+  roofed by solid slab after two of the three, and SMLib refused it: *"Bad Inner
+  shells: Inner shell is not geometrically inside its containing outerShell"*.
+  `baseplate.rs` cuts bottom-up and is fine only because its pocket opens onto
+  the plate's underside from the first cut. Related, same error: a cut whose end
+  face is **coplanar** with the body's own face reads as sealed — overshoot it.
+  The lid's hollow starts 1 mm below the lid and its flare cut runs past the
+  slab's top. `FINDINGS.md` §3a.
 - **Anything whose count varies with a parameter is cut with `solid.extrude`,
   never drilled with `solid.hole`.** `solid.hole` taking a `sketch` captures
   that sketch's points **when the feature is created** and never picks up ones a

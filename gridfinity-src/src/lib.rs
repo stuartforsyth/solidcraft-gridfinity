@@ -15,6 +15,7 @@
 pub mod baseplate;
 pub mod bin;
 pub mod emit;
+pub mod lid;
 pub mod params;
 pub mod scope;
 pub mod spec;
@@ -39,7 +40,7 @@ impl From<String> for BuildError {
     }
 }
 
-pub use params::{Baseplate, Bin, Invalid};
+pub use params::{Baseplate, Bin, Invalid, Lid};
 
 use serde_json::Value;
 
@@ -48,6 +49,7 @@ pub fn check(entry: &str, params: &Value) -> Result<(), Invalid> {
     match entry {
         "bin" => Bin::from_json(params).validate(),
         "baseplate" => Baseplate::from_json(params).validate(),
+        "lid" => Lid::from_json(params).validate(),
         other => Err(("entry".into(), format!("no entry `{other}`"))),
     }
 }
@@ -106,6 +108,21 @@ mod guest {
                     &format!("making a {}x{} baseplate", p.grid_x, p.grid_y),
                 );
                 baseplate::build(&mut host, &p).map(|(cells, calls)| (cells, calls, p.volume()))
+            } else if entry == "lid" {
+                let l = Lid::from_json(&v);
+                log::log(
+                    log::Level::Info,
+                    &format!(
+                        "making a {}x{} {} lid",
+                        l.grid_x,
+                        l.grid_y,
+                        params::LID_STYLE
+                            .get(l.style as usize)
+                            .copied()
+                            .unwrap_or("?"),
+                    ),
+                );
+                lid::build(&mut host, &l).map(|(cells, calls)| (cells, calls, l.volume()))
             } else {
                 let b = Bin::from_json(&v);
                 log::log(
@@ -271,6 +288,7 @@ mod manifest {
         for (entry, field, names) in [
             ("bin", "stacking_lip", crate::params::STACKING_LIP),
             ("bin", "base_holes", crate::params::BASE_HOLES),
+            ("lid", "style", crate::params::LID_STYLE),
         ] {
             let e = entries()
                 .into_iter()
@@ -450,7 +468,7 @@ mod manifest {
             .iter()
             .map(|e| e["name"].as_str().expect("a name"))
             .collect();
-        assert_eq!(names, vec!["bin", "baseplate"]);
+        assert_eq!(names, vec!["bin", "baseplate", "lid"]);
         for e in entries() {
             let name = e["name"].as_str().unwrap();
             let params: serde_json::Map<String, Value> = e["input_schema"]["properties"]
@@ -1205,6 +1223,216 @@ mod tests {
         );
     }
 
+    // ---- the lid -----------------------------------------------------------
+
+    fn lid_built(l: &Lid) -> Recorder {
+        let mut r = Recorder::default();
+        lid::build(&mut r, l).expect("builds");
+        r
+    }
+
+    #[test]
+    fn a_default_lid_builds_one_body_with_no_pattern() {
+        let r = lid_built(&Lid::default());
+        // Nine extrudes: three for the plug, the plate, the hollow, the socket
+        // slab and its three cuts.
+        assert_eq!(r.args_for("solid.extrude").len(), 9);
+        // And NO pattern. Both of a lid's profiles run once round the
+        // perimeter, which the reference meshes measured rather than assumed:
+        // the stacking feature adds 1045.8 mm3 to a 1x1 but only 2236.6 to a
+        // 1x2, and nothing patterned per cell scales like that.
+        assert!(!r.commands().contains(&"solid.pattern.rectangular"));
+        assert!(!r.commands().contains(&"sketch.pattern.rectangular"));
+        // The grid is still shared, so a lid and its bin cannot disagree.
+        assert!(r.parameter_names().contains(&"pitch"));
+    }
+
+    #[test]
+    fn a_lids_feature_count_does_not_grow_with_the_grid() {
+        let small = lid_built(&Lid {
+            grid_x: 1,
+            grid_y: 1,
+            ..Lid::default()
+        });
+        let large = lid_built(&Lid {
+            grid_x: 6,
+            grid_y: 6,
+            ..Lid::default()
+        });
+        assert_eq!(small.calls.len(), large.calls.len());
+    }
+
+    #[test]
+    fn a_lid_takes_no_edge_or_face_picks() {
+        for (_, args) in &lid_built(&Lid::default()).calls {
+            for key in ["edges", "faces", "face", "edge"] {
+                assert!(args.get(key).is_none(), "a pick crept into {args}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_socket_feature_gets_both_rules() {
+        // Same trap as the bin's lip: `drive_suppression` is never reverted, so
+        // one rule would leave the socket off for good. All four socket
+        // features need a pair, and each pair needs a column as well as a row.
+        use std::collections::HashMap;
+        let r = lid_built(&Lid::default());
+        let mut seen: HashMap<u64, Vec<bool>> = HashMap::new();
+        for a in r.args_for("config.rule") {
+            for rule in a["rules"].as_array().expect("rules") {
+                let e = &rule["effect"];
+                assert_eq!(e["type"], "drive_suppression");
+                seen.entry(e["feature"].as_u64().unwrap())
+                    .or_default()
+                    .push(e["value"].as_bool().unwrap());
+            }
+        }
+        assert_eq!(seen.len(), 4, "the slab and its three cuts");
+        for (feature, mut values) in seen {
+            values.sort_unstable();
+            assert_eq!(values, vec![false, true], "feature {feature}");
+        }
+        assert_eq!(r.args_for("config.column").len(), 4);
+    }
+
+    #[test]
+    fn a_flat_lid_starts_with_its_socket_already_off() {
+        let flat = lid_built(&Lid {
+            style: 0,
+            ..Lid::default()
+        });
+        let off: Vec<&str> = flat
+            .args_for("timeline.suppress")
+            .iter()
+            .flat_map(|a| a["features"].as_array().expect("features").iter())
+            .filter_map(Value::as_str)
+            .collect();
+        assert_eq!(off.len(), 4, "the slab and its three cuts, {off:?}");
+        assert!(off.iter().all(|f| f.starts_with("Lid ")), "{off:?}");
+        // The stacking lid leaves them all live.
+        assert!(lid_built(&Lid::default())
+            .args_for("timeline.suppress")
+            .is_empty());
+    }
+
+    #[test]
+    fn a_lids_two_styles_differ_by_exactly_the_socket() {
+        // The reference meshes say the stacking feature is purely additive: a
+        // flat lid's distinct Z levels are exactly a stackable one's lowest
+        // twelve. So the arithmetic must agree — the difference is the socket
+        // and nothing else, with the plug and plate identical.
+        let flat = Lid {
+            style: 0,
+            ..Lid::default()
+        };
+        let stacking = Lid::default();
+        let (bx, by, _) = flat.size();
+        let socket = volume::lid_socket(bx, by);
+        assert!(
+            (stacking.volume() - flat.volume() - socket).abs() < 1e-9,
+            "{} - {} is not the socket {socket}",
+            stacking.volume(),
+            flat.volume()
+        );
+        assert!((stacking.height() - flat.height() - spec::lid_socket_h()).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_lid_is_sized_like_a_bin_and_seats_like_a_baseplate() {
+        // Outer size: 42n less the clearance ONCE, not per cell. The reference
+        // meshes measure 41.500 and 83.500, which is the rule section 1
+        // measured for bins.
+        let (x1, y1, _) = Lid {
+            grid_x: 1,
+            grid_y: 1,
+            ..Lid::default()
+        }
+        .size();
+        assert!((x1 - 41.5).abs() < 1e-12, "{x1}");
+        assert!((y1 - 41.5).abs() < 1e-12);
+        let (x2, _, _) = Lid {
+            grid_x: 2,
+            grid_y: 1,
+            ..Lid::default()
+        }
+        .size();
+        assert!((x2 - 83.5).abs() < 1e-12, "{x2}");
+
+        // The plug is the foot with its flare shortened by the fit: at the
+        // measured 0.25 that is 0.8 / 1.8 / 1.90, totalling 4.50 against the
+        // foot's 4.75 — which is what the reference lid measures.
+        let l = Lid::default();
+        assert!((l.plug_h() - 4.5).abs() < 1e-12, "{}", l.plug_h());
+        assert!((spec::foot_h() - l.plug_h() - l.fit).abs() < 1e-12);
+
+        // The socket is the baseplate's pocket less the land that keeps the
+        // rim off a knife edge, so a bin stands STACK_GAP + LIP_LAND proud of a
+        // lid where it stands STACK_GAP proud of a plate.
+        assert!((spec::foot_h() - spec::plate_h() - spec::STACK_GAP).abs() < 1e-12);
+        assert!(
+            (spec::foot_h() - spec::lid_socket_h() - spec::STACK_GAP - spec::LIP_LAND).abs()
+                < 1e-12
+        );
+    }
+
+    #[test]
+    fn a_lid_refuses_what_it_cannot_build() {
+        // A fit as large as the foot's flare would leave no flare at all.
+        for fit in [spec::FOOT_C2, 3.0] {
+            let l = Lid {
+                fit,
+                ..Lid::default()
+            };
+            assert_eq!(
+                l.validate().unwrap_err().0,
+                "fit",
+                "fit {fit} must be refused"
+            );
+        }
+        // A rim thick enough to close the hollow.
+        let fat = Lid {
+            grid_x: 1,
+            grid_y: 1,
+            rim: 5.0,
+            ..Lid::default()
+        };
+        // 41.5 across, so two 5 mm rims still leave room: this one is legal.
+        assert!(fat.validate().is_ok());
+        // An unknown style name is refused by name, not silently defaulted.
+        let wrong = Lid::from_json(&json!({"style": "flattop"}));
+        let (field, why) = wrong.validate().expect_err("refused");
+        assert_eq!(field, "style");
+        assert!(why.contains("stacking"), "{why}");
+        // And both names resolve to the same lid as their numbers.
+        for (i, name) in params::LID_STYLE.iter().enumerate() {
+            assert_eq!(
+                Lid::from_json(&json!({ "style": name })),
+                Lid::from_json(&json!({ "style": i }))
+            );
+        }
+    }
+
+    #[test]
+    fn a_lid_lands_clear_of_what_is_already_there() {
+        // Three actions all starting at the origin would interpenetrate.
+        let mut r = Recorder::default();
+        r.set_value("bin_x0", 0.0);
+        r.set_value("bin_span_x", 83.5);
+        lid::build(&mut r, &Lid::default()).expect("builds");
+        let x0 = r
+            .args_for("parameters.add")
+            .into_iter()
+            .find(|a| a["name"] == "lid_x0")
+            .and_then(|a| a["expression"].as_str())
+            .and_then(|e| e.parse::<f64>().ok())
+            .expect("the lid declares a literal origin");
+        assert!(
+            (x0 - (83.5 + spec::LAYOUT_GAP)).abs() < 1e-9,
+            "lid_x0 is {x0}"
+        );
+    }
+
     // ---- progress and cancellation ----------------------------------------
 
     #[test]
@@ -1216,8 +1444,10 @@ mod tests {
         bin::build(&mut bin_r, &Bin::default()).expect("builds");
         let mut plate_r = Recorder::default();
         baseplate::build(&mut plate_r, &Baseplate::default()).expect("builds");
+        let mut lid_r = Recorder::default();
+        lid::build(&mut lid_r, &Lid::default()).expect("builds");
 
-        for (what, r) in [("bin", &bin_r), ("baseplate", &plate_r)] {
+        for (what, r) in [("bin", &bin_r), ("baseplate", &plate_r), ("lid", &lid_r)] {
             assert!(r.stages.len() >= 4, "{what} reports only {:?}", r.stages);
             let first = r.stages.first().expect("a first stage");
             let last = r.stages.last().expect("a last stage");

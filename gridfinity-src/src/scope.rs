@@ -50,6 +50,7 @@ pub const SHARED: &[&str] = &["pitch", "unit_h"];
 pub enum Kind {
     Bin,
     Baseplate,
+    Lid,
 }
 
 impl Kind {
@@ -58,6 +59,7 @@ impl Kind {
         match self {
             Kind::Bin => "bin",
             Kind::Baseplate => "plate",
+            Kind::Lid => "lid",
         }
     }
 
@@ -66,6 +68,7 @@ impl Kind {
         match self {
             Kind::Bin => "Bin",
             Kind::Baseplate => "Baseplate",
+            Kind::Lid => "Lid",
         }
     }
 }

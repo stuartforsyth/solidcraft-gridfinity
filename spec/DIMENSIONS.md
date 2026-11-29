@@ -287,7 +287,69 @@ redundant. Confirm, then write it down once.
 
 ---
 
-## 8. Mount systems (future, see PLAN.md Phase 6)
+## 8. Lids — **measured 2026-11-29, nothing new to the spec**
+
+A lid closes a bin and, optionally, lets another bin stack on top of it. The
+useful result of measuring one is that **a lid needs no dimension this document
+did not already have.** Both of its mating faces are profiles §2 and §5 already
+record; all that is new is one fit allowance.
+
+Source: four Anylid meshes supplied by the repo owner (1×1 and 1×2, flat-top
+and stackable), measured with `scripts/measure-stl.py`. They are **reference,
+not transcription** — the geometry below is this project's own constants, and
+the Anylid numbers are shown only because they are what confirmed the
+derivation. The meshes are gitignored; this repository is public.
+
+### What was measured
+
+| | 1×1 flat | 1×1 stackable | 1×2 flat | 1×2 stackable |
+|---|---|---|---|---|
+| Outer | 41.500 | 41.500 | 83.500 | 83.500 |
+| Height | 10.1429 | 14.5429 | 10.1429 | 14.5429 |
+| Volume mm³ | 5296.255 | 6342.047 | 9265.640 | 11502.246 |
+
+- **Outer size is `42n − 0.5`, the clearance applied once per lid, not per
+  cell** — 41.5 and 83.5. The same rule §1 measured for bins.
+- **The stacking feature is purely additive.** A flat lid's twelve distinct Z
+  levels are *exactly* the stackable one's lowest twelve; the stackable adds
+  4.400 mm above. So the two styles share a base, and only the top is optional
+  geometry — unlike the bin's two lip styles, which leave the wall at different
+  heights and cannot share (§7.2).
+- The stacking delta is 1045.8 mm³ on a 1×1 but 2236.6 on a 1×2 — **not**
+  double. Only a perimeter feature scales that way, so the socket runs round
+  the outside and is not patterned per cell.
+
+### The two mating profiles are the foot, offset
+
+Read off the Y = 0 cross-sections, as insets from the outer wall:
+
+| | chamfer | vertical | flare | total | max inset |
+|---|---|---|---|---|---|
+| **This project's foot** (§2, measured) | 0.80 | 1.80 | **2.15** | 4.75 | 2.95 |
+| Anylid **plug**, into a bin's lip | 0.80 | 1.80 | **1.90** | 4.50 | 2.70 |
+| Anylid **socket**, receiving feet | 0.70 | 1.80 | **1.90** | 4.40 | 2.60 |
+
+The plug is the foot profile with its flare shortened by **0.25**, which drops
+both the total and the bottom inset by the same 0.25 and leaves the chamfer and
+vertical untouched. That is a clearance, not a different shape.
+
+### What this project builds
+
+| Quantity | Value | Conf | Source |
+|---|---|---|---|
+| Outer size | `42n − clearance`, once per lid | **measured** | 41.500 and 83.500 above; same rule as §1 |
+| Outer corner radius | 3.75 | derived | The bin's (§2), because a lid is a bin-shaped object. **Not** the baseplate's 4.0 |
+| **Plug** (underside, seats in the bin's lip) | foot profile with the flare `2.15 − fit` | derived from §2 | Reproduces Anylid's 0.8 / 1.8 / 1.90 exactly at `fit` = 0.25 |
+| Plug fit allowance | **0.25** | **choice** | Measured off Anylid, but a fit allowance is printer-dependent — a user parameter, never a constant |
+| **Socket** (top, stackable only) | the **baseplate pocket**, §5: 0.7 / 1.8 / 2.15, 4.65 tall | derived from §5 | Deliberately the plate's pocket and not a lid-specific shape: a bin then seats on a lid exactly as it seats on a baseplate, including the measured 0.1 `STACK_GAP` under its 4.75 foot |
+| Top plate thickness | 1.2 | **choice** | This project's `default::WALL`. Anylid measures **0.8**; both print, so it is a parameter |
+| Rim thickness under the plate | 1.2 | **choice** | Same. The lid is hollow below the plate — Anylid is too, and a solid plug would be about 7,750 mm³ of plastic on a 1×1 |
+
+**Nothing here is a new specification value.** Two derived profiles and three
+`choice` parameters, which is why no row above is marked `single` or
+`conflict`.
+
+## 8a. Mount systems (future, see PLAN.md Phase 6)
 
 Nothing here yet. The Skådis T-mount clip needs its own measured spec —
 peg pitch, slot size, clip engagement — in `spec/MOUNTS.md`, held to the same

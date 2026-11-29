@@ -195,6 +195,75 @@ pub fn pocket() -> f64 {
         + seg(i_mid, 0.0, spec::PLATE_C2)
 }
 
+/// A perimeter profile on a lid's footprint: rounded-rectangle segments inset
+/// from the outer wall, each `(from, to, height)`.
+///
+/// A lid's profiles run **once round the outside**, not once per cell. The
+/// measurement says so: the stacking feature adds 1045.8 mm3 to a 1x1 but only
+/// 2236.6 to a 1x2, and nothing patterned per cell scales like that
+/// (`spec/DIMENSIONS.md` §8).
+fn lid_profile(bx: f64, by: f64, segs: &[(f64, f64, f64)]) -> f64 {
+    let area = |i: f64| rrect(bx - 2.0 * i, by - 2.0 * i, spec::CORNER_R - i);
+    segs.iter()
+        .map(|&(i0, i1, h)| inset_seg(area, i0, i1, h))
+        .sum()
+}
+
+/// A lid's plug, which seats in a bin's stacking lip: the **foot** profile
+/// (§2) with its flare shortened by `fit`.
+pub fn lid_plug(bx: f64, by: f64, fit: f64) -> f64 {
+    let c2 = spec::FOOT_C2 - fit;
+    lid_profile(
+        bx,
+        by,
+        &[
+            (c2 + spec::FOOT_C1, c2, spec::FOOT_C1),
+            (c2, c2, spec::FOOT_WALL),
+            (c2, 0.0, c2),
+        ],
+    )
+}
+
+/// What the hollow under a lid's plate takes back out of the plug.
+pub fn lid_hollow(bx: f64, by: f64, fit: f64, rim: f64) -> f64 {
+    let i = spec::FOOT_C2 - fit + spec::FOOT_C1 + rim;
+    // The same floor the model applies — see `spec::LID_HOLLOW_R`. Past the
+    // outer radius the true offset has square corners, which the kernel will
+    // not draw, so both sides round them by the same amount.
+    let r = (spec::CORNER_R - i).max(spec::LID_HOLLOW_R);
+    rrect(bx - 2.0 * i, by - 2.0 * i, r) * spec::lid_plug_h(fit)
+}
+
+/// A stackable lid's socket: a slab of the **baseplate's** height with the
+/// baseplate's pocket profile (§5) cut once round the perimeter.
+///
+/// Deliberately the plate's pocket rather than a lid-specific shape, so a bin
+/// seats on a lid exactly as it seats on a baseplate — including the measured
+/// 0.1 `STACK_GAP` left under its 4.75 foot.
+pub fn lid_socket(bx: f64, by: f64) -> f64 {
+    let i_mid = spec::PLATE_C2;
+    let i_bot = spec::PLATE_C2 + spec::PLATE_C1;
+    let land = spec::LIP_LAND;
+    rrect(bx, by, spec::CORNER_R) * spec::lid_socket_h()
+        - lid_profile(
+            bx,
+            by,
+            &[
+                (i_bot, i_mid, spec::PLATE_C1),
+                (i_mid, i_mid, spec::PLATE_WALL),
+                // Stops `land` short of full width, so the rim's top is a thin
+                // flat and not a knife edge — the same reason the bin's lip has
+                // one. See `spec::lid_socket_h`.
+                (i_mid, land, spec::PLATE_C2 - land),
+            ],
+        )
+}
+
+/// A lid's top plate, at the full footprint.
+pub fn lid_plate(bx: f64, by: f64, thickness: f64) -> f64 {
+    rrect(bx, by, spec::CORNER_R) * thickness
+}
+
 /// The slab a baseplate starts as.
 pub fn plate_slab(px: f64, py: f64) -> f64 {
     rrect(px, py, spec::PLATE_R) * spec::plate_h()

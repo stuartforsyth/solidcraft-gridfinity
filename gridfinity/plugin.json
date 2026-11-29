@@ -1,8 +1,8 @@
 {
   "id": "gridfinity",
   "name": "Gridfinity",
-  "version": "0.3.4",
-  "description": "Gridfinity bins and baseplates as an editable parametric model: change the grid in the parameters table afterwards and the object follows, feet and holes with it. Several objects can share one design.",
+  "version": "0.4.0",
+  "description": "Gridfinity bins, baseplates and lids as an editable parametric model: change the grid in the parameters table afterwards and the object follows, feet and holes with it. Several objects can share one design.",
   "capabilities": [
     "commands@0.2"
   ],
@@ -194,6 +194,80 @@
           {
             "kind": "menu",
             "name": "Baseplate"
+          }
+        ]
+      },
+      {
+        "name": "lid",
+        "effect": "edit",
+        "job": true,
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "properties": {
+            "grid_x": {
+              "type": "integer",
+              "title": "Width (cells)",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 16,
+              "description": "Cells along X, 42 mm each. Size it to the bin it closes.",
+              "x-solidcraft-section": "Size"
+            },
+            "grid_y": {
+              "type": "integer",
+              "title": "Depth (cells)",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 16,
+              "description": "Cells along Y, 42 mm each."
+            },
+            "style": {
+              "type": "string",
+              "title": "Top",
+              "default": "stacking",
+              "enum": [
+                "flat",
+                "stacking"
+              ],
+              "description": "flat closes the bin and nothing sits on it. stacking adds a socket on top, so another bin seats on the closed one exactly as it would on a baseplate. Switchable afterwards.",
+              "x-solidcraft-section": "Top"
+            },
+            "plate": {
+              "type": "number",
+              "title": "Top plate",
+              "unit": "mm",
+              "default": 1.2,
+              "minimum": 0.4,
+              "maximum": 5,
+              "description": "Thickness of the lid's top face.",
+              "x-solidcraft-section": "Thicknesses"
+            },
+            "rim": {
+              "type": "number",
+              "title": "Rim",
+              "unit": "mm",
+              "default": 1.2,
+              "minimum": 0.4,
+              "maximum": 5,
+              "description": "Wall left under the plate. The lid is hollow below it."
+            },
+            "fit": {
+              "type": "number",
+              "title": "Plug clearance",
+              "unit": "mm",
+              "default": 0.25,
+              "minimum": 0,
+              "maximum": 2,
+              "description": "How much narrower the plug is than the bin lip it drops into. Measured at 0.25 on a reference lid, but it depends on your printer and filament: raise it if the lid is tight."
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Lid"
           }
         ]
       }

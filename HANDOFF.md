@@ -2,8 +2,8 @@
 
 **Last worked: 2026-11-29.** Everything on the old remainders list is done, and
 the plugin now makes bins (with a printable slit and either lip style),
-baseplates, and several objects in one design. 0.3.4 adds the two dialog
-follow-ups: real dropdowns and the units back.
+baseplates, and several objects in one design. 0.3.4 added the two dialog
+follow-ups — real dropdowns and the units back — and **0.4.0 adds lids**.
 
 > ## ✅ **The dialog draws. Confirmed by a person, 2026-11-29, on 0.3.4.**
 >
@@ -21,6 +21,11 @@ follow-ups: real dropdowns and the units back.
 >    different things; nobody has pressed it yet.
 > 2. **That the progress bar appears.** `plugin test` surfaces `log` and not
 >    progress, so this still needs eyes on a 6×6×6 bin.
+> 3. **The Lid entry's dialog**, which is new in 0.4.0 and has never been
+>    opened. Its schema goes through the same guards that Bin's does, and Bin's
+>    drew, so this is a much weaker worry than it was — but it is still the one
+>    thing nothing here can test. Expect six fields: Width, Depth, **Top**
+>    (a `flat`/`stacking` dropdown), Top plate, Rim and Plug clearance.
 
 **Running against SolidCraft 0.51.1** (up from 0.49.1 on 2026-11-28). The
 upgrade was additive — see `CLAUDE.md` *Environment facts*. `drive_parameter`
@@ -49,7 +54,7 @@ direnv allow                               # or: nix develop
 solidcraft-cli plugin test gridfinity --require-cases
 ```
 
-Current plugin version is **0.3.4**, against SolidCraft **0.51.1** — see
+Current plugin version is **0.4.0**, against SolidCraft **0.51.1** — see
 [CHANGELOG.md](CHANGELOG.md). After any rebuild the content hash changes, so
 reinstall from `dist/` through **Preferences › Plugins** — a plugin cannot be
 installed headlessly, by design.
@@ -70,8 +75,9 @@ scripts/multi.py                 # several objects in one design, on the real en
 |---|---|
 | `gridfinity.bin` | body, feet, compartments, magnet and screw holes, printable slit, scoop, label shelf, stacking lip **or thin lip** |
 | `gridfinity.baseplate` | slab at `42n` exactly, one pocket patterned across the grid |
-| several objects | a bin, a second bin and a baseplate in one design, each its own action, each placed clear of the last |
-| tests | 60 native, 16 plugin cases, 18 real-engine multi-object checks, clippy clean |
+| `gridfinity.lid` | plate on a perimeter plug, flat top **or** a stacking socket. Nine features whatever the grid — no pattern at all |
+| several objects | a bin, a second bin, a baseplate **and a lid** in one design, each its own action, each placed clear of the last |
+| tests | 69 native, 22 plugin cases, 24 real-engine multi-object checks, clippy clean |
 | volumes | `volume.rs` computes what every variant should measure from the spec; all 10 measured cases agree below 1e-9 relative |
 | references | `bin-2x1x3.sc` 44/44 on the sweep, `baseplate-3x2.sc` 13/13 |
 | spec | every §7 conflict resolved **by measuring real models**, not by reading |

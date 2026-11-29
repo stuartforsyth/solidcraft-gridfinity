@@ -379,6 +379,160 @@ impl Bin {
     }
 }
 
+/// The names the dialog offers for a lid's style, each at the number the model
+/// uses. See [`BASE_HOLES`] for why a dropdown works this way.
+///
+/// Only the **top** is optional. A flat lid's twelve distinct Z levels are
+/// exactly a stackable one's lowest twelve (`spec/DIMENSIONS.md` §8), so unlike
+/// the bin's two lip styles these share a base and one set of suppressible
+/// geometry covers the difference.
+pub const LID_STYLE: &[&str] = &["flat", "stacking"];
+
+/// A lid for a bin: a plate on a perimeter plug, optionally with a socket on
+/// top so another bin stacks on the closed one.
+///
+/// Every dimension traces to a profile this project had already measured. The
+/// plug is the **foot** (§2) with its flare shortened by `fit`; the socket is
+/// the **baseplate pocket** (§5), so a bin seats on a lid exactly as it seats
+/// on a baseplate. Nothing here is a new specification value.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Lid {
+    pub grid_x: u32,
+    pub grid_y: u32,
+    /// Indexes [`LID_STYLE`]: 0 flat, 1 with a stacking socket.
+    pub style: u32,
+    pub plate: f64,
+    pub rim: f64,
+    pub fit: f64,
+}
+
+impl Default for Lid {
+    fn default() -> Self {
+        Lid {
+            grid_x: 2,
+            grid_y: 1,
+            style: 1,
+            plate: spec::default::LID_PLATE,
+            rim: spec::default::LID_RIM,
+            fit: spec::default::LID_FIT,
+        }
+    }
+}
+
+impl Lid {
+    pub fn from_json(v: &Value) -> Self {
+        let d = Lid::default();
+        let int = |k: &str, fallback: u32| {
+            v.get(k)
+                .and_then(Value::as_f64)
+                .map_or(fallback, |n| n.round().max(0.0) as u32)
+        };
+        let num = |k: &str, fallback: f64| v.get(k).and_then(Value::as_f64).unwrap_or(fallback);
+        // Same two-form reading as a bin's dropdowns, and the same reason.
+        let choice = |k: &str, names: &[&str], fallback: u32| match v.get(k) {
+            Some(Value::String(s)) => names
+                .iter()
+                .position(|n| n.eq_ignore_ascii_case(s.trim()))
+                .map_or(u32::MAX, |i| i as u32),
+            other => other
+                .and_then(Value::as_f64)
+                .map_or(fallback, |n| n.round().max(0.0) as u32),
+        };
+        Lid {
+            grid_x: int("grid_x", d.grid_x),
+            grid_y: int("grid_y", d.grid_y),
+            style: choice("style", LID_STYLE, d.style),
+            plate: num("plate", d.plate),
+            rim: num("rim", d.rim),
+            fit: num("fit", d.fit),
+        }
+    }
+
+    /// Outer size and total external height.
+    ///
+    /// The outer size is the bin's rule — `42n` less the clearance **once per
+    /// lid, not per cell** — measured on the reference meshes at 41.500 and
+    /// 83.500 (`spec/DIMENSIONS.md` §8).
+    pub fn size(&self) -> (f64, f64, f64) {
+        (
+            self.grid_x as f64 * spec::PITCH - spec::CLEARANCE,
+            self.grid_y as f64 * spec::PITCH - spec::CLEARANCE,
+            self.height(),
+        )
+    }
+
+    /// How far the plug reaches below the plate.
+    pub fn plug_h(&self) -> f64 {
+        spec::lid_plug_h(self.fit)
+    }
+
+    pub fn height(&self) -> f64 {
+        self.plug_h()
+            + self.plate
+            + if self.style == 1 {
+                spec::lid_socket_h()
+            } else {
+                0.0
+            }
+    }
+
+    pub fn volume(&self) -> f64 {
+        let (bx, by, _) = self.size();
+        let mut v = volume::lid_plug(bx, by, self.fit) + volume::lid_plate(bx, by, self.plate)
+            - volume::lid_hollow(bx, by, self.fit, self.rim);
+        if self.style == 1 {
+            v += volume::lid_socket(bx, by);
+        }
+        v
+    }
+
+    pub fn validate(&self) -> Result<(), Invalid> {
+        for (field, n) in [("grid_x", self.grid_x), ("grid_y", self.grid_y)] {
+            if n < 1 {
+                return Err(bad(field, "at least 1 grid unit"));
+            }
+        }
+        if self.style as usize >= LID_STYLE.len() {
+            return Err(bad(
+                "style",
+                format!(
+                    "one of {} — or 0 to {} as a number",
+                    LID_STYLE.join(", "),
+                    LID_STYLE.len() - 1
+                ),
+            ));
+        }
+        if !(0.4..=5.0).contains(&self.plate) {
+            return Err(bad("plate", "0.4 to 5 mm"));
+        }
+        if !(0.4..=5.0).contains(&self.rim) {
+            return Err(bad("rim", "0.4 to 5 mm"));
+        }
+        // The plug's flare is the foot's less the fit, so a fit as large as the
+        // flare leaves no flare at all and a larger one would invert it. At the
+        // other end a negative fit would make the plug wider than the socket.
+        if !(0.0..spec::FOOT_C2).contains(&self.fit) {
+            return Err(bad(
+                "fit",
+                format!(
+                    "0 to {} mm: the plug's flare is the foot's {} less this, so it cannot \
+                     take the whole flare",
+                    spec::FOOT_C2,
+                    spec::FOOT_C2
+                ),
+            ));
+        }
+        // The rim is cut inside the plug's narrowest section, so two rims plus
+        // the hollow have to fit across the lid.
+        let (bx, by, _) = self.size();
+        let i = spec::FOOT_C2 - self.fit + spec::FOOT_C1 + self.rim;
+        if bx - 2.0 * i <= 0.0 || by - 2.0 * i <= 0.0 {
+            return Err(bad("rim", "too thick: nothing would be left to hollow out"));
+        }
+        Ok(())
+    }
+}
+
 /// A baseplate. Far fewer knobs than a bin, because almost every dimension is
 /// spec rather than taste: the whole plate is `42n` by `42m` by 4.65, and the
 /// pocket profile is fixed.

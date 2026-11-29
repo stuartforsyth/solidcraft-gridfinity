@@ -1,8 +1,8 @@
 # solidcraft-gridfinity
 
 A [Gridfinity](https://gridfinity.xyz) generator for
-[SolidCraft](https://github.com/tangency-labs/solidcraft): bins, baseplates and
-(later) wall-mounted shelves, as a sandboxed WebAssembly plugin.
+[SolidCraft](https://github.com/tangency-labs/solidcraft): bins, baseplates,
+lids and (later) wall-mounted shelves, as a sandboxed WebAssembly plugin.
 
 **Status: Phase 1 complete.** The plugin builds, installs, and makes both bins
 and baseplates — parametric, and editable afterwards in the parameters table.
@@ -42,6 +42,7 @@ parameters.
 |---|---|
 | **Bins** | compartments, scoop, label shelf; base holes none / magnet / +screw / **+printable slit**; lip **none / stacking / thin** — all built. Still to come: blank, storage, parts and eco variants |
 | **Baseplates** | plain, magnet, screw-together, weighted, skeletonised; sized by grid count **or fitted to a drawer** |
+| **Lids** | flat top or a stacking socket another bin seats on — both built. The plug is the bin's own foot profile with a fit allowance, so it needs no dimension the spec did not already have |
 | **Shelves** | gridfinity shelves with pluggable mount backends — **IKEA Skådis T-mount clip first** |
 
 ## Layout

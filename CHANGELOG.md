@@ -4,6 +4,52 @@ Versions are the plugin's, as `plugin.json` reports them. Installing a new one
 replaces the old: the content hash changes on every rebuild, so SolidCraft
 treats it as a different package.
 
+## 0.4.0 — 2026-11-29
+
+**Lids.** A third entry, `gridfinity.lid`: a plate on a perimeter plug that
+drops into a bin's stacking lip, with a **flat** top or a **stacking** one that
+another bin seats on.
+
+### It needed no new dimensions
+
+Four reference lids were measured (`spec/DIMENSIONS.md` §8) and the useful
+result was that a lid is made of profiles this project had already measured for
+other reasons:
+
+- the **plug** underneath is the bin's foot (§2) with its flare shortened by a
+  fit allowance. At the measured 0.25 that is 0.8 / 1.8 / 1.90 against the
+  foot's 0.8 / 1.8 / 2.15 — reproducing the reference lid exactly;
+- the **socket** on top is the baseplate's pocket (§5), so a bin seats on a lid
+  the way it seats on a baseplate.
+
+Three `choice` parameters are new — plate thickness, rim and fit — and nothing
+else. No row in §8 is marked `single` or `conflict`.
+
+Both profiles run **once round the perimeter**, which the meshes measured
+rather than assumed: the stacking feature adds 1045.8 mm³ to a 1×1 but only
+2236.6 to a 1×2, and nothing patterned per cell scales like that. So a lid has
+no pattern feature at all — nine features whatever the grid.
+
+### Order your cuts so each opens into something already open
+
+The socket cuts were ordered bottom-up, the order `baseplate.rs` uses. After
+two of the three the cavity is a hole with solid slab still over it — a sealed
+void — and **the kernel validates after every boolean**, so that intermediate
+state is refused even though the next feature would have opened it. Four of
+five lid cases died on it.
+
+Reversed, it works. The baseplate escapes the same trap only because its pocket
+opens onto the plate's underside from the first cut. `FINDINGS.md` §3a, which
+also records the two coincident-face variants and the bisection that found it
+after two plausible wrong fixes.
+
+### Also
+
+- `multi.py` now puts a bin, a second bin, a baseplate **and a lid** in one
+  design: 24 checks, including that `lid_style=0` edits the lid in the
+  parameters table and leaves the other three alone.
+- An extrude that fails now names the feature it was building.
+
 ## 0.3.4 — 2026-11-29
 
 **Real dropdowns, and the units back.** `stacking_lip` and `base_holes` are

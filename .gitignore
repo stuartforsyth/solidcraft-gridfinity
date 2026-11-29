@@ -20,6 +20,12 @@ reference/skadis/*
 !reference/skadis/README.md
 !reference/skadis/SOURCE.md
 
+# Same hazard, different folder: `reference/*.stl` above does not reach into a
+# subfolder, so these need their own rule. Third-party lid meshes, measured in
+# spec/DIMENSIONS.md §8 and not redistributed.
+reference/lids/*
+!reference/lids/README.md
+
 # Editors / OS
 .DS_Store
 *.swp

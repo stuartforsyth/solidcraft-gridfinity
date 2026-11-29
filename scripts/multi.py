@@ -143,12 +143,15 @@ def main() -> int:
 
     hash_ = approval(exe, workdir)
 
-    # The three objects, each its own action, in one design. A second bin is the
-    # hard case: on its own, every feature name it wants is already taken.
+    # The four objects, each its own action, in one design. A second bin is the
+    # hard case: on its own, every feature name it wants is already taken. The
+    # lid is the fourth kind, and the one that would catch a scope that had
+    # learned only "bin" and "plate".
     objects = [
         ("bin", {"grid_x": 2, "grid_y": 1, "grid_z": 3}, "Bin"),
         ("bin", {"grid_x": 1, "grid_y": 1, "grid_z": 3}, "Bin 2"),
         ("baseplate", {"grid_x": 3, "grid_y": 2}, "Baseplate"),
+        ("lid", {"grid_x": 2, "grid_y": 1, "style": "stacking"}, "Lid"),
     ]
     together, _ = run_script(
         exe, [call(e, p, hash_) for e, p, _ in objects], workdir, "together")
@@ -191,9 +194,13 @@ def main() -> int:
 
     # 4. One object's switches and grid are its own.
     for param, target, others in [
-        ("bin2_stacking_lip=0", "Bin 2", ["Bin", "Baseplate"]),
-        ("bin_grid_x=3", "Bin", ["Bin 2", "Baseplate"]),
-        ("plate_grid_y=3", "Baseplate", ["Bin", "Bin 2"]),
+        ("bin2_stacking_lip=0", "Bin 2", ["Bin", "Baseplate", "Lid"]),
+        ("bin_grid_x=3", "Bin", ["Bin 2", "Baseplate", "Lid"]),
+        ("plate_grid_y=3", "Baseplate", ["Bin", "Bin 2", "Lid"]),
+        # The lid's style is a NUMBER in the design even though the dialog
+        # offers names, because the configuration rules compare it with eq.
+        # This is the check that the two halves of that arrangement meet.
+        ("lid_style=0", "Lid", ["Bin", "Bin 2", "Baseplate"]),
     ]:
         name, value = param.split("=")
         edited = edit(exe, together, workdir, f"edit-{name}", {name: value})

@@ -97,6 +97,56 @@ pub mod default {
     pub const SCOOP_R: f64 = 21.0;
     pub const SHELF_W: f64 = 12.0;
     pub const SHELF_T: f64 = 1.2;
+
+    /// How much narrower a lid's plug is than the lip socket it drops into.
+    ///
+    /// **Measured** off an Anylid mesh (`spec/DIMENSIONS.md` §8): its plug is
+    /// 0.8 / 1.8 / **1.90** against this project's foot at 0.8 / 1.8 / 2.15 —
+    /// the same profile with its flare shortened by 0.25, which drops the
+    /// total and the bottom inset by 0.25 each and leaves the chamfer and the
+    /// vertical alone. A fit allowance, so printer- and filament-dependent: a
+    /// parameter, never a constant.
+    pub const LID_FIT: f64 = 0.25;
+    /// A lid's top plate. `choice`: Anylid uses 0.8 and both print, so this
+    /// follows the project's own wall default instead.
+    pub const LID_PLATE: f64 = 1.2;
+    /// The rim left under that plate. The lid is hollow below it — a solid
+    /// plug would be about 7,750 mm3 of plastic on a 1x1.
+    pub const LID_RIM: f64 = 1.2;
+}
+
+/// The smallest corner radius a lid's hollow may have.
+///
+/// Not a Gridfinity dimension — a kernel accommodation, and a safe one. The
+/// hollow is inset further than the outer radius (3.90 against 3.75 at the
+/// defaults), and the true inward offset of a rounded rectangle past its own
+/// radius has **square** corners. `sketch.rectangle.rounded` refuses a radius
+/// of 0: "radius must be positive". Rounding the corner instead only makes the
+/// cavity *smaller* — area is `w*h - K*r^2`, so a larger radius removes less —
+/// so a floor here always leaves more material than a true offset would, never
+/// less. `volume.rs` applies the same floor, so the arithmetic still matches
+/// the kernel exactly.
+pub const LID_HOLLOW_R: f64 = 0.4;
+
+/// A stacking lid's socket: the baseplate's pocket, `LIP_LAND` shallower.
+///
+/// The land is not cosmetic. A flare that reaches full width exactly at the
+/// slab's top face leaves the rim a **knife edge**, and the kernel refuses the
+/// boolean outright: "Bad Inner shells: Inner shell is not geometrically
+/// inside its containing outerShell". Measured — every lid above 1x1 failed on
+/// it, and 1x1 passed only by luck. The bin's lip carries `LIP_LAND` for the
+/// same reason, which is why this reuses it rather than inventing a number.
+///
+/// The cost is that a bin stands `STACK_GAP + LIP_LAND` proud of a lid rather
+/// than `STACK_GAP`: 0.2 instead of 0.1. The horizontal fit is unchanged, so
+/// the bin locates exactly as it does on a baseplate.
+pub const fn lid_socket_h() -> f64 {
+    PLATE_C1 + PLATE_WALL + PLATE_C2 - LIP_LAND
+}
+
+/// A lid's plug: the foot with its flare shortened by the fit allowance.
+pub const fn lid_plug_h(fit: f64) -> f64 {
+    FOOT_C1 + FOOT_WALL + FOOT_C2 - fit
 }
 
 /// The foot's height, and so the offset between a bin's height in units and its

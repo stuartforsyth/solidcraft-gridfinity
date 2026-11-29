@@ -1,0 +1,19 @@
+{
+  "entry": "lid",
+  "params": {},
+  "expect": {
+    "reply": {
+      "result": {
+        "cells": 2,
+        "volume_mm3": 8404.24484145
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 8404.24484145
+      }
+    },
+    "tolerance": 1e-09
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "entry": "lid",
+  "params": {
+    "grid_x": 2,
+    "grid_y": 2,
+    "plate": 2.4,
+    "rim": 2.0,
+    "fit": 0.4
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "cells": 4,
+        "volume_mm3": 23386.821005963
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 23386.821005963
+      }
+    },
+    "tolerance": 1e-09
+  }
+}

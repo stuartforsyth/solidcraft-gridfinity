@@ -281,7 +281,13 @@ impl<'r, R: Runner> Design<'r, R> {
             Body::New => map.insert("body_name".into(), json!(body_name)),
             Body::Own => map.insert("targets".into(), json!([body_name])),
         };
-        let reply = self.cmd("solid.extrude", args)?;
+        // Name the feature in the failure. The host reports the body and the
+        // kernel's complaint but not which extrude asked for it, and with
+        // twenty-odd of them per object that is the difference between a
+        // one-line fix and a bisection.
+        let reply = self
+            .cmd("solid.extrude", args)
+            .map_err(|e| format!("extruding `{name}`: {e}"))?;
         Ok(reply["feature"].as_u64().unwrap_or(0))
     }
 

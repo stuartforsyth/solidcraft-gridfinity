@@ -248,6 +248,59 @@ Smaller things:
 
 ---
 
+## 3a. Every cut is validated on its own, so no *intermediate* state may hold a sealed void
+
+Found 2026-11-29, building the lid's stacking socket. Four of five lid cases
+died on one feature:
+
+```
+solid.extrude failed: body `Lid`: SMLib boolean: SMLib's check refuses the result:
+SmBrep::Test #12 Bad Inner shells: NonInfiniteRegion
+  Inner shell is not geometrically inside its containing outerShell
+```
+
+The socket is a slab with the baseplate's pocket profile cut into it, and the
+cuts were ordered bottom-up — chamfer, wall, flare — which is the order
+`baseplate.rs` uses and which works there. **After the first two cuts the
+cavity is a hole with solid slab still over it: a sealed void.** The third cut
+would have opened it on the very next feature, but the kernel validates after
+*every* boolean, so the intermediate body is refused on its own.
+
+Reversing the three — flare, wall, chamfer — fixed it outright: each cut then
+opens into a void that already reaches the surface. All 22 cases pass.
+
+**The baseplate escapes it by luck of geometry, not by being right.** Its
+pocket opens onto the plate's underside from the first cut, so it is never
+closed. A lid's socket has the top plate beneath it and can only be opened from
+above. So the rule is not "cut bottom-up" or "cut top-down" — it is **order the
+cuts so that each one connects to something already open.**
+
+### Two related coincident-face traps, same family
+
+Both also produce "Inner shell is not geometrically inside its containing
+outerShell", and both are avoided by overshooting rather than meeting a face
+exactly:
+
+- A through-cut whose end face is **coplanar with the body's own face** reads
+  as sealed. The lid's hollow is cut from `-1 mm`, not from `0`, so it clearly
+  breaks the underside.
+- The same at the top: the socket's flare cut runs past the slab's top face.
+  A 45° taper's inset at a given height does not change when the extrusion is
+  made longer, so the overshoot removes nothing extra.
+
+### How it was found, which is the transferable part
+
+Bisection on the real host, not reasoning. Two wrong fixes went in first — a
+land on the socket rim, and the flare overshoot — each plausible, each
+leaving all four cases failing. What settled it in three build cycles was
+deleting geometry until the failure moved: socket removed (passed), slab only
+(passed), chamfer only (passed), chamfer + wall (**failed**). That named the
+feature in a way the error message never did.
+
+The land and the overshoots were kept. They are right for their own reasons —
+the bin's lip carries the same land, and a knife-edged rim prints badly — but
+**neither was the bug**, and the comments say so.
+
 ## 4. Verifying: the model will lie to you politely
 
 A cut that misses, a join that did not join, a pattern that stopped following
