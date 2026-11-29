@@ -273,6 +273,18 @@ A bin build makes 220 host calls. The 256 in `plugin.inspect`'s
 both entries here are jobs. Written down because 256 was briefly believed and
 nearly cost the parameters table its readable derived values.
 
+## Design sketches live in `docs/`, as files
+
+**Never publish a visual document to the web.** Stuart does not want to log in
+to read his own project's documents. Write self-contained HTML into `docs/` —
+everything inlined, no fonts fetched, no network — with a real `<!doctype>`,
+`<meta charset="utf-8">` and `<head>`, so a `file://` URL renders exactly as it
+would anywhere else and git keeps it.
+
+```sh
+xdg-open docs/shelf-design.html
+```
+
 ## Open questions
 
 Blocking, in `spec/DIMENSIONS.md` §7:
