@@ -26,6 +26,12 @@ reference/skadis/*
 reference/lids/*
 !reference/lids/README.md
 
+reference/baseplates/*
+!reference/baseplates/README.md
+
+reference/bins/*
+!reference/bins/README.md
+
 # Editors / OS
 .DS_Store
 *.swp
