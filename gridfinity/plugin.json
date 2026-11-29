@@ -1,7 +1,7 @@
 {
   "id": "gridfinity",
   "name": "Gridfinity",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Gridfinity bins and baseplates as an editable parametric model: change the grid in the parameters table afterwards and the object follows, feet and holes with it. Several objects can share one design.",
   "capabilities": [
     "commands@0.2"
@@ -78,19 +78,23 @@
             },
             "wall": {
               "type": "number",
-              "title": "Wall thickness (mm)",
+              "title": "Wall thickness",
+              "unit": "mm",
               "default": 1.2,
               "minimum": 0.4,
               "maximum": 4
             },
             "stacking_lip": {
-              "type": "integer",
+              "type": "string",
               "title": "Stacking lip",
-              "default": 1,
-              "minimum": 0,
-              "maximum": 2,
+              "default": "stacking",
               "x-solidcraft-section": "Rim",
-              "description": "0 = none, 1 = stacking, 2 = thin. The lip another bin's feet sit in. Neither style makes the bin taller: both are formed inside the same envelope. Thin is a different, shallower profile rather than a trimmed one, and uses about a fifth of the material."
+              "description": "The lip another bin's feet sit in. Neither style makes the bin taller: both are formed inside the same envelope. Thin is a different, shallower profile rather than a trimmed one, and uses about a fifth of the material.",
+              "enum": [
+                "none",
+                "stacking",
+                "thin"
+              ]
             },
             "scoop": {
               "type": "boolean",
@@ -106,17 +110,22 @@
               "description": "A shelf along the back of each compartment with a 45 degree underside, so it prints without support."
             },
             "base_holes": {
-              "type": "integer",
+              "type": "string",
               "title": "Base holes",
-              "default": 2,
-              "minimum": 0,
-              "maximum": 3,
+              "default": "screw",
               "x-solidcraft-section": "Base",
-              "description": "0 = none, 1 = magnet pockets, 2 = magnet pockets and screw holes, 3 = magnet pockets, screw holes and printable slit. Switchable afterwards: the cuts are driven by a base_holes parameter. The printable slit adds two bridging layers so the screw hole prints over the magnet pocket without support."
+              "description": "What the underside gets. magnet is a pocket per foot; screw adds a screw hole through each; slit adds the two bridging layers that let the screw hole print over the pocket without support. Switchable afterwards: the cuts are driven by a base_holes parameter.",
+              "enum": [
+                "none",
+                "magnet",
+                "screw",
+                "slit"
+              ]
             },
             "magnet_d": {
               "type": "number",
-              "title": "Magnet pocket diameter (mm)",
+              "title": "Magnet pocket diameter",
+              "unit": "mm",
               "default": 6.5,
               "minimum": 3,
               "maximum": 8.5,
@@ -124,24 +133,25 @@
               "x-solidcraft-visible-when": {
                 "field": "base_holes",
                 "in": [
-                  1,
-                  2,
-                  3
+                  "magnet",
+                  "screw",
+                  "slit"
                 ]
               }
             },
             "magnet_depth": {
               "type": "number",
-              "title": "Magnet pocket depth (mm)",
+              "title": "Magnet pocket depth",
+              "unit": "mm",
               "default": 2.4,
               "minimum": 1,
               "maximum": 4,
               "x-solidcraft-visible-when": {
                 "field": "base_holes",
                 "in": [
-                  1,
-                  2,
-                  3
+                  "magnet",
+                  "screw",
+                  "slit"
                 ]
               }
             }

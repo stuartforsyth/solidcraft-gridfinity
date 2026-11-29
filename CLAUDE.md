@@ -236,6 +236,17 @@ dialog that had never drawn, through every version up to 0.3.2.
 
 - **Dropdowns are string-only.** An integer with `enum`/`oneOf` is undrawable,
   and **one undrawable field blanks the whole form**.
+- **A field's type binds every caller, not just the dialog.** The host
+  validates an entry's parameters against its input schema *before the plugin
+  runs*, on every path. Making `base_holes` a string to get a dropdown refused
+  `base_holes: 2` from MCP, the CLI and six of sixteen test cases — *"must be
+  of type string"*. So a dropdown is a **breaking API change**, and there is no
+  accept-both schema: the renderer matches one `type`, so
+  `type: ["string","integer"]` is undrawable and blanks the form just as an
+  integer `oneOf` did. The *design* parameter stays numeric for the
+  configuration rules; `params.rs` holds the one name-per-number table and a
+  guard fails `cargo test` if the schema's `enum` drifts from it in content or
+  order.
 - The `manifest` test module in `lib.rs` ports the renderer's own match arm.
   Add to it rather than relying on `plugin check`.
 - When the dialog misbehaves, **read `crates/ui-egui/src/plugin_menu.rs` or a

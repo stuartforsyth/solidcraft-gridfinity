@@ -16,6 +16,28 @@ fn bad(field: &str, why: impl Into<String>) -> Invalid {
     (field.to_owned(), why.into())
 }
 
+/// The names the dialog offers for `base_holes`, each at the number the model
+/// uses.
+///
+/// Two constraints meet here and they pull opposite ways. **The dialog can only
+/// draw a dropdown on strings** — the renderer matches `("string", true)` and
+/// nothing else, and one undrawable field blanks the entire form
+/// (`FINDINGS.md` §0, which cost this project three releases). But **the
+/// parameter written into the design has to be a number**, because the
+/// configuration rules compare it with `eq` and `ge`, and those rules are what
+/// make the option editable in the parameters table afterwards.
+///
+/// So the schema offers names, the model carries numbers, and this table is the
+/// only thing that crosses between them. `plugin.json`'s `enum` must list
+/// exactly these, in this order — `every_dropdown_offers_exactly_the_names_the
+/// _builder_resolves` in `lib.rs` fails if they drift, because nothing else
+/// would notice: every test case, every MCP call and every `--param` passes the
+/// number.
+pub const BASE_HOLES: &[&str] = &["none", "magnet", "screw", "slit"];
+
+/// The same, for `stacking_lip`. See [`BASE_HOLES`] for why it works this way.
+pub const STACKING_LIP: &[&str] = &["none", "stacking", "thin"];
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Bin {
     pub grid_x: u32,
@@ -24,11 +46,13 @@ pub struct Bin {
     pub wall: f64,
     pub div_x: u32,
     pub div_y: u32,
-    /// 0 none, 1 magnet, 2 magnet and screw.
+    /// Indexes [`BASE_HOLES`]: 0 none, 1 magnet, 2 magnet and screw, 3 with
+    /// the printable slit.
     pub base_holes: u32,
     pub magnet_d: f64,
     pub magnet_depth: f64,
-    /// 0 none, 1 the stacking profile.
+    /// Indexes [`STACKING_LIP`]: 0 none, 1 the stacking profile, 2 the thin
+    /// one.
     pub stacking_lip: u32,
     pub scoop: bool,
     pub label_shelf: bool,
@@ -63,6 +87,31 @@ impl Bin {
         };
         let num = |k: &str, fallback: f64| v.get(k).and_then(Value::as_f64).unwrap_or(fallback);
         let flag = |k: &str, fallback: bool| v.get(k).and_then(Value::as_bool).unwrap_or(fallback);
+        // Every caller through the host sends a **name**, not a number.
+        //
+        // The host validates params against the input schema before the plugin
+        // runs, so once these fields are strings a number is refused outright
+        // with "must be of type string" — measured: making the switch failed
+        // 6 of 16 plugin cases until each was changed to a name. There is no
+        // numeric path left through the host, for MCP, the CLI or a test case.
+        //
+        // The numeric arm stays anyway, and deliberately. It cannot fire on
+        // today's host, but if it is ever reached — a looser host, or the
+        // component driven directly — falling back to the default instead would
+        // build a bin nobody asked for and report success. Being unreachable is
+        // cheaper than being silently wrong.
+        //
+        // An unrecognised name becomes an out-of-range number rather than the
+        // default, for the same reason: `validate` then refuses it by name.
+        let choice = |k: &str, names: &[&str], fallback: u32| match v.get(k) {
+            Some(Value::String(s)) => names
+                .iter()
+                .position(|n| n.eq_ignore_ascii_case(s.trim()))
+                .map_or(u32::MAX, |i| i as u32),
+            other => other
+                .and_then(Value::as_f64)
+                .map_or(fallback, |n| n.round().max(0.0) as u32),
+        };
         Bin {
             grid_x: int("grid_x", d.grid_x),
             grid_y: int("grid_y", d.grid_y),
@@ -70,10 +119,10 @@ impl Bin {
             wall: num("wall", d.wall),
             div_x: int("div_x", d.div_x),
             div_y: int("div_y", d.div_y),
-            base_holes: int("base_holes", d.base_holes),
+            base_holes: choice("base_holes", BASE_HOLES, d.base_holes),
             magnet_d: num("magnet_d", d.magnet_d),
             magnet_depth: num("magnet_depth", d.magnet_depth),
-            stacking_lip: int("stacking_lip", d.stacking_lip),
+            stacking_lip: choice("stacking_lip", STACKING_LIP, d.stacking_lip),
             scoop: flag("scoop", d.scoop),
             label_shelf: flag("label_shelf", d.label_shelf),
         }
@@ -163,8 +212,7 @@ impl Bin {
         let inside_r = spec::default::INSIDE_R;
         let void = volume::comp_void(comp_w, comp_d, inside_r);
 
-        let mut v = cells * volume::one_foot()
-            + volume::body_prism(bx, by, bh - spec::foot_h())
+        let mut v = cells * volume::one_foot() + volume::body_prism(bx, by, bh - spec::foot_h())
             - compartments * void * (bh - spec::UNIT_H);
 
         if self.scoop {
@@ -172,12 +220,7 @@ impl Bin {
         }
         if self.label_shelf {
             v += compartments
-                * volume::shelf(
-                    comp_w,
-                    self.shelf_eff(),
-                    spec::default::SHELF_T,
-                    inside_r,
-                );
+                * volume::shelf(comp_w, self.shelf_eff(), spec::default::SHELF_T, inside_r);
         }
         if self.stacking_lip == 1 {
             v += volume::lip(bx, by, compartments, void, self.wall, self.lip_region());
@@ -224,16 +267,26 @@ impl Bin {
         if !(0.4..=4.0).contains(&self.wall) {
             return Err(bad("wall", "0.4 to 4 mm"));
         }
-        if self.base_holes > 3 {
+        // Phrased with the names first, because that is what the dialog shows
+        // and what an unrecognised string lands here as.
+        if self.base_holes as usize >= BASE_HOLES.len() {
             return Err(bad(
                 "base_holes",
-                "0 none, 1 magnet, 2 magnet and screw, or 3 with the printable slit",
+                format!(
+                    "one of {} — or 0 to {} as a number",
+                    BASE_HOLES.join(", "),
+                    BASE_HOLES.len() - 1
+                ),
             ));
         }
-        if self.stacking_lip > 2 {
+        if self.stacking_lip as usize >= STACKING_LIP.len() {
             return Err(bad(
                 "stacking_lip",
-                "0 none, 1 stacking, or 2 thin",
+                format!(
+                    "one of {} — or 0 to {} as a number",
+                    STACKING_LIP.join(", "),
+                    STACKING_LIP.len() - 1
+                ),
             ));
         }
         // The thin lip's chamfer is its inset less the wall, so a wall as thick

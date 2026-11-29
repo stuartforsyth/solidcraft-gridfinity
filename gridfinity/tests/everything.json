@@ -6,8 +6,8 @@
     "grid_z": 6,
     "div_x": 2,
     "div_y": 2,
-    "base_holes": 2,
-    "stacking_lip": 1,
+    "base_holes": "screw",
+    "stacking_lip": "stacking",
     "scoop": true,
     "label_shelf": true
   },

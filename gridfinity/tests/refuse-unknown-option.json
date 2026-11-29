@@ -1,0 +1,13 @@
+{
+  "entry": "bin",
+  "params": {
+    "grid_x": 1,
+    "grid_y": 1,
+    "grid_z": 3,
+    "base_holes": "magnets"
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "slit"
+  }
+}

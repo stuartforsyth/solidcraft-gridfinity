@@ -4,7 +4,7 @@
     "grid_x": 2,
     "grid_y": 1,
     "grid_z": 3,
-    "stacking_lip": 2
+    "stacking_lip": "thin"
   },
   "expect": {
     "reply": {

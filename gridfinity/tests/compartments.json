@@ -6,7 +6,7 @@
     "grid_z": 3,
     "div_x": 2,
     "div_y": 1,
-    "base_holes": 2
+    "base_holes": "screw"
   },
   "expect": {
     "reply": {

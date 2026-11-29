@@ -6,7 +6,7 @@
     "grid_z": 6,
     "div_x": 2,
     "div_y": 2,
-    "base_holes": 1
+    "base_holes": "magnet"
   },
   "expect": {
     "reply": {

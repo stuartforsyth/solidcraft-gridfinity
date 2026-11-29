@@ -195,9 +195,7 @@ mod manifest {
             // dropdown; newer builds add minLength/maxLength/format. Keep the
             // stricter list so the dialog draws on both.
             ("string", true) => Some(&["enum", "oneOf"]),
-            ("string", false) => {
-                Some(&["minLength", "maxLength", "format", "x-solidcraft-font"])
-            }
+            ("string", false) => Some(&["minLength", "maxLength", "format", "x-solidcraft-font"]),
             _ => None,
         }
     }
@@ -213,9 +211,87 @@ mod manifest {
         "x-solidcraft-sections",
     ];
 
+    /// Every unit SolidCraft knows, from the host's own refusal message:
+    /// `unknown unit \`u\` (mm, cm, m, um, µm, in, …)`.
+    const UNITS: &[&str] = &[
+        "mm", "cm", "m", "um", "µm", "in", "inch", "ft", "yd", "km", "mil", "nm", "deg", "rad",
+        "g", "kg", "lb", "ml", "mm³", "cm³", "m³", "in³", "ft³", "mm²", "cm²", "m²", "in²", "ft²",
+    ];
+
     fn entries() -> Vec<Value> {
         let m: Value = serde_json::from_str(MANIFEST).expect("the manifest is JSON");
         m["runtime"]["entries"].as_array().expect("entries").clone()
+    }
+
+    #[test]
+    fn every_unit_is_one_the_host_knows() {
+        // `grid_x`, `grid_y` and `grid_z` once declared `"unit": "u"` for
+        // "cells", and `u` is not a unit — `parameters.add` answers
+        // ``unknown unit `u` `` and lists the real ones. An input schema the
+        // host cannot draw leaves Run switched off under "This entry needs to
+        // be run from the agent or CLI".
+        //
+        // That was never the cause of the dead dialog (see
+        // `the_schema_uses_only_keywords_the_dialog_draws`), and chasing it
+        // cost two releases. But it is a real way to break the form, and 0.3.2
+        // removed every `unit` key while hunting the wrong bug, which took this
+        // guard with it. The units are back on `wall`, `magnet_d` and
+        // `magnet_depth`, so the guard is too.
+        for e in entries() {
+            let name = e["name"].as_str().unwrap_or("?");
+            for (field, schema) in e["input_schema"]["properties"]
+                .as_object()
+                .expect("properties")
+            {
+                let Some(unit) = schema["unit"].as_str() else {
+                    continue;
+                };
+                assert!(
+                    UNITS.contains(&unit),
+                    "{name}.{field} declares unit `{unit}`, which the host does not know, \
+                     so the whole dialog refuses to draw"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn every_dropdown_offers_exactly_the_names_the_builder_resolves() {
+        // The dialog can only draw a dropdown on strings, but the design has to
+        // carry a number, because the configuration rules compare it with
+        // `eq`/`ge`. So `params.rs` holds a name-per-number table and the
+        // manifest holds the names, and they must not drift: a schema offering
+        // an option the table does not know would resolve to an out-of-range
+        // number and be refused, and one in a different ORDER would silently
+        // build the wrong variant.
+        //
+        // Nothing else would catch either. Every plugin test case, every MCP
+        // call and every `--param` in `scripts/sweep.py` passes the number and
+        // never reads this enum.
+        for (entry, field, names) in [
+            ("bin", "stacking_lip", crate::params::STACKING_LIP),
+            ("bin", "base_holes", crate::params::BASE_HOLES),
+        ] {
+            let e = entries()
+                .into_iter()
+                .find(|e| e["name"] == entry)
+                .unwrap_or_else(|| panic!("no entry {entry}"));
+            let f = &e["input_schema"]["properties"][field];
+            let offered: Vec<&str> = f["enum"]
+                .as_array()
+                .unwrap_or_else(|| panic!("{entry}.{field} has no enum"))
+                .iter()
+                .map(|v| v.as_str().expect("a string option"))
+                .collect();
+            assert_eq!(offered, names, "{entry}.{field} offers the wrong names");
+            let default = f["default"]
+                .as_str()
+                .unwrap_or_else(|| panic!("{entry}.{field}'s default is not one of its names"));
+            assert!(
+                names.contains(&default),
+                "{entry}.{field} defaults to `{default}`, which it does not offer"
+            );
+        }
     }
 
     #[test]
@@ -314,6 +390,11 @@ mod manifest {
                 // old manifest reintroducing one should still be checked.)
                 let allowed: Vec<Value> = if let Some(options) = target["oneOf"].as_array() {
                     options.iter().map(|o| o["const"].clone()).collect()
+                } else if let Some(values) = target["enum"].as_array() {
+                    // The form a dropdown actually takes here: a string `enum`.
+                    // Without this arm the whole check would fall through to
+                    // `continue` and silently stop guarding anything.
+                    values.clone()
                 } else if target["type"] == "integer" {
                     let lo = target["minimum"].as_i64().expect("a minimum");
                     let hi = target["maximum"].as_i64().expect("a maximum");
@@ -336,7 +417,18 @@ mod manifest {
                 // Every option the pocket is needed for must show its fields.
                 if controller == "base_holes" && field.starts_with("magnet") {
                     for v in &allowed {
-                        let n = v.as_u64().unwrap_or(0);
+                        // `base_holes` is a string in the schema and a number in
+                        // the model. Resolve through the same table `params.rs`
+                        // reads, so this cannot be fooled by a rename.
+                        let n = match v.as_str() {
+                            Some(s) => crate::params::BASE_HOLES
+                                .iter()
+                                .position(|x| *x == s)
+                                .unwrap_or_else(|| {
+                                    panic!("base_holes offers `{s}`, unknown to params.rs")
+                                }) as u64,
+                            None => v.as_u64().unwrap_or(0),
+                        };
                         assert_eq!(
                             n >= 1,
                             wanted.contains(v),
@@ -416,6 +508,46 @@ mod tests {
         // baseplate in one design must not disagree about the pitch.
         for shared in ["pitch", "unit_h"] {
             assert!(names.contains(&shared), "missing shared parameter {shared}");
+        }
+    }
+
+    #[test]
+    fn a_dropdown_name_and_its_number_mean_the_same_thing() {
+        // Everything through the host sends "slit" — the host type-checks
+        // params against the schema, so the numeric form no longer reaches the
+        // plugin at all. This pins the resolution itself: the name must land on
+        // the index the model and `volume()` use, or the dialog would build a
+        // variant whose expected volume was computed for another one.
+        for (table, field) in [
+            (params::BASE_HOLES, "base_holes"),
+            (params::STACKING_LIP, "stacking_lip"),
+        ] {
+            for (i, name) in table.iter().enumerate() {
+                assert_eq!(
+                    Bin::from_json(&json!({ field: name })),
+                    Bin::from_json(&json!({ field: i })),
+                    "{field} = {name:?} and {i} disagree"
+                );
+            }
+        }
+        // Case and stray whitespace are the dialog's problem, not the user's.
+        assert_eq!(
+            Bin::from_json(&json!({ "base_holes": " Slit " })).base_holes,
+            3
+        );
+        // An unknown name must be refused by name, NOT quietly defaulted —
+        // falling back to the default would build a bin the caller did not ask
+        // for and report success.
+        for wrong in ["magnets", "stacking", ""] {
+            let b = Bin::from_json(&json!({ "base_holes": wrong }));
+            let (field, why) = b
+                .validate()
+                .expect_err(&format!("base_holes {wrong:?} must be refused"));
+            assert_eq!(field, "base_holes");
+            assert!(
+                why.contains("slit"),
+                "the refusal should list the options: {why}"
+            );
         }
     }
 
@@ -597,9 +729,18 @@ mod tests {
             label_shelf: true,
             ..Bin::default()
         };
-        let stacking = suppressed(&Bin { stacking_lip: 1, ..base.clone() });
-        let thin = suppressed(&Bin { stacking_lip: 2, ..base.clone() });
-        let none = suppressed(&Bin { stacking_lip: 0, ..base.clone() });
+        let stacking = suppressed(&Bin {
+            stacking_lip: 1,
+            ..base.clone()
+        });
+        let thin = suppressed(&Bin {
+            stacking_lip: 2,
+            ..base.clone()
+        });
+        let none = suppressed(&Bin {
+            stacking_lip: 0,
+            ..base.clone()
+        });
 
         // With the default lip chosen, the thin one is off, and vice versa.
         assert!(stacking.iter().all(|n| n.starts_with("Bin Thin lip")));
@@ -625,9 +766,18 @@ mod tests {
         // DIMENSIONS.md 7.2: the default lip is the foot profile (0.8/1.8/2.15,
         // reaching in 2.95) and the thin one is 0.75/1.8/1.95 reaching in 1.95.
         // Its region is shorter, so it leaves the wall higher up.
-        let thin = Bin { stacking_lip: 2, ..Bin::default() };
-        let stacking = Bin { stacking_lip: 1, ..Bin::default() };
-        let none = Bin { stacking_lip: 0, ..Bin::default() };
+        let thin = Bin {
+            stacking_lip: 2,
+            ..Bin::default()
+        };
+        let stacking = Bin {
+            stacking_lip: 1,
+            ..Bin::default()
+        };
+        let none = Bin {
+            stacking_lip: 0,
+            ..Bin::default()
+        };
 
         // Both add material over no lip, and the thin one adds much less.
         let (t, s, n) = (thin.volume(), stacking.volume(), none.volume());
@@ -656,18 +806,29 @@ mod tests {
         }
 
         // A wall as thick as the thin lip's reach leaves it no chamfer.
-        let fat = Bin { stacking_lip: 2, wall: 2.0, ..Bin::default() };
+        let fat = Bin {
+            stacking_lip: 2,
+            wall: 2.0,
+            ..Bin::default()
+        };
         assert_eq!(fat.validate().expect_err("no chamfer left").0, "wall");
         // The default lip reaches in 2.95 and is fine with that wall.
-        Bin { stacking_lip: 1, wall: 2.0, ..Bin::default() }
-            .validate()
-            .expect("the default lip has room");
+        Bin {
+            stacking_lip: 1,
+            wall: 2.0,
+            ..Bin::default()
+        }
+        .validate()
+        .expect("the default lip has room");
         // And 3 is not a style.
         assert_eq!(
-            Bin { stacking_lip: 3, ..Bin::default() }
-                .validate()
-                .expect_err("no such style")
-                .0,
+            Bin {
+                stacking_lip: 3,
+                ..Bin::default()
+            }
+            .validate()
+            .expect_err("no such style")
+            .0,
             "stacking_lip"
         );
     }
@@ -978,7 +1139,10 @@ mod tests {
             vec!["mag_d", "mag_d", "slit_w", "slit_w"]
         );
         assert_eq!(identifiers("42"), Vec::<String>::new());
-        assert_eq!(identifiers("grid_z*unit_h + 4.85"), vec!["grid_z", "unit_h"]);
+        assert_eq!(
+            identifiers("grid_z*unit_h + 4.85"),
+            vec!["grid_z", "unit_h"]
+        );
     }
 
     #[test]
@@ -993,7 +1157,13 @@ mod tests {
                 .map(|a| a["favorite"] == json!(true))
                 .unwrap_or(false)
         };
-        for knob in ["bin_grid_x", "bin_grid_y", "bin_grid_z", "bin_wall", "bin_x0"] {
+        for knob in [
+            "bin_grid_x",
+            "bin_grid_y",
+            "bin_grid_z",
+            "bin_wall",
+            "bin_x0",
+        ] {
             assert!(fav(knob), "{knob} should be a favourite");
         }
         for derived in ["bin_body_h", "bin_comp_w", "bin_lip_z0", "bin_r_bot"] {
@@ -1129,8 +1299,11 @@ mod tests {
         // written before they existed still compiles and behaves.
         struct Bare(Recorder);
         impl Runner for Bare {
-            fn run(&mut self, command: &str, args: serde_json::Value)
-                -> Result<serde_json::Value, String> {
+            fn run(
+                &mut self,
+                command: &str,
+                args: serde_json::Value,
+            ) -> Result<serde_json::Value, String> {
                 self.0.run(command, args)
             }
         }
@@ -1170,9 +1343,10 @@ mod tests {
         let slot_pattern = patterns
             .iter()
             .find(|a| {
-                a["entities"]
-                    .as_array()
-                    .is_some_and(|e| e.iter().any(|x| x.as_str().is_some_and(|s| s.starts_with('a'))))
+                a["entities"].as_array().is_some_and(|e| {
+                    e.iter()
+                        .any(|x| x.as_str().is_some_and(|s| s.starts_with('a')))
+                })
             })
             .expect("the slot's pattern carries its arcs");
         // Four holes per cell, four curves each.
@@ -1194,16 +1368,22 @@ mod tests {
         assert!(why.contains("too narrow"), "{why}");
 
         // It does not bite without the slit asked for.
-        Bin { base_holes: 2, ..narrow.clone() }
-            .validate()
-            .expect("fine without the slit");
+        Bin {
+            base_holes: 2,
+            ..narrow.clone()
+        }
+        .validate()
+        .expect("fine without the slit");
 
         // And 4 is still not a value.
         assert_eq!(
-            Bin { base_holes: 4, ..Bin::default() }
-                .validate()
-                .expect_err("no such option")
-                .0,
+            Bin {
+                base_holes: 4,
+                ..Bin::default()
+            }
+            .validate()
+            .expect_err("no such option")
+            .0,
             "base_holes"
         );
     }
@@ -1225,10 +1405,14 @@ mod tests {
         // And the deepest pocket really is refused at the foot, which is the
         // other half of the argument.
         assert_eq!(
-            Bin { base_holes: 3, magnet_depth: deepest, ..Bin::default() }
-                .validate()
-                .expect_err("as deep as the foot")
-                .0,
+            Bin {
+                base_holes: 3,
+                magnet_depth: deepest,
+                ..Bin::default()
+            }
+            .validate()
+            .expect_err("as deep as the foot")
+            .0,
             "magnet_depth"
         );
     }
@@ -1255,8 +1439,14 @@ mod tests {
         // Either one alone is fine in the same compartment, which is what makes
         // this a collision check and not a size check.
         for only in [
-            Bin { label_shelf: false, ..crowded.clone() },
-            Bin { scoop: false, ..crowded.clone() },
+            Bin {
+                label_shelf: false,
+                ..crowded.clone()
+            },
+            Bin {
+                scoop: false,
+                ..crowded.clone()
+            },
         ] {
             only.validate().expect("one of them alone fits");
         }
@@ -1287,30 +1477,136 @@ mod tests {
         // Keep these in step with the JSON. A case added there and not here is
         // a case whose reply nobody checks.
         let bins: &[(&str, Bin, f64)] = &[
-            ("big-grid", Bin { grid_x: 6, grid_y: 6, grid_z: 6, base_holes: 2,
-                               stacking_lip: 1, ..Bin::default() }, 428_004.368_903_873),
-            ("compartments", Bin { grid_x: 2, grid_y: 1, grid_z: 3, div_x: 2, div_y: 1,
-                                   base_holes: 2, ..Bin::default() }, 28_063.363_632_802),
+            (
+                "big-grid",
+                Bin {
+                    grid_x: 6,
+                    grid_y: 6,
+                    grid_z: 6,
+                    base_holes: 2,
+                    stacking_lip: 1,
+                    ..Bin::default()
+                },
+                428_004.368_903_873,
+            ),
+            (
+                "compartments",
+                Bin {
+                    grid_x: 2,
+                    grid_y: 1,
+                    grid_z: 3,
+                    div_x: 2,
+                    div_y: 1,
+                    base_holes: 2,
+                    ..Bin::default()
+                },
+                28_063.363_632_802,
+            ),
             ("default", Bin::default(), 27_502.462_267_442),
-            ("everything", Bin { grid_x: 3, grid_y: 2, grid_z: 6, div_x: 2, div_y: 2,
-                                 base_holes: 2, stacking_lip: 1, scoop: true,
-                                 label_shelf: true, ..Bin::default() }, 136_235.972_458_905),
-            ("magnets-only", Bin { grid_x: 3, grid_y: 2, grid_z: 6, div_x: 2, div_y: 2,
-                                   base_holes: 1, ..Bin::default() }, 92_885.881_104_372),
-            ("no-holes", Bin { grid_x: 1, grid_y: 1, grid_z: 2, base_holes: 0,
-                               ..Bin::default() }, 13_840.133_038_538),
-            ("no-lip", Bin { grid_x: 2, grid_y: 1, grid_z: 3, base_holes: 2,
-                             stacking_lip: 0, ..Bin::default() }, 26_032.367_354_26),
-            ("slit", Bin { grid_x: 2, grid_y: 1, grid_z: 3, base_holes: 3,
-                           ..Bin::default() }, 27_480.250_837_435),
-            ("thin-lip", Bin { grid_x: 2, grid_y: 1, grid_z: 3, stacking_lip: 2,
-                               ..Bin::default() }, 26_347.141_160_394),
-            ("thin-lip-tall", Bin { grid_x: 1, grid_y: 1, grid_z: 6, base_holes: 0,
-                                    stacking_lip: 2, ..Bin::default() }, 18_262.035_214_848),
+            (
+                "everything",
+                Bin {
+                    grid_x: 3,
+                    grid_y: 2,
+                    grid_z: 6,
+                    div_x: 2,
+                    div_y: 2,
+                    base_holes: 2,
+                    stacking_lip: 1,
+                    scoop: true,
+                    label_shelf: true,
+                    ..Bin::default()
+                },
+                136_235.972_458_905,
+            ),
+            (
+                "magnets-only",
+                Bin {
+                    grid_x: 3,
+                    grid_y: 2,
+                    grid_z: 6,
+                    div_x: 2,
+                    div_y: 2,
+                    base_holes: 1,
+                    ..Bin::default()
+                },
+                92_885.881_104_372,
+            ),
+            (
+                "no-holes",
+                Bin {
+                    grid_x: 1,
+                    grid_y: 1,
+                    grid_z: 2,
+                    base_holes: 0,
+                    ..Bin::default()
+                },
+                13_840.133_038_538,
+            ),
+            (
+                "no-lip",
+                Bin {
+                    grid_x: 2,
+                    grid_y: 1,
+                    grid_z: 3,
+                    base_holes: 2,
+                    stacking_lip: 0,
+                    ..Bin::default()
+                },
+                26_032.367_354_26,
+            ),
+            (
+                "slit",
+                Bin {
+                    grid_x: 2,
+                    grid_y: 1,
+                    grid_z: 3,
+                    base_holes: 3,
+                    ..Bin::default()
+                },
+                27_480.250_837_435,
+            ),
+            (
+                "thin-lip",
+                Bin {
+                    grid_x: 2,
+                    grid_y: 1,
+                    grid_z: 3,
+                    stacking_lip: 2,
+                    ..Bin::default()
+                },
+                26_347.141_160_394,
+            ),
+            (
+                "thin-lip-tall",
+                Bin {
+                    grid_x: 1,
+                    grid_y: 1,
+                    grid_z: 6,
+                    base_holes: 0,
+                    stacking_lip: 2,
+                    ..Bin::default()
+                },
+                18_262.035_214_848,
+            ),
         ];
         let plates: &[(&str, Baseplate, f64)] = &[
-            ("plate-1x1", Baseplate { grid_x: 1, grid_y: 1 }, 1_227.602_725_184),
-            ("plate-5x4", Baseplate { grid_x: 5, grid_y: 4 }, 25_765.499_128_56),
+            (
+                "plate-1x1",
+                Baseplate {
+                    grid_x: 1,
+                    grid_y: 1,
+                },
+                1_227.602_725_184,
+            ),
+            (
+                "plate-5x4",
+                Baseplate {
+                    grid_x: 5,
+                    grid_y: 4,
+                },
+                25_765.499_128_56,
+            ),
             ("plate-default", Baseplate::default(), 7_684.943_883_967),
         ];
 
@@ -1320,12 +1616,18 @@ mod tests {
         for (name, b, measured) in bins {
             let got = b.volume();
             let rel = (got - measured).abs() / measured;
-            assert!(rel < 1e-9, "{name}: arithmetic {got}, kernel {measured} ({rel:.2e})");
+            assert!(
+                rel < 1e-9,
+                "{name}: arithmetic {got}, kernel {measured} ({rel:.2e})"
+            );
         }
         for (name, p, measured) in plates {
             let got = p.volume();
             let rel = (got - measured).abs() / measured;
-            assert!(rel < 1e-9, "{name}: arithmetic {got}, kernel {measured} ({rel:.2e})");
+            assert!(
+                rel < 1e-9,
+                "{name}: arithmetic {got}, kernel {measured} ({rel:.2e})"
+            );
         }
     }
 
@@ -1345,28 +1647,42 @@ mod tests {
         let adds = |b: Bin| b.volume() - base;
 
         assert!(
-            adds(Bin { stacking_lip: 1, ..bare.clone() }) > 0.0,
+            adds(Bin {
+                stacking_lip: 1,
+                ..bare.clone()
+            }) > 0.0,
             "the lip adds material"
         );
         assert!(
-            adds(Bin { scoop: true, ..bare.clone() }) > 0.0,
+            adds(Bin {
+                scoop: true,
+                ..bare.clone()
+            }) > 0.0,
             "the scoop adds material"
         );
         assert!(
-            adds(Bin { label_shelf: true, ..bare.clone() }) > 0.0,
+            adds(Bin {
+                label_shelf: true,
+                ..bare.clone()
+            }) > 0.0,
             "the label shelf adds material"
         );
         assert!(
-            adds(Bin { base_holes: 1, ..bare.clone() }) < 0.0,
+            adds(Bin {
+                base_holes: 1,
+                ..bare.clone()
+            }) < 0.0,
             "magnet pockets remove material"
         );
         assert!(
-            adds(Bin { base_holes: 2, ..bare.clone() })
-                < adds(Bin { base_holes: 1, ..bare.clone() }),
+            adds(Bin {
+                base_holes: 2,
+                ..bare.clone()
+            }) < adds(Bin {
+                base_holes: 1,
+                ..bare.clone()
+            }),
             "screw holes remove more still"
         );
     }
 }
-
-
-

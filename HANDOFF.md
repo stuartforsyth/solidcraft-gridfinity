@@ -1,14 +1,16 @@
 # Handoff
 
-**Last worked: 2026-11-28.** Everything on the old remainders list is done, and
+**Last worked: 2026-11-29.** Everything on the old remainders list is done, and
 the plugin now makes bins (with a printable slit and either lip style),
-baseplates, and several objects in one design.
+baseplates, and several objects in one design. 0.3.4 adds the two dialog
+follow-ups: real dropdowns and the units back.
 
-> ## ⚠ Start here: **0.3.3 has never been opened by a person**
+> ## ⚠ Start here: **no version has ever been opened by a person**
 >
-> The dialog was dead in every version until last night, and the fix in
-> `dist/gridfinity-0.3.3.zip` is **unverified by a human click**. Install it,
-> click **Bin**, and expect twelve fields under collapsible headings.
+> The dialog was dead in every version until 2026-11-28, and neither the fix
+> nor 0.3.4's dropdowns have been **confirmed by a human click**. Install
+> `dist/gridfinity-0.3.4.zip`, click **Bin**, and expect twelve fields under
+> collapsible headings, with **Stacking lip** and **Base holes** as menus.
 >
 > Nothing else is worth starting until that is confirmed, because until it is,
 > nobody can make a bin from the app at all. The rest of the project is in good
@@ -41,7 +43,7 @@ direnv allow                               # or: nix develop
 solidcraft-cli plugin test gridfinity --require-cases
 ```
 
-Current plugin version is **0.3.3**, against SolidCraft **0.51.1** — see
+Current plugin version is **0.3.4**, against SolidCraft **0.51.1** — see
 [CHANGELOG.md](CHANGELOG.md). After any rebuild the content hash changes, so
 reinstall from `dist/` through **Preferences › Plugins** — a plugin cannot be
 installed headlessly, by design.
@@ -63,11 +65,11 @@ scripts/multi.py                 # several objects in one design, on the real en
 | `gridfinity.bin` | body, feet, compartments, magnet and screw holes, printable slit, scoop, label shelf, stacking lip **or thin lip** |
 | `gridfinity.baseplate` | slab at `42n` exactly, one pocket patterned across the grid |
 | several objects | a bin, a second bin and a baseplate in one design, each its own action, each placed clear of the last |
-| tests | 54 native, 15 plugin cases, 18 real-engine multi-object checks, clippy clean |
+| tests | 60 native, 16 plugin cases, 18 real-engine multi-object checks, clippy clean |
 | volumes | `volume.rs` computes what every variant should measure from the spec; all 10 measured cases agree below 1e-9 relative |
 | references | `bin-2x1x3.sc` 44/44 on the sweep, `baseplate-3x2.sc` 13/13 |
 | spec | every §7 conflict resolved **by measuring real models**, not by reading |
-| the dialog | **fixed but unconfirmed** — see the warning at the top |
+| the dialog | twelve fields, two of them dropdowns, units on the mm fields — **all unconfirmed by a human**, see the warning at the top |
 
 ---
 
@@ -83,20 +85,39 @@ nothing but `type`, `title` and `default`, confirm *that* draws, then add back
 one keyword at a time. Baseplate is the control — its fields have always been
 plain integers, so it should draw whatever happens to Bin.
 
-Once it is confirmed:
+### ~~1b. The two follow-ups~~ — **DONE 2026-11-29, in 0.3.4**
 
-- **Make the two option fields real dropdowns.** `stacking_lip` and
-  `base_holes` are plain bounded integers now, with their options spelled out
-  in the description ("0 = none, 1 = stacking, 2 = thin"), because **the
-  renderer draws dropdowns on strings only**. Strings would read far better in
-  the dialog. It needs `Bin::from_json` and `check()` in `params.rs` to accept
-  `"stacking"`/`"thin"` as well as the numbers — and the *parameter* written
-  into the design must stay numeric, because the configuration rules compare
-  it with `eq`/`ge`. **1–2 h.**
-- **Put `unit: "mm"` back** on `wall`, `magnet_d` and `magnet_depth`, and drop
-  the "(mm)" I bodged into their titles. It was never the problem: the
-  renderer's annotation list accepts `unit`, and SolidCraft's own
-  `plate-maker` example ships `"unit": "mm"`. **10 min.**
+Both done, and they did **not** wait on the click, because neither depends on
+whether the current schema draws: the dropdowns are a schema change the guards
+check statically, and the units were never the fault.
+
+- **Real dropdowns.** `stacking_lip` is `none`/`stacking`/`thin` and
+  `base_holes` is `none`/`magnet`/`screw`/`slit`, as string `enum`s.
+- **`unit: "mm"` back** on `wall`, `magnet_d` and `magnet_depth`, titles
+  cleaned up, and the unit guard restored — 0.3.2 had deleted it along with the
+  units.
+
+**One finding, and it is a breaking change.** The host validates an entry's
+parameters against its input schema **before the plugin runs**, on every path
+and not only when it draws a dialog. So a number where the schema says string
+is refused with *"must be of type string"*: six of sixteen plugin cases failed
+until each was changed to a name. `base_holes: 2` is now `base_holes: "screw"`
+for MCP, the CLI and every case. There is no way to accept both — the renderer
+matches one `type` string, so `type: ["string","integer"]` is undrawable and
+blanks the form exactly as the integer `oneOf` did.
+
+The design survives it because the **design parameter stays numeric**:
+`params.rs` holds one name-per-number table, the schema offers the names, and
+`multi.py` still edits `bin2_stacking_lip=0` on the real engine. A guard fails
+`cargo test` if the enum drifts from the table in content or order — a reorder
+builds the wrong variant silently and no test case reads the enum. Written up
+in `FINDINGS.md` §0.
+
+A `oneOf` with per-option titles would read better than a bare `enum`. It was
+deliberately not used: nothing here can confirm the renderer tolerates extra
+keys inside an option, and being wrong blanks the whole dialog. **If the
+dropdowns draw, that is the cheap next improvement** — read
+`crates/ui-egui/src/plugin_menu.rs`'s `choices()` first, do not infer it.
 
 ### ~~1a. The host-call ceiling~~ — **withdrawn, I had it wrong**
 
@@ -191,8 +212,8 @@ silent wrong answer for speed, so it should not be taken quietly.
 | | |
 |---|---|
 | confirm the dialog | one click |
-| string dropdowns for the two option fields | 1–2 h |
-| put `unit: "mm"` back | 10 min |
+| ~~string dropdowns for the two option fields~~ | **done**, and it cost about what the 1–2 h said |
+| ~~put `unit: "mm"` back~~ | **done** |
 | ~~multi-object, progress, printable slit, thin lip, scoop/shelf clamp~~ | **all done 2026-11-28** |
 
 Every estimate on the old list held, which is worth recording because they

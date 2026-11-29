@@ -4,7 +4,7 @@
     "grid_x": 1,
     "grid_y": 1,
     "grid_z": 2,
-    "base_holes": 0
+    "base_holes": "none"
   },
   "expect": {
     "reply": {

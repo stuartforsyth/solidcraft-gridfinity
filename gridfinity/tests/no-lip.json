@@ -4,8 +4,8 @@
     "grid_x": 2,
     "grid_y": 1,
     "grid_z": 3,
-    "base_holes": 2,
-    "stacking_lip": 0
+    "base_holes": "screw",
+    "stacking_lip": "none"
   },
   "expect": {
     "reply": {

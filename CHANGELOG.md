@@ -4,6 +4,59 @@ Versions are the plugin's, as `plugin.json` reports them. Installing a new one
 replaces the old: the content hash changes on every rebuild, so SolidCraft
 treats it as a different package.
 
+## 0.3.4 — 2026-11-29
+
+**Real dropdowns, and the units back.** `stacking_lip` and `base_holes` are
+strings now, so the dialog draws them as menus: `none` / `stacking` / `thin`,
+and `none` / `magnet` / `screw` / `slit`. `unit: "mm"` is back on `wall`,
+`magnet_d` and `magnet_depth`, and the "(mm)" bodged into their titles is gone.
+
+### Breaking: both option fields take a name, not a number
+
+**The host validates an entry's parameters against its input schema before the
+plugin runs** — on every path, not only when it draws a dialog. So once these
+fields are strings, a number is refused outright with *"must be of type
+string"*. Six of sixteen plugin cases failed on the switch until each was
+changed to a name.
+
+| was | is |
+|---|---|
+| `base_holes: 2` | `base_holes: "screw"` |
+| `stacking_lip: 1` | `stacking_lip: "stacking"` |
+
+**The parameter written into the design is still a number**, because the
+configuration rules compare it with `eq`/`ge`. So editing `bin_stacking_lip`
+to 0 in the parameters table works exactly as before — `scripts/multi.py`
+proves it on the real engine, 18/18. The string is the dialog's vocabulary
+only.
+
+`params.rs` holds the single name-per-number table, and a guard fails
+`cargo test` if `plugin.json`'s `enum` drifts from it in content **or order**.
+Nothing else would catch a reorder: it builds the wrong variant silently, and
+no test case reads the enum.
+
+### Also
+
+- **The unit guard is back**, with the host's own list of accepted units. 0.3.2
+  deleted every `unit` key while chasing the wrong bug and took the test with
+  it.
+- A `oneOf` carrying per-option titles would read better than a bare `enum` and
+  was deliberately **not** used: nothing available here can confirm the
+  renderer tolerates extra keys inside an option, and being wrong about that
+  blanks the whole form. The enum values are the labels; `description` carries
+  the meanings.
+- New case `refuse-unknown-option`: an unrecognised name is refused by name,
+  rather than falling back to the default and reporting success.
+- All four dialog guards were verified **red** by reintroducing the bug each
+  catches — the integer dropdown, a reordered enum, `unit: "u"`, and the magnet
+  fields hidden for `slit`.
+
+### Still unverified by a human
+
+Everything automated is green: 60 native tests, 16 plugin cases, `multi.py`
+18/18, `plugin check` clean. **None of it draws a dialog.** Install
+`dist/gridfinity-0.3.4.zip` and click **Bin**.
+
 ## 0.3.3 — 2026-11-28
 
 **The dialog fix that actually works** — though nobody has clicked it yet.

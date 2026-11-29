@@ -71,6 +71,42 @@ The `manifest` module in `gridfinity-src/src/lib.rs` now ports that match arm,
 so an undrawable schema fails `cargo test` instead of shipping. Widen its
 lists only against the renderer.
 
+### A field's *type* is a contract with every caller, not just the dialog
+
+Found on 2026-11-29, making the two option fields into real dropdowns.
+Dropdowns are string-only, so `base_holes` became a string — and six of
+sixteen `plugin test` cases immediately failed with
+
+```
+failed: Gridfinity: must be of type string
+```
+
+**The host validates an entry's parameters against its input schema before the
+plugin runs.** Not only when it draws a dialog: on every path. So a field's
+type propagates to MCP, the CLI and every test case, and `base_holes: 2`
+stopped being a thing anyone could send.
+
+This refines, rather than contradicts, the note above that "the host is strict
+about the schema only when it draws it". That is true of the **manifest** —
+an undrawable schema loads happily and only the dialog refuses. It is **not**
+true of the **parameters**, which are checked against that schema everywhere.
+Manifest: lax except in the dialog. Parameters: strict always.
+
+The practical consequence is that **a dropdown is a breaking change to the
+plugin's API**, and there is no way to accept both forms: the renderer matches
+on one `type` string, so `type: ["string", "integer"]` is undrawable and blanks
+the form just as an integer `oneOf` did.
+
+What makes it affordable here is that the *design* parameter stays numeric. The
+configuration rules compare it with `eq`/`ge`, so `params.rs` keeps one
+name-per-number table, the schema offers the names, and `scripts/multi.py`
+still edits `bin2_stacking_lip=0` on the real engine. The string is the
+dialog's vocabulary; the number is the model's.
+
+A guard fails `cargo test` if the schema's `enum` drifts from that table in
+**content or order** — a reordered enum silently builds the wrong variant, and
+nothing else would see it, because no test case reads the enum.
+
 ## 1. The configuration system describes transitions, never current state
 
 Four separate traps, all the same shape. Configuration rules say *what happens
