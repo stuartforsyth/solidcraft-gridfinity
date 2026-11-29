@@ -1,7 +1,7 @@
 {
   "id": "gridfinity",
   "name": "Gridfinity",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Gridfinity bins, baseplates and lids as an editable parametric model: change the grid in the parameters table afterwards and the object follows, feet and holes with it. Several objects can share one design.",
   "capabilities": [
     "commands@0.2"
@@ -178,7 +178,8 @@
               "default": 3,
               "minimum": 1,
               "maximum": 16,
-              "description": "Cells along X, 42 mm each. A baseplate is 42n exactly, with no clearance: the clearance lives in the bin."
+              "description": "Cells along X, 42 mm each. A baseplate is 42n exactly, with no clearance: the clearance lives in the bin.",
+              "x-solidcraft-section": "Size by cells"
             },
             "grid_y": {
               "type": "integer",
@@ -187,8 +188,28 @@
               "minimum": 1,
               "maximum": 16,
               "description": "Cells along Y, 42 mm each."
+            },
+            "fit_x": {
+              "type": "number",
+              "title": "Drawer width",
+              "unit": "mm",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 2000,
+              "description": "Size the plate to a drawer instead: the largest whole number of 42 mm cells that fits. Leave at 0 to use the cell counts above. Set, it wins over them.",
+              "x-solidcraft-section": "Or size to a drawer"
+            },
+            "fit_y": {
+              "type": "number",
+              "title": "Drawer depth",
+              "unit": "mm",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 2000,
+              "description": "As above, along Y. The two are independent."
             }
-          }
+          },
+          "x-solidcraft-sections": "collapsible"
         },
         "slots": [
           {

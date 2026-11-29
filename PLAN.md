@@ -328,6 +328,22 @@ plain / magnet / screw-together / weighted / skeletonised; grid-count **or**
 drawer-fit sizing with `fit_x/fit_y`; countersink and counterbore under-holes;
 connection holes.
 
+**Ready now:** drawer-fit sizing. It needs no dimension this project does not
+already have — it is arithmetic over the 42 mm pitch.
+
+**Blocked, and the blockers are measurement rather than modelling:**
+
+- **The magnet variant.** `spec/DIMENSIONS.md` §7b: gridfinitygenerator and
+  kennetek give two different constructions, 7.65 against 5.60, and kennetek's
+  cell pocket is not the profile §7.1 settled. One properly-labelled magnet
+  plate closes it.
+- **The magnet easy-release / push-out feature.** Measured but not decoded:
+  `reference/bins/gf-extended-bin-1x1x3-s1x1-069c8.stl` carries it and
+  `…-ae59c.stl` does not, so the pair subtracts to exactly that geometry — the
+  same trick that settled the lid. §5 lists a 3 mm "base hole" from a single
+  source and §5a found none at all, so nothing here has ever measured one.
+  Decode the pair when building this variant, not before.
+
 ### Phase 4 — The UX layer (this is what makes it "easy")
 - One dialog per family, `field-order: declared`, collapsible sections, nested
   `visible-when` so irrelevant fields vanish, `x-solidcraft-defaults` for

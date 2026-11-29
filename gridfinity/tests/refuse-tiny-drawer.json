@@ -1,0 +1,11 @@
+{
+  "entry": "baseplate",
+  "params": {
+    "fit_x": 30.0,
+    "fit_y": 220.0
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "42"
+  }
+}

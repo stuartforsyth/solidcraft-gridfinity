@@ -447,6 +447,29 @@ both prior sources**, which is why they were asked for.
   unaffected — it concluded there is no single right value — but do not cite
   these two numbers.
 
+## 7b. Magnet baseplates: two generators, two constructions — ⚠ **OPEN, blocks Phase 3's magnet variant**
+
+§5a measured gridfinitygenerator's magnet plate and read a clean rule off it.
+Then §7a established that **gridfinitygenerator is the outlier** on the magnet
+offset, and its magnet plate turns out not to agree with kennetek's either.
+
+| | gridfinitygenerator (§5a) | Perplexing Labs / kennetek |
+|---|---|---|
+| Total height | **7.650** = 4.650 + a flat 3.000 block | **5.600** |
+| Cell pocket above | the standard 0.7 / 1.8 / **2.15**, opening to the full 42 | **0.8 / 1.8 / 0.81**, opening only to inset **1.34** |
+| Magnet pocket | Ø exactly nominal, depth exactly the magnet | Ø6.001, bottom skin **0.200** |
+| Magnet centres | (±13.5, ±13.5) — the outlier | **(±13.0, ±13.0)** |
+
+**Do not build from either until this is settled.** The kennetek plate's cell
+pocket is not the profile §5/§7.1 established at all, which most likely means it
+is not a plain magnet plate — the file is named `(1,320)x(1,320)-magtrue-ccfalse`
+and the Extended front end offers styles this project has not catalogued. A
+half-read mesh is a worse source than no mesh.
+
+**What closes it:** a magnet baseplate from Perplexing Labs with the style
+options recorded, or the same from a third generator. The measurement method is
+proven; only the provenance is missing.
+
 ## 8. Lids — **measured 2026-11-29, nothing new to the spec**
 
 A lid closes a bin and, optionally, lets another bin stack on top of it. The

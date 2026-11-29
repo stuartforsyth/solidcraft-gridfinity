@@ -540,6 +540,15 @@ impl Lid {
 pub struct Baseplate {
     pub grid_x: u32,
     pub grid_y: u32,
+    /// The drawer to fill, in mm, or **0 to size by cell count instead**.
+    ///
+    /// Drawer-fit is a *dialog* convenience, not a design parameter: it picks
+    /// the largest whole number of cells that fits and seeds `grid_x` with it.
+    /// Nothing in the model reads it afterwards, which is deliberate — the grid
+    /// is what the parameters table should edit, and a `fit_x` left behind in
+    /// the design would be a number that silently stopped meaning anything.
+    pub fit_x: f64,
+    pub fit_y: f64,
 }
 
 impl Default for Baseplate {
@@ -547,6 +556,8 @@ impl Default for Baseplate {
         Baseplate {
             grid_x: 3,
             grid_y: 2,
+            fit_x: 0.0,
+            fit_y: 0.0,
         }
     }
 }
@@ -559,10 +570,32 @@ impl Baseplate {
                 .and_then(Value::as_f64)
                 .map_or(fallback, |n| n.round().max(0.0) as u32)
         };
+        let num = |k: &str, fallback: f64| v.get(k).and_then(Value::as_f64).unwrap_or(fallback);
+        let (fit_x, fit_y) = (num("fit_x", d.fit_x), num("fit_y", d.fit_y));
+        // A drawer measurement wins over a cell count, because someone who
+        // gave one has said what they actually care about. Whole cells only:
+        // a baseplate is 42n exactly and there is no part cell.
+        let cells = |fit: f64, given: u32| {
+            if fit > 0.0 {
+                (fit / spec::PITCH).floor().max(0.0) as u32
+            } else {
+                given
+            }
+        };
         Baseplate {
-            grid_x: int("grid_x", d.grid_x),
-            grid_y: int("grid_y", d.grid_y),
+            grid_x: cells(fit_x, int("grid_x", d.grid_x)),
+            grid_y: cells(fit_y, int("grid_y", d.grid_y)),
+            fit_x,
+            fit_y,
         }
+    }
+
+    /// How much of the drawer is left over once whole cells are taken, in mm.
+    /// Zero when sizing by cell count, since then there is no drawer.
+    pub fn margin(&self) -> (f64, f64) {
+        let (sx, sy, _) = self.size();
+        let left = |fit: f64, span: f64| if fit > 0.0 { fit - span } else { 0.0 };
+        (left(self.fit_x, sx), left(self.fit_y, sy))
     }
 
     /// Outer size and height. **No clearance**: a baseplate is `42n` exactly,
@@ -581,6 +614,22 @@ impl Baseplate {
     }
 
     pub fn validate(&self) -> Result<(), Invalid> {
+        // Checked before the grid, so a drawer too small to hold one cell is
+        // refused by naming the drawer rather than the cell count it produced.
+        for (field, fit) in [("fit_x", self.fit_x), ("fit_y", self.fit_y)] {
+            if fit < 0.0 {
+                return Err(bad(field, "0 to size by cell count, or the drawer in mm"));
+            }
+            if fit > 0.0 && fit < spec::PITCH {
+                return Err(bad(
+                    field,
+                    format!(
+                        "a drawer {fit} mm across does not hold one {} mm cell",
+                        spec::PITCH
+                    ),
+                ));
+            }
+        }
         for (field, n) in [("grid_x", self.grid_x), ("grid_y", self.grid_y)] {
             if n < 1 {
                 return Err(bad(field, "at least 1 grid unit"));

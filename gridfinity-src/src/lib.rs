@@ -103,9 +103,17 @@ mod guest {
             let mut host = Host { failure: None };
             let built = if entry == "baseplate" {
                 let p = Baseplate::from_json(&v);
+                let (mx, my) = p.margin();
                 log::log(
                     log::Level::Info,
-                    &format!("making a {}x{} baseplate", p.grid_x, p.grid_y),
+                    &if p.fit_x > 0.0 || p.fit_y > 0.0 {
+                        format!(
+                            "making a {}x{} baseplate, fitted to {}x{} mm with {mx:.1}x{my:.1} mm spare",
+                            p.grid_x, p.grid_y, p.fit_x, p.fit_y
+                        )
+                    } else {
+                        format!("making a {}x{} baseplate", p.grid_x, p.grid_y)
+                    },
                 );
                 baseplate::build(&mut host, &p).map(|(cells, calls)| (cells, calls, p.volume()))
             } else if entry == "lid" {
@@ -1223,6 +1231,91 @@ mod tests {
         );
     }
 
+    // ---- drawer-fit sizing --------------------------------------------------
+
+    #[test]
+    fn a_drawer_fills_with_whole_cells_and_reports_the_slack() {
+        // A baseplate is 42n EXACTLY, so there is no part cell: take the
+        // largest whole number that fits and say what is left over.
+        for (fit_x, fit_y, gx, gy) in [
+            (300.0, 220.0, 7, 5), // 7*42=294, 5*42=210
+            (42.0, 42.0, 1, 1),   // exactly one cell, nothing spare
+            (83.9, 84.1, 1, 2),   // just under and just over two cells
+        ] {
+            let p = Baseplate::from_json(&json!({"fit_x": fit_x, "fit_y": fit_y}));
+            p.validate().expect("a legal drawer");
+            assert_eq!((p.grid_x, p.grid_y), (gx, gy), "{fit_x}x{fit_y}");
+            let (mx, my) = p.margin();
+            assert!(
+                (mx - (fit_x - gx as f64 * spec::PITCH)).abs() < 1e-9
+                    && (my - (fit_y - gy as f64 * spec::PITCH)).abs() < 1e-9,
+                "{fit_x}x{fit_y} left {mx}x{my}"
+            );
+            assert!(
+                (0.0..spec::PITCH).contains(&mx),
+                "slack must be under one cell"
+            );
+        }
+    }
+
+    #[test]
+    fn a_drawer_measurement_beats_a_cell_count() {
+        // Someone who measured a drawer has said what they actually care
+        // about, so the cell count gives way rather than the two fighting.
+        let p = Baseplate::from_json(&json!({"grid_x": 9, "grid_y": 9, "fit_x": 300.0}));
+        assert_eq!(p.grid_x, 7, "the drawer wins along X");
+        assert_eq!(p.grid_y, 9, "and leaves Y alone, since no drawer was given");
+    }
+
+    #[test]
+    fn sizing_by_cells_is_untouched_and_has_no_drawer() {
+        let p = Baseplate::from_json(&json!({"grid_x": 4, "grid_y": 3}));
+        assert_eq!((p.grid_x, p.grid_y), (4, 3));
+        assert_eq!(p.margin(), (0.0, 0.0), "no drawer, so no slack to report");
+        // And the default is still the default.
+        assert_eq!(Baseplate::from_json(&json!({})), Baseplate::default());
+    }
+
+    #[test]
+    fn a_drawer_too_small_for_one_cell_is_refused_by_naming_the_drawer() {
+        // Not by naming grid_x, which is where the error would otherwise
+        // surface: floor(30/42) is 0, and "at least 1 grid unit" tells someone
+        // who typed a drawer size nothing about what they did wrong.
+        let (field, why) = Baseplate::from_json(&json!({"fit_x": 30.0}))
+            .validate()
+            .expect_err("30 mm holds no cell");
+        assert_eq!(field, "fit_x");
+        assert!(why.contains("42"), "{why}");
+        let (field, _) = Baseplate::from_json(&json!({"fit_y": -5.0}))
+            .validate()
+            .expect_err("a negative drawer");
+        assert_eq!(field, "fit_y");
+    }
+
+    #[test]
+    fn a_fitted_plate_builds_exactly_what_the_same_grid_builds() {
+        // Drawer-fit seeds the grid and then gets out of the way: nothing in
+        // the design reads it, so a fitted plate and a counted one must be the
+        // same object feature for feature.
+        let fitted = Baseplate::from_json(&json!({"fit_x": 300.0, "fit_y": 220.0}));
+        let counted = Baseplate::from_json(&json!({"grid_x": 7, "grid_y": 5}));
+        assert_eq!(
+            (fitted.grid_x, fitted.grid_y),
+            (counted.grid_x, counted.grid_y)
+        );
+        assert!((fitted.volume() - counted.volume()).abs() < 1e-9);
+        let mut a = Recorder::default();
+        baseplate::build(&mut a, &fitted).expect("builds");
+        let mut b = Recorder::default();
+        baseplate::build(&mut b, &counted).expect("builds");
+        assert_eq!(a.calls.len(), b.calls.len());
+        assert_eq!(a.parameter_names(), b.parameter_names());
+        assert!(
+            !a.parameter_names().iter().any(|n| n.contains("fit")),
+            "the drawer must not leak into the design as a parameter"
+        );
+    }
+
     // ---- the lid -----------------------------------------------------------
 
     fn lid_built(l: &Lid) -> Recorder {
@@ -1826,6 +1919,7 @@ mod tests {
                 Baseplate {
                     grid_x: 1,
                     grid_y: 1,
+                    ..Baseplate::default()
                 },
                 1_227.602_725_184,
             ),
@@ -1834,6 +1928,7 @@ mod tests {
                 Baseplate {
                     grid_x: 5,
                     grid_y: 4,
+                    ..Baseplate::default()
                 },
                 25_765.499_128_56,
             ),

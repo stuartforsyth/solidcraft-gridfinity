@@ -1,0 +1,22 @@
+{
+  "entry": "baseplate",
+  "params": {
+    "fit_x": 300.0,
+    "fit_y": 220.0
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "cells": 35,
+        "volume_mm3": 45137.52260491
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 45137.52260491
+      }
+    },
+    "tolerance": 1e-09
+  }
+}
