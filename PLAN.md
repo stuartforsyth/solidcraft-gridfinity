@@ -323,6 +323,11 @@ thin) → wall, floor, `height_internal` → compartments `div_x/div_y` and
 right/none) → custom divider heights → eco bin.
 Crush-rib and hex hole shapes deferred (lobed profile, low payoff).
 
+> **Order changed 2026-11-29.** These phases are numbered by difficulty, not by
+> priority. The working order is in [HANDOFF.md](HANDOFF.md): print test →
+> **Phase 6 (Skådis shelf)** → Phase 4 → Phase 3 and 5. Nothing in Phase 6
+> depends on 3, 4 or 5, and Phase 3's magnet variant is blocked on §7b anyway.
+
 ### Phase 3 — Baseplates
 plain / magnet / screw-together / weighted / skeletonised; grid-count **or**
 drawer-fit sizing with `fit_x/fit_y`; countersink and counterbore under-holes;

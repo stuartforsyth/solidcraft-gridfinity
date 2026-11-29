@@ -246,11 +246,36 @@ never drawn. Budget for that kind, not for the kernel.
 it for us:** `plugin test` is 58 s, with `big-grid` 27.6 s of that. Leave the
 6×6 case alone.
 
-### 5. Then PLAN.md §6
+### 5. **REORDERED 2026-11-29 — usable first, complete later**
 
-Phase 3 baseplate variants (magnet, screw-together, weighted, skeletonised, and
-drawer-fit sizing), Phase 4 the UX layer, Phase 5 non-rectangular layouts,
-Phase 6 shelves and Skådis mounts.
+Stuart's call, and there is no technical argument against it: *"I'd like to aim
+for the basic functionality so I can actually start using it. I don't often use
+the screw mounts and the magnetic features, so those would be added in for
+completeness sake."*
+
+The phases were written in order of *difficulty*. The new order is **what makes
+the thing usable**, and nothing in Phase 6 depends on Phase 3, 4 or 5.
+
+| | | |
+|---|---|---|
+| **1** | **Print a bin, a baseplate and a lid** | Stuart. The only untested thing left is whether they physically mate — see *Open questions* |
+| **2** | **Phase 6: the Skådis shelf** | The one gap in "generate a plate, bins, a lid, and a wall mount" |
+| 3 | Phase 4, the UX layer | Makes it pleasant rather than possible |
+| 4 | Phase 3 variants, Phase 5 layouts | Completeness: magnets, screws, weighted, skeletonised, non-rectangular |
+
+**Why Phase 3 was not kept first, written down so nobody re-reorders by
+reflex:** its headline — the magnet baseplate — is **blocked** on `§7b`, where
+two generators give two different constructions. It cannot be finished today
+whatever the priority, so moving it costs nothing. Its one ready item,
+drawer-fit sizing, is already done in 0.4.1.
+
+**Phase 6 is unblocked, verified 2026-11-29.** `solidcraft-cli eval --in` reads
+the STEP: `reference/skadis/Clip Seat.step` is a closed solid, 28.284 × 5.400 ×
+28.284, where 14.142 is 10√2 — a **20 mm square rotated 45°**, 5.4 thick, with
+1 cone and 5 cylinders in 20 faces. That is the attachment slot, and it is the
+only geometry a shelf needs from the clip: per `reference/skadis/SOURCE.md` the
+clip is a **separately printed part by its author's design**, so the shelf
+provides the seat and never models the clip.
 
 ---
 
