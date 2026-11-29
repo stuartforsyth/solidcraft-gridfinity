@@ -243,7 +243,13 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildEr
         Op::Join,
         Body::Own,
     )?;
-    d.rrect("Foot flare base", "{foot_c1} + {foot_wall}", mlo, mhi, "{r_mid}")?;
+    d.rrect(
+        "Foot flare base",
+        "{foot_c1} + {foot_wall}",
+        mlo,
+        mhi,
+        "{r_mid}",
+    )?;
     d.extrude(
         "Foot flare",
         "Foot flare base",
@@ -389,7 +395,12 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildEr
             json!([&lo_x, &hi_y]),
             json!([&lo_x, &lo_y]),
         )?;
-        slot_ids.extend([bottom, top, format!("a{}", 2 * i + 1), format!("a{}", 2 * i + 2)]);
+        slot_ids.extend([
+            bottom,
+            top,
+            format!("a{}", 2 * i + 1),
+            format!("a{}", 2 * i + 2),
+        ]);
     }
     d.sketch_grid(&slot_ids, "{grid_x}", "{pitch}", "{grid_y}", "{pitch}")?;
     d.finish_sketch()?;
@@ -492,8 +503,14 @@ pub fn build<R: Runner>(runner: &mut R, b: &Bin) -> Result<(u32, usize), BuildEr
         json!([
             ["{y0} + {shelf_back}", "{inner_top}"],
             ["{y0} + {shelf_back} - {shelf_eff}", "{inner_top}"],
-            ["{y0} + {shelf_back} - {shelf_eff}", "{inner_top} - {shelf_t}"],
-            ["{y0} + {shelf_back}", "{inner_top} - {shelf_t} - {shelf_eff}"]
+            [
+                "{y0} + {shelf_back} - {shelf_eff}",
+                "{inner_top} - {shelf_t}"
+            ],
+            [
+                "{y0} + {shelf_back}",
+                "{inner_top} - {shelf_t} - {shelf_eff}"
+            ]
         ]),
         true,
         None,

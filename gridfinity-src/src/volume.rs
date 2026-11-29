@@ -121,10 +121,11 @@ fn corner_overlap_in(steps: usize, r: f64, height_at: impl Fn(f64) -> f64) -> f6
 pub fn scoop(comp_w: f64, radius: f64, inside_r: f64) -> f64 {
     // The fillet's cross-section: a square minus a quarter circle.
     let area = radius * radius * (1.0 - PI / 4.0);
-    area * comp_w - corner_overlap(inside_r, |u| {
-        // The scoop's own profile, a circle of its radius.
-        radius - (2.0 * radius * u - u * u).max(0.0).sqrt()
-    })
+    area * comp_w
+        - corner_overlap(inside_r, |u| {
+            // The scoop's own profile, a circle of its radius.
+            radius - (2.0 * radius * u - u * u).max(0.0).sqrt()
+        })
 }
 
 /// One compartment's label shelf: a ledge on the back wall with a 45 degree
@@ -185,9 +186,7 @@ pub fn thin_lip(bx: f64, by: f64, cells: f64, comp_void: f64, wall: f64, region:
 
 /// The baseplate's pocket, cut once per cell.
 pub fn pocket() -> f64 {
-    let area = |i: f64| {
-        (spec::PITCH - 2.0 * i).powi(2) - K * (spec::PLATE_R - i).powi(2)
-    };
+    let area = |i: f64| (spec::PITCH - 2.0 * i).powi(2) - K * (spec::PLATE_R - i).powi(2);
     let seg = |i0: f64, i1: f64, h: f64| inset_seg(area, i0, i1, h);
     let i_mid = spec::PLATE_C2;
     let i_bot = spec::PLATE_C2 + spec::PLATE_C1;
@@ -343,7 +342,10 @@ mod tests {
             (8.0, 4.0, 30.750016),
         ] {
             let got = clipped_strip(cb / 2.0, sd + 0.02);
-            assert!((got - want).abs() < 1e-6, "cb {cb} sd {sd}: {got} not {want}");
+            assert!(
+                (got - want).abs() < 1e-6,
+                "cb {cb} sd {sd}: {got} not {want}"
+            );
         }
         // The square's side is that same width, so its area is the side
         // squared — which is what the probe read at both hole diameters.

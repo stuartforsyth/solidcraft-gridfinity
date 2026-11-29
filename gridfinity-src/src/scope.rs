@@ -329,8 +329,10 @@ mod tests {
         assert_eq!(s.ex("0 deg - 45 deg"), "0 deg - 45 deg");
         assert_eq!(s.ex("6.5"), "6.5");
         assert_eq!(s.ex("l1.end"), "l1.end");
-        assert_eq!(s.ex("(({inner_x} - ({div_x} - 1)*{div_t})/{div_x})"),
-                   "((bin_inner_x - (bin_div_x - 1)*bin_div_t)/bin_div_x)");
+        assert_eq!(
+            s.ex("(({inner_x} - ({div_x} - 1)*{div_t})/{div_x})"),
+            "((bin_inner_x - (bin_div_x - 1)*bin_div_t)/bin_div_x)"
+        );
     }
 
     #[test]

@@ -367,8 +367,10 @@ impl<'r, R: Runner> Design<'r, R> {
         let rules: Vec<Value> = toggles
             .iter()
             .flat_map(|t| {
-                let (param, feature) =
-                    (self.scope.param(t.param), self.scope.feature(t.feature_name));
+                let (param, feature) = (
+                    self.scope.param(t.param),
+                    self.scope.feature(t.feature_name),
+                );
                 // Resolved like any other expression. Every threshold today is
                 // a bare number, but a rule's condition is an expression, so
                 // one that compared against a parameter would otherwise be the
@@ -650,7 +652,9 @@ impl Runner for Recorder {
             // Only a literal number has a value without an engine to evaluate
             // it; that is enough, because placement reads `x0` and `span_x`,
             // and a builder seeds `x0` as a literal for exactly this reason.
-            let value = args["expression"].as_str().and_then(|e| e.parse::<f64>().ok());
+            let value = args["expression"]
+                .as_str()
+                .and_then(|e| e.parse::<f64>().ok());
             self.params.push(Existing { name, value });
         }
         self.calls.push((command.to_owned(), args));

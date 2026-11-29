@@ -80,7 +80,14 @@ pub fn build<R: Runner>(runner: &mut R, b: &Baseplate) -> Result<(u32, usize), B
         ("{x0} + {span_x}", "{y0} + {span_y}"),
         "{r}",
     )?;
-    d.extrude("Plate", "Plate outline", "{h}", Taper::None, Op::New, Body::New)?;
+    d.extrude(
+        "Plate",
+        "Plate outline",
+        "{h}",
+        Taper::None,
+        Op::New,
+        Body::New,
+    )?;
 
     d.stage(0.25, "the pocket profile")?;
 
