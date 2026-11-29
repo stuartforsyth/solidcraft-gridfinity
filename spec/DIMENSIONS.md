@@ -69,7 +69,7 @@ Bottom rectangle of one cell: 41.5 − 2 × (0.8 + 2.15) = **35.6 mm sq, r 0.8**
 | Magnet centre offset from cell centre | 13 **or 13.5** mm in X and Y | **conflict** | **§7.6.** the written source: 21 − `MAGNET_HOLE_DISTANCE_FROM_EDGE` (8) = 13. A measured baseplate gives **13.500** (21 − 7.5). `spec.rs` ships 13 |
 | Magnet nominal size | 6 × 2 mm | single | the written source's documentation calls this the ecosystem standard |
 | Magnet **pocket** diameter | 6.2 mm | choice | the written source `MAGNET_HOLE_DIAMETER`. A press fit, so printer- and filament-dependent — a parameter, not a constant. See §7.3 |
-| Magnet pocket depth | 2.4 mm | single | the written source `MAGNET_HOLE_DEPTH` |
+| Magnet pocket depth | 2.4 mm | **agreed** | the written source `MAGNET_HOLE_DEPTH`; kennetek ships the same default. §7.3 |
 | Screw hole diameter | 3 mm (M3) | agreed | the written source `SCREW_HOLE_DIAMETER`; the written source docs |
 | Screw hole depth | 6 mm | single | the written source `SCREW_HOLE_DEPTH` |
 | Widened for M3 heat-set insert | 4.2 mm | single | the written source docs prose |
@@ -267,10 +267,34 @@ gives 0.7 / 1.8 / 1.9; the measured thin lip is
 default stacking lip is 0.8 / 1.8 / 2.15, the foot profile. Worth knowing before
 taking either source's lip numbers as "the" lip.
 
-### 7.3 Magnet pocket diameter: 6.2 or 6.5 mm?
-For a nominally 6 mm magnet. This is a **press-fit allowance, not a spec value** —
-it depends on the printer and filament. Ship it as a parameter with presets;
-pick one default and say why.
+### 7.3 Magnet pocket diameter — ✅ **RESOLVED 2026-11-29: three implementations, three answers**
+
+For a nominally 6 × 2 mm magnet:
+
+| Implementation | Diameter | Depth |
+|---|---|---|
+| the written source `MAGNET_HOLE_DIAMETER` | 6.2 | 2.4 |
+| kennetek / Perplexing Labs, **as shipped defaults** | **6.5** | **2.4** |
+| gridfinitygenerator.com, measured (§5a) | **6.0** | **2.0** |
+
+**That is the resolution.** Three serious implementations disagree by 0.5 mm,
+which settles that this is a press-fit allowance and not a specification value —
+exactly what `choice` means in this document. There is no right answer to find,
+so the question is closed by establishing that it has no answer.
+
+This project ships **6.5 / 2.4**, which is kennetek's default, and both are user
+parameters. Recorded because `spec.rs` has shipped 6.5 since the start while §4
+quoted the written source's 6.2, with nothing saying why they differed.
+
+**Depth 2.4 is now agreed** by the written source and kennetek independently, so §4's
+`single` on that row understates it.
+
+**⚠ Caveat on the measured row, which §5a inherits.** gridfinitygenerator.com
+cut *exactly* the numbers typed into it, in both axes. Whether that means "no
+clearance" depends on whether its field asks for the **magnet** or the
+**pocket** — if the latter, it cut what it was told and says nothing about
+clearance at all. Unresolved; do not cite the 6.0 as a design choice until the
+field's label is known.
 
 ### 7.4 Does a bin's height in units include the stacking lip? — ✅ **RESOLVED 2026-11-27**
 
