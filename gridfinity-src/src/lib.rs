@@ -18,6 +18,7 @@ pub mod emit;
 pub mod lid;
 pub mod params;
 pub mod scope;
+pub mod shelf;
 pub mod spec;
 pub mod volume;
 
@@ -40,7 +41,7 @@ impl From<String> for BuildError {
     }
 }
 
-pub use params::{Baseplate, Bin, Invalid, Lid};
+pub use params::{Baseplate, Bin, Invalid, Lid, Shelf};
 
 use serde_json::Value;
 
@@ -50,6 +51,7 @@ pub fn check(entry: &str, params: &Value) -> Result<(), Invalid> {
         "bin" => Bin::from_json(params).validate(),
         "baseplate" => Baseplate::from_json(params).validate(),
         "lid" => Lid::from_json(params).validate(),
+        "shelf" => Shelf::from_json(params).validate(),
         other => Err(("entry".into(), format!("no entry `{other}`"))),
     }
 }
@@ -131,6 +133,22 @@ mod guest {
                     ),
                 );
                 lid::build(&mut host, &l).map(|(cells, calls)| (cells, calls, l.volume()))
+            } else if entry == "shelf" {
+                let s = Shelf::from_json(&v);
+                log::log(
+                    log::Level::Info,
+                    &format!(
+                        "making a {}x{} shelf{}",
+                        s.grid_x,
+                        s.grid_y,
+                        if s.gusset {
+                            format!(", braced by {} ribs", s.ribs())
+                        } else {
+                            String::new()
+                        },
+                    ),
+                );
+                shelf::build(&mut host, &s).map(|(cells, calls)| (cells, calls, s.volume()))
             } else {
                 let b = Bin::from_json(&v);
                 log::log(
@@ -476,7 +494,7 @@ mod manifest {
             .iter()
             .map(|e| e["name"].as_str().expect("a name"))
             .collect();
-        assert_eq!(names, vec!["bin", "baseplate", "lid"]);
+        assert_eq!(names, vec!["bin", "baseplate", "lid", "shelf"]);
         for e in entries() {
             let name = e["name"].as_str().unwrap();
             let params: serde_json::Map<String, Value> = e["input_schema"]["properties"]
@@ -1078,6 +1096,8 @@ mod tests {
         let mut r = Recorder::default();
         bin::build(&mut r, &Bin::default()).expect("builds");
         baseplate::build(&mut r, &Baseplate::default()).expect("builds");
+        lid::build(&mut r, &Lid::default()).expect("builds");
+        shelf::build(&mut r, &Shelf::default()).expect("builds");
         for s in r.strings() {
             assert!(
                 !s.contains('{') && !s.contains('}'),
@@ -1108,6 +1128,15 @@ mod tests {
                 r.set_value("bin_span_x", b.size().0);
             }
             baseplate::build(&mut r, &Baseplate::default()).expect("builds");
+            lid::build(&mut r, &Lid::default()).expect("builds");
+            shelf::build(
+                &mut r,
+                &Shelf {
+                    gusset: true,
+                    ..Shelf::default()
+                },
+            )
+            .expect("builds");
 
             let declared: HashSet<&str> = r.parameter_names().into_iter().collect();
             // Every identifier that appears in an expression we emitted. Sketch
@@ -1539,8 +1568,15 @@ mod tests {
         baseplate::build(&mut plate_r, &Baseplate::default()).expect("builds");
         let mut lid_r = Recorder::default();
         lid::build(&mut lid_r, &Lid::default()).expect("builds");
+        let mut shelf_r = Recorder::default();
+        shelf::build(&mut shelf_r, &Shelf::default()).expect("builds");
 
-        for (what, r) in [("bin", &bin_r), ("baseplate", &plate_r), ("lid", &lid_r)] {
+        for (what, r) in [
+            ("bin", &bin_r),
+            ("baseplate", &plate_r),
+            ("lid", &lid_r),
+            ("shelf", &shelf_r),
+        ] {
             assert!(r.stages.len() >= 4, "{what} reports only {:?}", r.stages);
             let first = r.stages.first().expect("a first stage");
             let last = r.stages.last().expect("a last stage");
@@ -1935,6 +1971,39 @@ mod tests {
             ("plate-default", Baseplate::default(), 7_684.943_883_967),
         ];
 
+        // The shelf: the deck is a baseplate, so only the back plate and the
+        // ribs are new arithmetic.
+        let shelves: &[(&str, Shelf, f64)] = &[
+            ("shelf-default", Shelf::default(), 40_994.399_188_697_04),
+            (
+                "shelf-braced",
+                Shelf {
+                    gusset: true,
+                    ..Shelf::default()
+                },
+                42_914.399_188_697_04,
+            ),
+            (
+                "shelf-1x1",
+                Shelf {
+                    grid_x: 1,
+                    grid_y: 1,
+                    ..Shelf::default()
+                },
+                13_622.222_725_183_736,
+            ),
+            (
+                "shelf-4x2-braced",
+                Shelf {
+                    grid_x: 4,
+                    grid_y: 2,
+                    gusset: true,
+                    ..Shelf::default()
+                },
+                62_246.360_347_480_32,
+            ),
+        ];
+
         // The JSON compares at 1e-9 relative. Match that here rather than
         // inventing a looser bound: the measured values are only written to
         // twelve significant figures, which is what sets the floor.
@@ -1954,6 +2023,340 @@ mod tests {
                 "{name}: arithmetic {got}, kernel {measured} ({rel:.2e})"
             );
         }
+        for (name, s, measured) in shelves {
+            let got = s.volume();
+            let rel = (got - measured).abs() / measured;
+            assert!(
+                rel < 1e-9,
+                "{name}: arithmetic {got}, kernel {measured} ({rel:.2e})"
+            );
+        }
+    }
+
+    // ---- the shelf ---------------------------------------------------------
+
+    fn shelf_built(s: &Shelf) -> Recorder {
+        let mut r = Recorder::default();
+        shelf::build(&mut r, s).expect("builds");
+        r
+    }
+
+    #[test]
+    fn a_default_shelf_builds_one_body() {
+        let r = shelf_built(&Shelf::default());
+        let cmds = r.commands();
+        // Two patterns: the deck's pockets, and the brace's ribs.
+        assert_eq!(
+            cmds.iter()
+                .filter(|c| **c == "solid.pattern.rectangular")
+                .count(),
+            2
+        );
+        // One feature starts the body; every other one joins or cuts it, and
+        // targets its own body by name, so a shelf cannot reach into the bin
+        // standing next to it.
+        let extrudes = r.args_for("solid.extrude");
+        let new: Vec<&&Value> = extrudes
+            .iter()
+            .filter(|a| a["operation"] == json!("new"))
+            .collect();
+        assert_eq!(new.len(), 1, "exactly one feature starts the body");
+        assert_eq!(new[0]["body_name"], json!("Shelf"));
+        for a in &extrudes {
+            if a["operation"] != json!("new") {
+                assert_eq!(a["targets"], json!(["Shelf"]), "reached outside: {a}");
+            }
+        }
+
+        let names = r.parameter_names();
+        for wanted in [
+            "shelf_grid_x",
+            "shelf_back",
+            "shelf_back_h",
+            "shelf_deck_z",
+            "shelf_deck_h",
+            "shelf_span_x",
+            "shelf_gusset_n",
+            "shelf_gusset_px",
+        ] {
+            assert!(names.contains(&wanted), "missing parameter {wanted}");
+        }
+        // The grid is shared, so a bin and the shelf it sits on cannot
+        // disagree about the pitch.
+        assert!(names.contains(&"pitch"), "the shelf should reuse the grid");
+    }
+
+    #[test]
+    fn a_shelfs_feature_count_does_not_grow_with_the_grid() {
+        // The premise of the whole project, for the third part family: the
+        // pockets and the ribs are patterns whose counts are expressions.
+        let small = shelf_built(&Shelf::default());
+        let large = shelf_built(&Shelf {
+            grid_x: 6,
+            grid_y: 4,
+            ..Shelf::default()
+        });
+        assert_eq!(small.calls.len(), large.calls.len());
+        // And the counts really are expressions rather than numbers.
+        let counts: Vec<&Value> = large
+            .args_for("solid.pattern.rectangular")
+            .into_iter()
+            .map(|a| &a["count1"])
+            .collect();
+        assert_eq!(
+            counts,
+            vec![&json!("shelf_grid_x"), &json!("shelf_gusset_n")]
+        );
+    }
+
+    #[test]
+    fn a_shelf_takes_no_edge_or_face_picks() {
+        for (_, args) in &shelf_built(&Shelf::default()).calls {
+            for key in ["edges", "faces", "face", "edge"] {
+                assert!(args.get(key).is_none(), "a pick crept into {args}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_deck_is_a_baseplate() {
+        // Not a resemblance — the same arithmetic. A bin seats on a shelf
+        // exactly as it seats on a plate, which is the whole reason the shelf
+        // is cheap to build: no dimension in it is a new specification value.
+        for (gx, gy) in [(1, 1), (3, 1), (5, 2)] {
+            let s = Shelf {
+                grid_x: gx,
+                grid_y: gy,
+                ..Shelf::default()
+            };
+            let (span_x, _, height) = s.size();
+            let deck = s.volume() - volume::shelf_back(span_x, s.back, height);
+            let plate = Baseplate {
+                grid_x: gx,
+                grid_y: gy,
+                ..Baseplate::default()
+            }
+            .volume();
+            assert!(
+                (deck - plate).abs() < 1e-9,
+                "{gx}x{gy}: deck {deck}, plate {plate}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_shelf_is_three_pieces_that_never_overlap() {
+        // `Shelf::volume` adds the deck, the back plate and the ribs with
+        // nothing subtracted, which is only right if no two of them share
+        // space. They meet across faces instead: the plate is behind the deck,
+        // the ribs are under it. Stated here because the arithmetic silently
+        // depends on it.
+        let cases = [
+            Shelf {
+                gusset: true,
+                ..Shelf::default()
+            },
+            Shelf {
+                grid_x: 1,
+                grid_y: 2,
+                gusset: true,
+                gusset_leg: 12.0,
+                back_below: 12.0,
+                ..Shelf::default()
+            },
+        ];
+        for s in cases {
+            let deck_z = s.back_below;
+            let boxes = [
+                // (y0, y1, z0, z1)
+                (
+                    "deck",
+                    s.back,
+                    s.back + s.deck_y(),
+                    deck_z,
+                    deck_z + spec::plate_h(),
+                ),
+                ("plate", 0.0, s.back, 0.0, s.size().2),
+                (
+                    "ribs",
+                    s.back,
+                    s.back + s.gusset_leg,
+                    deck_z - s.gusset_leg,
+                    deck_z,
+                ),
+            ];
+            for (i, a) in boxes.iter().enumerate() {
+                for b in &boxes[i + 1..] {
+                    let apart_y = a.2 <= b.1 || b.2 <= a.1;
+                    let apart_z = a.4 <= b.3 || b.4 <= a.3;
+                    assert!(
+                        apart_y || apart_z,
+                        "{} and {} share space in {s:?}",
+                        a.0,
+                        b.0
+                    );
+                }
+            }
+            // And the ribs land on the plate rather than hanging in air below
+            // it, which is what `validate` is there to guarantee.
+            assert!(s.gusset_leg <= s.back_below);
+        }
+    }
+
+    #[test]
+    fn every_brace_feature_gets_both_rules() {
+        // A toggle over a patterned feature needs TWO pairs: suppressing the
+        // rib alone would leave the pattern with nothing to copy. And a pair
+        // rather than a rule, because `drive_suppression` is never reverted.
+        use std::collections::HashMap;
+        let r = shelf_built(&Shelf {
+            gusset: true,
+            ..Shelf::default()
+        });
+        let mut seen: HashMap<u64, Vec<bool>> = HashMap::new();
+        for a in r.args_for("config.rule") {
+            for rule in a["rules"].as_array().expect("rules") {
+                let e = &rule["effect"];
+                assert_eq!(e["type"], "drive_suppression");
+                seen.entry(e["feature"].as_u64().unwrap())
+                    .or_default()
+                    .push(e["value"].as_bool().unwrap());
+            }
+        }
+        assert_eq!(seen.len(), 2, "the rib and its pattern");
+        for (feature, mut values) in seen {
+            values.sort_unstable();
+            assert_eq!(values, vec![false, true], "feature {feature}");
+        }
+        // A rule is refused without a column as well as a row.
+        let columns: Vec<&Value> = r
+            .args_for("config.column")
+            .into_iter()
+            .map(|a| &a["feature"])
+            .collect();
+        assert_eq!(
+            columns,
+            vec![&json!("Shelf Gusset"), &json!("Shelf Gusset grid")]
+        );
+        assert_eq!(r.args_for("config.row").len(), 1);
+    }
+
+    #[test]
+    fn an_unbraced_shelf_starts_with_its_ribs_off() {
+        // The rules govern later edits; they do not apply themselves. So the
+        // ribs are built — a rule cannot drive a feature that was never
+        // created — and then switched off.
+        assert!(!Shelf::default().gusset, "the default shelf is unbraced");
+        let plain = shelf_built(&Shelf::default());
+        let off: Vec<&str> = plain
+            .args_for("timeline.suppress")
+            .iter()
+            .flat_map(|a| a["features"].as_array().expect("features").iter())
+            .filter_map(Value::as_str)
+            .collect();
+        assert_eq!(off, vec!["Shelf Gusset", "Shelf Gusset grid"]);
+        // Asked for, it is left live.
+        assert!(shelf_built(&Shelf {
+            gusset: true,
+            ..Shelf::default()
+        })
+        .args_for("timeline.suppress")
+        .is_empty());
+    }
+
+    #[test]
+    fn the_brace_adds_material_and_nothing_else_does() {
+        // The defect this guards: a term simply absent from `volume()` makes
+        // the reply wrong without making anything fail.
+        let plain = Shelf::default();
+        let braced = Shelf {
+            gusset: true,
+            ..Shelf::default()
+        };
+        let added = braced.volume() - plain.volume();
+        let ribs = plain.ribs() as f64;
+        assert!(
+            (added - ribs * plain.gusset_leg.powi(2) / 2.0 * plain.gusset_t).abs() < 1e-9,
+            "the brace adds {added}"
+        );
+        // Four ribs on a 3-wide deck: one per cell boundary, both ends
+        // included.
+        assert_eq!(plain.ribs(), 4);
+    }
+
+    #[test]
+    fn a_shelf_refuses_what_it_cannot_build() {
+        let bad = |s: Shelf, field: &str| {
+            let (got, why) = s.validate().expect_err("should be refused");
+            assert_eq!(got, field, "refused the wrong field: {why}");
+        };
+        bad(
+            Shelf {
+                grid_x: 0,
+                ..Shelf::default()
+            },
+            "grid_x",
+        );
+        // A rib longer than the plate reaches below it would hang in air.
+        bad(
+            Shelf {
+                gusset: true,
+                gusset_leg: 25.0,
+                back_below: 20.0,
+                ..Shelf::default()
+            },
+            "gusset_leg",
+        );
+        // And one longer than the deck would stick out past its front edge.
+        bad(
+            Shelf {
+                gusset: true,
+                grid_y: 1,
+                gusset_leg: 45.0,
+                back_below: 50.0,
+                ..Shelf::default()
+            },
+            "gusset_leg",
+        );
+        // Ribs so thick they would run into one another.
+        bad(
+            Shelf {
+                grid_x: 1,
+                gusset_t: 21.0,
+                ..Shelf::default()
+            },
+            "gusset_t",
+        );
+        // Both only bite when the brace is on: with it off the ribs are built
+        // and immediately suppressed, so their size means nothing.
+        Shelf {
+            gusset: false,
+            gusset_leg: 25.0,
+            back_below: 0.0,
+            ..Shelf::default()
+        }
+        .validate()
+        .expect("an unbraced shelf does not care how long its suppressed ribs are");
+    }
+
+    #[test]
+    fn a_shelf_lands_clear_of_what_is_already_there() {
+        let mut r = Recorder::default();
+        let b = Bin::default();
+        bin::build(&mut r, &b).expect("builds");
+        r.set_value("bin_span_x", b.size().0);
+        shelf::build(&mut r, &Shelf::default()).expect("builds");
+        let x0 = r
+            .args_for("parameters.add")
+            .into_iter()
+            .find(|a| a["name"] == "shelf_x0")
+            .and_then(|a| a["expression"].as_str())
+            .and_then(|e| e.parse::<f64>().ok())
+            .expect("the shelf declares a literal origin");
+        assert!(
+            (x0 - (b.size().0 + spec::LAYOUT_GAP)).abs() < 1e-9,
+            "shelf_x0 is {x0}"
+        );
     }
 
     #[test]

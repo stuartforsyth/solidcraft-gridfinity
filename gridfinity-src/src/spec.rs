@@ -95,8 +95,32 @@ pub mod default {
     /// `spec/DIMENSIONS.md` §4a for the method. Not in any written source.
     pub const SLIT_GAP: f64 = 0.02;
     pub const SCOOP_R: f64 = 21.0;
+    /// The **bin's label** shelf, not the wall shelf: `SHELF_BACK` and the
+    /// `SHELF_GUSSET_*` values below belong to the `shelf` object.
     pub const SHELF_W: f64 = 12.0;
     pub const SHELF_T: f64 = 1.2;
+
+    /// A wall shelf's back plate thickness.
+    ///
+    /// **Measured, indirectly.** A Skådis T-clip seat is 5.400 mm deep
+    /// (`spec/MOUNTS.md`, read off `Clip Seat.step`), so a plate at least this
+    /// thick can still take a seat when the mount phase adds one. Nothing the
+    /// shelf builds today needs it, which is exactly why it is a parameter: a
+    /// shelf that is not going on a pegboard can have a thinner one.
+    pub const SHELF_BACK: f64 = 5.4;
+    /// How far the back plate reaches below the deck. `choice`: it is what the
+    /// brace ribs land on, so it defaults to the brace's own reach.
+    pub const SHELF_BACK_BELOW: f64 = 20.0;
+    /// How far the back plate reaches above the deck. `choice`, and the number
+    /// comes from the seat again: a 20 mm square at 45° is 28.3 mm across its
+    /// diagonal, so this holds one seat clear of the deck.
+    pub const SHELF_BACK_ABOVE: f64 = 30.0;
+    /// A brace rib's reach, out along the deck and down the plate. Equal
+    /// because the rib is a 45° triangle, which prints unsupported in the
+    /// shelf's own orientation. `choice`.
+    pub const SHELF_GUSSET_LEG: f64 = 20.0;
+    /// A brace rib's thickness. `choice`: two 1.2 mm walls.
+    pub const SHELF_GUSSET_T: f64 = 2.4;
 
     /// How much narrower a lid's plug is than the lip socket it drops into.
     ///

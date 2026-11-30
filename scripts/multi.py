@@ -143,15 +143,18 @@ def main() -> int:
 
     hash_ = approval(exe, workdir)
 
-    # The four objects, each its own action, in one design. A second bin is the
+    # The five objects, each its own action, in one design. A second bin is the
     # hard case: on its own, every feature name it wants is already taken. The
-    # lid is the fourth kind, and the one that would catch a scope that had
-    # learned only "bin" and "plate".
+    # lid and the shelf are the kinds that would catch a scope which had
+    # learned only "bin" and "plate" — and the shelf is the one whose
+    # parameters most nearly collide with another object's, since the bin's
+    # label shelf calls its own dimensions `shelf_w` and `shelf_t`.
     objects = [
         ("bin", {"grid_x": 2, "grid_y": 1, "grid_z": 3}, "Bin"),
         ("bin", {"grid_x": 1, "grid_y": 1, "grid_z": 3}, "Bin 2"),
         ("baseplate", {"grid_x": 3, "grid_y": 2}, "Baseplate"),
         ("lid", {"grid_x": 2, "grid_y": 1, "style": "stacking"}, "Lid"),
+        ("shelf", {"grid_x": 3, "grid_y": 1, "gusset": True}, "Shelf"),
     ]
     together, _ = run_script(
         exe, [call(e, p, hash_) for e, p, _ in objects], workdir, "together")
@@ -194,13 +197,17 @@ def main() -> int:
 
     # 4. One object's switches and grid are its own.
     for param, target, others in [
-        ("bin2_stacking_lip=0", "Bin 2", ["Bin", "Baseplate", "Lid"]),
-        ("bin_grid_x=3", "Bin", ["Bin 2", "Baseplate", "Lid"]),
-        ("plate_grid_y=3", "Baseplate", ["Bin", "Bin 2", "Lid"]),
+        ("bin2_stacking_lip=0", "Bin 2", ["Bin", "Baseplate", "Lid", "Shelf"]),
+        ("bin_grid_x=3", "Bin", ["Bin 2", "Baseplate", "Lid", "Shelf"]),
+        ("plate_grid_y=3", "Baseplate", ["Bin", "Bin 2", "Lid", "Shelf"]),
         # The lid's style is a NUMBER in the design even though the dialog
         # offers names, because the configuration rules compare it with eq.
         # This is the check that the two halves of that arrangement meet.
-        ("lid_style=0", "Lid", ["Bin", "Bin 2", "Baseplate"]),
+        ("lid_style=0", "Lid", ["Bin", "Bin 2", "Baseplate", "Shelf"]),
+        # The shelf's brace is the same arrangement, and its grid drives two
+        # patterns rather than one: the deck's pockets and the ribs.
+        ("shelf_gusset=0", "Shelf", ["Bin", "Bin 2", "Baseplate", "Lid"]),
+        ("shelf_grid_x=4", "Shelf", ["Bin", "Bin 2", "Baseplate", "Lid"]),
     ]:
         name, value = param.split("=")
         edited = edit(exe, together, workdir, f"edit-{name}", {name: value})

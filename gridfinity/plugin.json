@@ -1,8 +1,8 @@
 {
   "id": "gridfinity",
   "name": "Gridfinity",
-  "version": "0.4.1",
-  "description": "Gridfinity bins, baseplates and lids as an editable parametric model: change the grid in the parameters table afterwards and the object follows, feet and holes with it. Several objects can share one design.",
+  "version": "0.5.0",
+  "description": "Gridfinity bins, baseplates, lids and wall shelves as an editable parametric model: change the grid in the parameters table afterwards and the object follows, feet and holes with it. Several objects can share one design.",
   "capabilities": [
     "commands@0.2"
   ],
@@ -289,6 +289,93 @@
           {
             "kind": "menu",
             "name": "Lid"
+          }
+        ]
+      },
+      {
+        "name": "shelf",
+        "effect": "edit",
+        "job": true,
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "properties": {
+            "grid_x": {
+              "type": "integer",
+              "title": "Width (cells)",
+              "default": 3,
+              "minimum": 1,
+              "maximum": 16,
+              "description": "Cells along X, 42 mm each. The deck is a baseplate, 42n exactly, so a bin drops into it exactly as it drops into a plate.",
+              "x-solidcraft-section": "Size"
+            },
+            "grid_y": {
+              "type": "integer",
+              "title": "Depth (cells)",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 8,
+              "description": "Cells along Y: how far the deck reaches out from the wall."
+            },
+            "back": {
+              "type": "number",
+              "title": "Back plate thickness",
+              "unit": "mm",
+              "default": 5.4,
+              "minimum": 0.8,
+              "maximum": 20,
+              "description": "5.4 is the measured depth of a Skadis clip seat, so a plate this thick can still take one when the mount is added. Thin it if the shelf is not going on a pegboard.",
+              "x-solidcraft-section": "Back plate"
+            },
+            "back_below": {
+              "type": "number",
+              "title": "Plate below the deck",
+              "unit": "mm",
+              "default": 20,
+              "minimum": 0,
+              "maximum": 300,
+              "description": "How far the plate reaches below the deck. This is what the brace ribs land on; with no brace it can go to 0."
+            },
+            "back_above": {
+              "type": "number",
+              "title": "Plate above the deck",
+              "unit": "mm",
+              "default": 30,
+              "minimum": 0,
+              "maximum": 300,
+              "description": "How far the plate reaches above the deck. A clip seat is 28.3 mm across its diagonal, so 30 holds one clear of the deck."
+            },
+            "gusset": {
+              "type": "boolean",
+              "title": "Brace",
+              "default": false,
+              "description": "A row of 45 degree ribs under the deck, one per cell boundary. A shelf is a cantilever: past about three cells deep the honest answer is a brace rather than a thicker plate. Switchable afterwards.",
+              "x-solidcraft-section": "Brace"
+            },
+            "gusset_leg": {
+              "type": "number",
+              "title": "Rib reach",
+              "unit": "mm",
+              "default": 20,
+              "minimum": 1,
+              "maximum": 300,
+              "description": "How far each rib reaches, out along the deck and down the plate. The two are equal because the rib is a 45 degree triangle, which prints without support."
+            },
+            "gusset_t": {
+              "type": "number",
+              "title": "Rib thickness",
+              "unit": "mm",
+              "default": 2.4,
+              "minimum": 0.4,
+              "maximum": 20
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Shelf"
           }
         ]
       }

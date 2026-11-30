@@ -1,0 +1,12 @@
+{
+  "entry": "shelf",
+  "params": {
+    "gusset": true,
+    "gusset_leg": 25.0,
+    "back_below": 20.0
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "land on"
+  }
+}

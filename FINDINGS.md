@@ -301,6 +301,38 @@ The land and the overshoots were kept. They are right for their own reasons —
 the bin's lip carries the same land, and a knife-edged rim prints badly — but
 **neither was the bug**, and the comments say so.
 
+## 3b. §3a is about sealed voids, not about touching a face
+
+Found 2026-11-30, building the shelf, by testing a prediction that turned out
+to be wrong.
+
+The shelf's deck is the baseplate, so its pocket opens to the full 42 and the
+deck's **rear edge is a knife edge** — standing exactly on the plane the back
+plate's front face occupies. Two orders were available:
+
+1. deck → cut its pockets → **join** the back plate onto that knife edge;
+2. deck → join the back plate → **cut** the pockets up against it.
+
+The first was chosen on §3a's reasoning: it keeps the cut sequence
+letter-for-letter `baseplate.rs`'s, every cut opening onto the deck's free
+underside, and the plate arrives as a union. It worked first time — 29 plugin
+cases, 22 sweep cases, every one a single closed body inside 2e-14 of
+arithmetic.
+
+**Then the second order was built as well, expecting it to fail. It does not.**
+Same 29 cases, same volumes, same single body. So:
+
+- a cut that *touches* an existing face along a tangency is fine;
+- what §3a actually forbids is an intermediate body containing a **sealed
+  void**, which is a different thing and is what the lid's socket produced.
+
+Worth the one build cycle it cost. The rule that came out of §3a is easy to
+over-generalise into "never let a boolean meet a face exactly", and this
+project has twice paid for reasoning that was plausible and untested. The
+shipped order is the first one — proven sequence, no reason to change it — but
+the comment in `shelf.rs` now says the other one builds, so nobody spends an
+afternoon working around a problem that is not there.
+
 ## 4. Verifying: the model will lie to you politely
 
 A cut that misses, a join that did not join, a pattern that stopped following

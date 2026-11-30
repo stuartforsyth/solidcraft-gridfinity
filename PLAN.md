@@ -392,10 +392,19 @@ something. The grid side is already solved by `profile.rs`; the new work is the
   *is* the fit allowance, and it becomes a parameter.
   **Settle the model's licence first** — it governs what this repo may ship, and
   the repo is public.
-- **6b — the shelf itself.** Back plate + floor + a gridfinity grid surface
-  (baseplate pockets, reusing `profile.rs`), depth in grid units, lip or rail at
-  the front, optional side walls.
-- **6c — the Skadis backend.** Clip geometry, and the registration problem: the
+- **6b — the shelf itself. DONE 2026-11-30, plugin 0.5.0.** Back plate + a
+  gridfinity deck that *is* the baseplate (same slab, same pocket, pinned by a
+  test against `Baseplate::volume`), depth in grid units, and a suppressible
+  brace of 45° ribs — one per cell boundary, because a full-width wedge is
+  thirteen times the plastic for the same depth of brace. No front rail and no
+  side walls: nothing asked for them, and the deck holds the bins. `profile.rs`
+  was not written — the pocket is twenty lines, and `lid.rs` had already chosen
+  to repeat it rather than abstract over two call sites.
+- **6c — the Skadis backend. The only shelf work left, and blocked.** The seat
+  is measured (`spec/MOUNTS.md`) and the shipped shelf's back plate already
+  defaults to its 5.400 depth, so a shelf printed now can take one later. What
+  is missing is four numbers off a real board. Clip geometry, and the
+  registration problem: the
   pegboard pitch and the 42 mm grid are **not commensurate**, so the shelf has to
   choose a phase and expose the slack, exactly as the baseplate's `fit_x/fit_y`
   does for a drawer. Reuse that mechanism rather than inventing a second one.

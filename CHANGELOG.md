@@ -4,6 +4,86 @@ Versions are the plugin's, as `plugin.json` reports them. Installing a new one
 replaces the old: the content hash changes on every rebuild, so SolidCraft
 treats it as a different package.
 
+## 0.5.0 — 2026-11-30
+
+**Wall shelves.** A fourth entry, `gridfinity.shelf`: a Gridfinity deck on a
+back plate, with an optional brace under it. A shelf is a baseplate turned into
+furniture.
+
+### The deck is the baseplate, not something like it
+
+Not a resemblance — the same arithmetic. `the_deck_is_a_baseplate` subtracts
+the back plate from a shelf's volume and asserts what is left equals
+`Baseplate::volume()` for the same grid, to 1e-9, at three grid sizes. So a bin
+seats on a shelf exactly as it seats on a plate, and the shelf introduces **no
+new Gridfinity dimension at all**. The three parameters that are new are
+`choice` values: the plate's thickness and how far it reaches above and below
+the deck.
+
+### The one number the mount gets to set, before the mount exists
+
+`shelf_back` defaults to **5.400** — the measured depth of a Skådis clip seat
+(`spec/MOUNTS.md`), so a shelf printed today can still take a seat when the
+mount phase arrives, without being thickened first. `shelf_back_above`
+defaults to 30 for the same reason: a seat is 28.3 across its diagonal.
+
+**There are no seats.** Where they go is set by the board's hole pitch, and
+nobody here has measured one. That is the whole of what Phase 6 still owes.
+
+### The brace is ribs, not a wedge
+
+One 45° rib per cell boundary, counting both ends, so `gusset_n` is
+`grid_x + 1` and a wider deck gets more ribs rather than longer spans. A
+full-width wedge under a 3×1 deck would have been 25,200 mm³ of plastic
+against the ribs' 1,920 for the same depth of brace.
+
+Off by default, and a suppression toggle like the lid's socket, because a
+dimension may not follow a toggle. **Two** rule pairs: the rib and its pattern,
+since suppressing the rib alone would leave the pattern with nothing to copy.
+
+### A tangency that was expected to matter, and does not
+
+The pocket opens to the full 42, so the deck's rear edge is a **knife edge**,
+and it stands exactly on the plane the back plate's front face occupies. The
+deck is built first and its pockets cut while it is still a free slab — the
+sequence `baseplate.rs` has already proven — and the plate is joined onto that
+edge afterwards.
+
+The reverse order was then built on purpose, expecting the kernel to refuse a
+*cut* at that tangency the way `FINDINGS.md` §3a lists cuts being refused.
+**It builds fine**: 29/29, same volumes, one body. So §3a is narrower than it
+reads — it is about intermediate bodies holding a sealed void, not about
+touching a face. The shipped order is unchanged, and the comment that used to
+predict the failure now records the test instead. `FINDINGS.md` §3b.
+
+### Checked
+
+- 84 native tests, 29 plugin cases (4 shelves and one refusal are new),
+  clippy clean
+- `scripts/sweep.py reference/shelf-3x1.sc --kind shelf`: **22/22**, 1×1 to
+  6×6, braced and not, the brace switched through `--param` exactly as the
+  parameters table switches it. Every case one closed body, every volume within
+  2e-14 of arithmetic that reads no model
+- `scripts/multi.py`: **five** objects in one design now — two bins, a
+  baseplate, a lid and a shelf — 42 checks, all passing. The shelf is the one
+  whose parameter names most nearly collide with another object's, since the
+  bin's label shelf calls its own dimensions `shelf_w` and `shelf_t`
+- `sweep.py` grew `--kind shelf` and `--prefix`, so it can drive a design the
+  **plugin** generated rather than only a hand-built one with bare names
+
+## 0.4.1 — 2026-11-29
+
+**Baseplates sized to a drawer.** `fit_x` / `fit_y` take the drawer in mm and
+the plate fills it with the largest whole number of cells, because a baseplate
+is `42n` exactly and there is no part cell. A drawer measurement beats a cell
+count when both are given. The drawer does **not** become a design parameter —
+it seeds the grid and gets out of the way, so a fitted plate and a counted one
+are the same object feature for feature, and a `fit_x` left behind would be a
+number that silently stopped meaning anything the moment the grid was edited.
+
+(Written up on 2026-11-30, while adding 0.5.0: the release shipped without an
+entry here.)
+
 ## 0.4.0 — 2026-11-29
 
 **Lids.** A third entry, `gridfinity.lid`: a plate on a perimeter plug that

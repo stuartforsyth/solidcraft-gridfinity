@@ -1,0 +1,22 @@
+{
+  "entry": "shelf",
+  "params": {
+    "grid_x": 1,
+    "grid_y": 1
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "cells": 1,
+        "volume_mm3": 13622.222725183736
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 13622.222725183736
+      }
+    },
+    "tolerance": 1e-09
+  }
+}

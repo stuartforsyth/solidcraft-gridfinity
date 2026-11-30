@@ -13,6 +13,8 @@ model and a wrong expectation cannot agree by accident.
 
     scripts/sweep.py reference/bin-2x1x3.sc
     scripts/sweep.py reference/bin-2x1x3.sc --max 6
+    scripts/sweep.py reference/baseplate-3x2.sc --kind baseplate
+    scripts/sweep.py reference/shelf-3x1.sc --kind shelf
 """
 from __future__ import annotations
 
@@ -109,6 +111,34 @@ def expected_baseplate(gx: int, gy: int) -> tuple[float, tuple[float, float, flo
               + seg(i_mid, 0.0, PLATE_C2))
     slab = (px * py - K * PLATE_R ** 2) * PLATE_H
     return slab - gx * gy * pocket, (px, py, PLATE_H)
+
+
+# Wall shelf. The deck IS the baseplate above — same slab, same pocket — so the
+# only new arithmetic is the back plate and the brace ribs, and neither has a
+# rounded corner to account for. These five are the DEFAULTS the design was
+# generated with (gridfinity-src/src/spec.rs, `default::SHELF_*`); the sweep
+# sets grid and brace and leaves the rest alone, so they have to match.
+SHELF_BACK = 5.4
+SHELF_BELOW, SHELF_ABOVE = 20.0, 30.0
+SHELF_LEG, SHELF_RIB_T = 20.0, 2.4
+
+
+def expected_shelf(gx: int, gy: int, gusset: int = 0, leg: float = SHELF_LEG,
+                   below: float = SHELF_BELOW,
+                   ) -> tuple[float, tuple[float, float, float]]:
+    """Volume of the shelf, from the spec. Nothing here reads the model.
+
+    Three pieces that meet across faces and never overlap, so the terms simply
+    add: the deck (a baseplate), the back plate behind it, and one rib per cell
+    boundary under it. `the_shelf_is_three_pieces_that_never_overlap` in
+    `gridfinity-src/src/lib.rs` is the same claim, stated there.
+    """
+    deck, (px, py, _) = expected_baseplate(gx, gy)
+    height = below + PLATE_H + SHELF_ABOVE
+    v = deck + px * SHELF_BACK * height
+    if gusset:
+        v += (gx + 1) * leg * leg / 2 * SHELF_RIB_T
+    return v, (px, SHELF_BACK + py, height)
 
 
 SCOOP_R = 21.0            # DIMENSIONS §6, scoop radius
@@ -283,6 +313,52 @@ def sweep_baseplate(a, m: int) -> int:
     return 1 if failures else 0
 
 
+def sweep_shelf(a, m: int) -> int:
+    """Sweep the shelf: the grid it carries, and the brace under it.
+
+    Two patterns follow parameters here rather than the bin's one — the deck's
+    pockets at `grid_x` and the ribs at `grid_x + 1` — and the brace is a
+    suppression toggle, which `--param` fires exactly as the parameters table
+    does.
+    """
+    # (grid_x, grid_y, gusset, leg, back_below)
+    cases = [(x, 1, 0, SHELF_LEG, SHELF_BELOW) for x in range(1, m + 1)]
+    cases += [(1, y, 0, SHELF_LEG, SHELF_BELOW) for y in range(2, 5)]
+    cases += [(3, 2, 0, SHELF_LEG, SHELF_BELOW), (m, m, 0, SHELF_LEG, SHELF_BELOW)]
+    # braced, including the switch back off again and a rib of another size
+    cases += [(x, 1, 1, SHELF_LEG, SHELF_BELOW) for x in range(1, m + 1)]
+    cases += [(3, 2, 1, SHELF_LEG, SHELF_BELOW), (m, m, 1, SHELF_LEG, SHELF_BELOW),
+              (3, 2, 1, 12.0, SHELF_BELOW), (3, 2, 1, 30.0, 35.0),
+              (3, 2, 0, 30.0, 35.0)]
+    failures = 0
+    with tempfile.TemporaryDirectory() as workdir:
+        for gx, gy, gusset, leg, below in cases:
+            label = (f"shelf {gx}x{gy}{' braced' if gusset else ''}"
+                     f"{'' if leg == SHELF_LEG and below == SHELF_BELOW else f' rib {leg:g}/{below:g}'}")
+            want_v, (sx, sy, sz) = expected_shelf(gx, gy, gusset, leg, below)
+            t0 = time.monotonic()
+            got = measure(a.cli, a.design,
+                          {f"{a.prefix}grid_x": gx, f"{a.prefix}grid_y": gy,
+                           f"{a.prefix}gusset": gusset,
+                           f"{a.prefix}gusset_leg": leg,
+                           f"{a.prefix}back_below": below},
+                          workdir, a.timeout)
+            secs = time.monotonic() - t0
+            if "error" in got:
+                print(f"FAIL {label:<30} {secs:6.1f}s  {got['error'][0]}")
+                failures += 1
+                continue
+            bodies, have_v = got.get("body_count"), got.get("total", {}).get("volume_mm3")
+            rel = abs(have_v - want_v) / want_v
+            ok = rel <= a.tol and bodies == 1
+            print(f"{'pass' if ok else 'FAIL'} {label:<30} {secs:6.1f}s  "
+                  f"bodies {bodies}  {have_v:12.4f} mm3  expected {want_v:12.4f}  "
+                  f"rel {rel:.2e}  ({sx:g} x {sy:g} x {sz:g})")
+            failures += not ok
+    print(f"\n{len(cases) - failures}/{len(cases)} passed")
+    return 1 if failures else 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -292,16 +368,26 @@ def main() -> int:
     ap.add_argument("--cli", default=os.environ.get("SOLIDCRAFT_CLI")
                     or shutil.which("solidcraft-cli") or "solidcraft-cli")
     ap.add_argument("--tol", type=float, default=1e-6, help="relative tolerance (default 1e-6)")
-    ap.add_argument("--kind", choices=("bin", "baseplate"), default="bin",
+    ap.add_argument("--kind", choices=("bin", "baseplate", "shelf"), default="bin",
                     help="which family the design is (default bin)")
+    ap.add_argument("--prefix", default=None,
+                    help="parameter name prefix, for a design the PLUGIN generated rather "
+                         "than one hand-built with bare names (default: none for bin and "
+                         "baseplate, `shelf_` for shelf)")
     ap.add_argument("--timeout", type=float, default=120.0,
                     help="seconds one case may take before it counts as failed "
                          "(default 120; a rebuild slower than this is a defect)")
     a = ap.parse_args()
 
     m = a.max
+    if a.prefix is None:
+        # The bin and baseplate references were hand-built in Phase 0 and carry
+        # bare names; the shelf's comes out of the plugin, so it is scoped.
+        a.prefix = "shelf_" if a.kind == "shelf" else ""
     if a.kind == "baseplate":
         return sweep_baseplate(a, m)
+    if a.kind == "shelf":
+        return sweep_shelf(a, m)
     # (grid_x, grid_y, grid_z, div_x, div_y, base_holes)
     cases = [(x, 1, 3, 1, 1, 2) for x in range(1, m + 1)]
     cases += [(1, y, 3, 1, 1, 2) for y in range(2, m + 1)]

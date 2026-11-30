@@ -638,3 +638,172 @@ impl Baseplate {
         Ok(())
     }
 }
+
+/// A wall shelf: a Gridfinity deck on a back plate, with an optional brace.
+///
+/// Three pieces, and only one of them is new. The **deck** is the baseplate —
+/// the same 4.65 slab at `42n` with the same pocket — so a bin seats on a shelf
+/// exactly as it seats on a plate, and no dimension here is a new
+/// specification value. The **back plate** is a plain slab, defaulting to the
+/// measured depth of a Skådis clip seat (`spec/MOUNTS.md`) so that a shelf
+/// printed now can still take a seat when the mount phase arrives. The
+/// **brace** is a row of 45° ribs, suppressible as a unit.
+///
+/// **No mount.** Where the seats go is set by the board's hole pitch, and
+/// nobody here has measured one.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Shelf {
+    pub grid_x: u32,
+    pub grid_y: u32,
+    /// Back plate thickness.
+    pub back: f64,
+    /// How far the back plate reaches below the deck's underside — what the
+    /// brace ribs land on.
+    pub back_below: f64,
+    /// How far it reaches above the deck.
+    pub back_above: f64,
+    pub gusset: bool,
+    /// One rib's reach, out along the deck and down the plate. Equal, because
+    /// the rib is a 45° triangle.
+    pub gusset_leg: f64,
+    pub gusset_t: f64,
+}
+
+impl Default for Shelf {
+    fn default() -> Self {
+        Shelf {
+            grid_x: 3,
+            grid_y: 1,
+            back: spec::default::SHELF_BACK,
+            back_below: spec::default::SHELF_BACK_BELOW,
+            back_above: spec::default::SHELF_BACK_ABOVE,
+            // Off. A shallow shelf does not need it, and how deep a shelf has
+            // to be before it does is a question for whoever hangs things on
+            // one — see HANDOFF.md.
+            gusset: false,
+            gusset_leg: spec::default::SHELF_GUSSET_LEG,
+            gusset_t: spec::default::SHELF_GUSSET_T,
+        }
+    }
+}
+
+impl Shelf {
+    pub fn from_json(v: &Value) -> Self {
+        let d = Shelf::default();
+        let int = |k: &str, fallback: u32| {
+            v.get(k)
+                .and_then(Value::as_f64)
+                .map_or(fallback, |n| n.round().max(0.0) as u32)
+        };
+        let num = |k: &str, fallback: f64| v.get(k).and_then(Value::as_f64).unwrap_or(fallback);
+        let flag = |k: &str, fallback: bool| v.get(k).and_then(Value::as_bool).unwrap_or(fallback);
+        Shelf {
+            grid_x: int("grid_x", d.grid_x),
+            grid_y: int("grid_y", d.grid_y),
+            back: num("back", d.back),
+            back_below: num("back_below", d.back_below),
+            back_above: num("back_above", d.back_above),
+            gusset: flag("gusset", d.gusset),
+            gusset_leg: num("gusset_leg", d.gusset_leg),
+            gusset_t: num("gusset_t", d.gusset_t),
+        }
+    }
+
+    /// Outer size: the footprint across, the footprint out from the wall, and
+    /// the total height.
+    ///
+    /// The deck is `42n` exactly with **no clearance**, the baseplate's rule
+    /// rather than the bin's: the clearance lives in the bin. The footprint out
+    /// from the wall is the plate's thickness plus the deck's depth, because
+    /// the two sit behind one another rather than overlapping.
+    pub fn size(&self) -> (f64, f64, f64) {
+        (
+            self.grid_x as f64 * spec::PITCH,
+            self.back + self.deck_y(),
+            self.back_below + spec::plate_h() + self.back_above,
+        )
+    }
+
+    /// How deep the deck reaches out from the back plate.
+    pub fn deck_y(&self) -> f64 {
+        self.grid_y as f64 * spec::PITCH
+    }
+
+    /// How many brace ribs: one per cell boundary, counting both ends.
+    pub fn ribs(&self) -> u32 {
+        self.grid_x + 1
+    }
+
+    pub fn volume(&self) -> f64 {
+        let (span_x, _, height) = self.size();
+        let mut v = volume::plate_slab(span_x, self.deck_y())
+            - (self.grid_x * self.grid_y) as f64 * volume::pocket()
+            + volume::shelf_back(span_x, self.back, height);
+        if self.gusset {
+            v += volume::shelf_gusset(self.ribs() as f64, self.gusset_leg, self.gusset_t);
+        }
+        v
+    }
+
+    pub fn validate(&self) -> Result<(), Invalid> {
+        for (field, n) in [("grid_x", self.grid_x), ("grid_y", self.grid_y)] {
+            if n < 1 {
+                return Err(bad(field, "at least 1 grid unit"));
+            }
+        }
+        if !(0.8..=20.0).contains(&self.back) {
+            return Err(bad("back", "0.8 to 20 mm"));
+        }
+        if !(0.0..=300.0).contains(&self.back_below) {
+            return Err(bad("back_below", "0 to 300 mm"));
+        }
+        if !(0.0..=300.0).contains(&self.back_above) {
+            return Err(bad("back_above", "0 to 300 mm"));
+        }
+        if !(0.4..=20.0).contains(&self.gusset_t) {
+            return Err(bad("gusset_t", "0.4 to 20 mm"));
+        }
+        if self.gusset_leg <= 0.0 {
+            return Err(bad("gusset_leg", "more than 0 mm"));
+        }
+        // The ribs are spaced so the outer two are flush with the ends of the
+        // deck, which leaves `(span_x - gusset_t)/grid_x` between them. Ribs
+        // thicker than that would run into one another.
+        let (span_x, _, _) = self.size();
+        if self.gusset_t * self.ribs() as f64 >= span_x {
+            return Err(bad(
+                "gusset_t",
+                format!(
+                    "too thick: {} ribs this thick would meet across a {span_x} mm deck",
+                    self.ribs()
+                ),
+            ));
+        }
+        // Checks that need more than one field, so the schema cannot make them.
+        // Both only bite when the brace is on: with it off the ribs are built
+        // and immediately suppressed, and their size means nothing.
+        if self.gusset {
+            if self.gusset_leg > self.back_below {
+                return Err(bad(
+                    "gusset_leg",
+                    format!(
+                        "a {} mm rib has nothing to land on: the back plate only reaches \
+                         {} mm below the deck. Raise back_below or shorten the rib",
+                        self.gusset_leg, self.back_below
+                    ),
+                ));
+            }
+            if self.gusset_leg > self.deck_y() {
+                return Err(bad(
+                    "gusset_leg",
+                    format!(
+                        "a {} mm rib reaches past the front of a {} mm deck",
+                        self.gusset_leg,
+                        self.deck_y()
+                    ),
+                ));
+            }
+        }
+        Ok(())
+    }
+}

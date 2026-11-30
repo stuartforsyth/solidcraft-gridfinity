@@ -10,7 +10,7 @@ icons/*.svg        entry icon + a picture per dropdown option
 tests/*.json       one case per file, run on the real host (left out of the .zip)
 ```
 
-Phase 1 is complete: both entries build, install and ship. See
+Four entries — bin, baseplate, lid, shelf — build, install and ship. See
 [../CHANGELOG.md](../CHANGELOG.md).
 
 ## Notes that will bite
@@ -19,7 +19,7 @@ Phase 1 is complete: both entries build, install and ship. See
   Anything else is `permission_denied`.
 - **The 256 host-call limit does not apply here.** It is the default for an
   ordinary entry; `docs/plugins.md` under *Long jobs* gives a job **at least
-  1,048,576**, and both entries declare `"job": true`. A bin build makes 220.
+  1,048,576**, and every entry declares `"job": true`. A bin build makes 220.
   This was briefly believed to be a ceiling and nearly cost the parameters
   table its derived values — see the retraction in HANDOFF.md.
 - The other default limits are 10 M fuel / 64 MiB / 5,000 ms guest deadline,

@@ -269,6 +269,26 @@ pub fn plate_slab(px: f64, py: f64) -> f64 {
     rrect(px, py, spec::PLATE_R) * spec::plate_h()
 }
 
+/// A wall shelf's back plate: a plain slab, square-cornered.
+///
+/// No rounding to account for, unlike every other prism here. The deck's 4 mm
+/// corner radius would round the plate's **vertical** corners, and the plate is
+/// thinner than that radius, so `shelf.rs` draws a plain rectangle instead.
+pub fn shelf_back(span_x: f64, thickness: f64, height: f64) -> f64 {
+    span_x * thickness * height
+}
+/// A wall shelf's brace: `ribs` right-angled triangular prisms of equal legs.
+///
+/// Nothing is subtracted for where they meet the rest of the shelf, and that is
+/// a claim rather than an omission: a rib occupies `y` from the plate's front
+/// face forward and `z` from the deck's underside down, so it touches the plate
+/// and the deck **across faces** and interpenetrates neither. The same holds
+/// for the plate against the deck. `the_shelf_is_three_pieces_that_never_overlap`
+/// in `lib.rs` pins it.
+pub fn shelf_gusset(ribs: f64, leg: f64, thickness: f64) -> f64 {
+    ribs * leg * leg / 2.0 * thickness
+}
+
 /// The prism a bin's body starts as, above the feet.
 pub fn body_prism(bx: f64, by: f64, above: f64) -> f64 {
     rrect(bx, by, spec::CORNER_R) * above

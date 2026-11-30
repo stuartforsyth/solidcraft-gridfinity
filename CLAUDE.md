@@ -9,7 +9,9 @@ only adds what is specific to this project.
 
 ## Status
 
-Planning. No code. Phase 0 (spec of record, then four spikes) has not started.
+Plugin **0.5.0**: bins, baseplates, lids and **wall shelves**, several of them
+in one design. Phase 6's shelf is built except its seats, which wait on four
+measurements off a real Skådis board. [HANDOFF.md](HANDOFF.md) is the state.
 
 ## The one idea the project rests on
 
@@ -38,9 +40,9 @@ move with the grid, so the cap does not exist here.
 ## What the user wants from it
 
 **Each Gridfinity object is its own action, and one design may hold all of
-them.** A bin, a baseplate and later a shelf are separate entries with separate
-dialogs; no action ever emits two objects. Holding all three in one editable
-parametric design is the point — "none of the existing tools work like that".
+them.** A bin, a baseplate, a lid and a shelf are separate entries with
+separate dialogs; no action ever emits two objects. Holding all four in one
+editable parametric design is the point — "none of the existing tools work like that".
 Where a design decision trades off, favour the several-objects-in-one-file case.
 
 ## Hard rules for this project
@@ -94,6 +96,15 @@ Where a design decision trades off, favour the several-objects-in-one-file case.
   face is **coplanar** with the body's own face reads as sealed — overshoot it.
   The lid's hollow starts 1 mm below the lid and its flare cut runs past the
   slab's top. `FINDINGS.md` §3a.
+- **A boolean may meet a face exactly; what it may not do is seal a void.** The
+  shelf's deck is a baseplate, so its pocket opens to the full 42 and its rear
+  edge is a knife edge standing exactly on the plane the back plate's front
+  face occupies. `shelf.rs` cuts the pockets while the deck is still a free
+  slab and joins the plate afterwards — the sequence `baseplate.rs` proved.
+  **The reverse order was then built to see it fail, and it builds fine**
+  (29/29, same volumes, one body), so do not generalise the rule above into
+  "never touch a face": it is about sealed intermediate states, not tangency.
+  `FINDINGS.md` §3b.
 - **Anything whose count varies with a parameter is cut with `solid.extrude`,
   never drilled with `solid.hole`.** `solid.hole` taking a `sketch` captures
   that sketch's points **when the feature is created** and never picks up ones a
@@ -153,14 +164,15 @@ Where a design decision trades off, favour the several-objects-in-one-file case.
 |---|---|
 | `PLAN.md` | the design, phases, risks |
 | `HANDOFF.md` | what to do next, in order |
-| `spec/DIMENSIONS.md` | the dimensions of record; **§7 lists five unresolved conflicts** |
-| `spec/MOUNTS.md` | mount backends (Skådis T-clip first) — empty until Phase 6 |
+| `spec/DIMENSIONS.md` | the dimensions of record; §7's conflicts are all resolved, each by measuring a real model |
+| `spec/MOUNTS.md` | mount backends (Skådis T-clip first). Holds the **measured clip seat**, which is where the shelf's 5.4 mm back plate comes from |
 | `spec/sources/README.md` | every source, by URL and commit, with its licence |
-| `reference/` | hand-built `.sc` proofs; `reference/skadis/` is the STEP drop zone |
+| `reference/` | `.sc` proofs — hand-built for the bin and baseplate, plugin-generated for the shelf; `reference/skadis/` is the STEP drop zone |
 | `gridfinity/` | the package that ships |
 | `gridfinity-src/` | the Rust crate; `wit/plugin.wit` is **pinned** to the installed build |
 | `scripts/bake-wit.sh` | re-pin the WIT after a SolidCraft update |
 | `scripts/multi.py` | the several-objects-in-one-design guard; `plugin test` cannot do it |
+| `scripts/sweep.py` | the parametric guard. `--kind bin\|baseplate\|shelf`, and `--prefix` for a design the plugin generated rather than a hand-built one |
 
 ## Environment facts worth not rediscovering
 
@@ -270,7 +282,7 @@ dialog that had never drawn, through every version up to 0.3.2.
 A bin build makes 220 host calls. The 256 in `plugin.inspect`'s
 `max_host_calls` is the default for an ordinary entry; **an entry with
 `"job": true` gets at least 1,048,576** (`docs/plugins.md`, *Long jobs*), and
-both entries here are jobs. Written down because 256 was briefly believed and
+every entry here is a job. Written down because 256 was briefly believed and
 nearly cost the parameters table its readable derived values.
 
 ## Design sketches live in `docs/`, as files
@@ -287,28 +299,34 @@ xdg-open docs/shelf-design.html
 
 ## Open questions
 
-Blocking, in `spec/DIMENSIONS.md` §7:
+**§7 of `spec/DIMENSIONS.md` is closed** — every conflict in it was settled by
+measuring a generated model rather than arbitrating between sources, and this
+list is what is left over.
 
-1. **§7.4 — does a bin's height in units include the stacking lip?** Sources
-   disagree outright. Blocks Phase 2. Mitigation either way: adopt kennetek's
-   three height modes so the convention is explicit in the dialog.
-2. **§7.1 — how is the top 2.15 mm of the baseplate pocket divided?** A 1.75 mm
-   chamfer plus a 0.4 mm vertical ledge, or a 2.15 mm flare with a 0.1 mm flat.
-   The bin's foot seats against it. Blocks Phase 3.
-3. §7.2 lip tip, §7.3 magnet pocket fit, §7.5 whether the corner radii are
-   derived from the chamfers (the arithmetic says yes for both families).
+Blocking:
 
-Not blocking yet:
+1. **Four numbers off a real Skådis board** — hole pitch across and down, hole
+   size, panel thickness. They are the only thing between the shelf and its
+   seats, and no file can supply them: the archive carries the author's idea of
+   a board, not a board.
+2. **§7b — magnet baseplates: two generators, two constructions.** 7.65 against
+   5.60, and kennetek's cell pocket is not the profile §7.1 settled. Blocks
+   Phase 3's magnet variant. One properly-labelled magnet plate closes it.
 
-4. The Skådis T-clip model's **licence** — unresolved, and the repo is public,
-   so `reference/skadis/` is gitignored by default. Settle before Phase 6
-   derives anything from its files.
-5. **Every numeric value of the T-clip.** Its ten parameter *names* were
-   recovered from the Fusion archive; the values were not, and guessing a fit
-   tolerance is worse than having none. Closed by measuring a downloaded STEP
-   (`solidcraft-cli eval --in part.step`) plus calipers on a real pegboard — the
-   two together recover the nominal/tolerance split that neither gives alone.
-   No Fusion is available here. See `reference/skadis/SOURCE.md`.
+Not blocking:
+
+3. The Skådis T-clip model's **licence** — unresolved, and the repo is public,
+   so `reference/skadis/` is gitignored by default. The shelf as shipped
+   derives **no geometry** from it; settle this before any seat does.
+4. **Every numeric value of the T-clip but the seat.** Its ten parameter
+   *names* were recovered from the Fusion archive; the values were not, and
+   guessing a fit tolerance is worse than having none. Closed by measuring a
+   downloaded STEP (`solidcraft-cli eval --in part.step`) plus calipers on a
+   real pegboard — the two together recover the nominal/tolerance split that
+   neither gives alone. The **seat** is already done that way:
+   `spec/MOUNTS.md`.
+5. **Should the shelf's brace default to on past some depth?** It is off today
+   and switchable from the parameters table. Stuart's call — HANDOFF.md.
 
 Resolved: whether a flexing T-clip can print in the shelf's orientation. It
 does not arise — the clip is a separate part by its author's design, and the

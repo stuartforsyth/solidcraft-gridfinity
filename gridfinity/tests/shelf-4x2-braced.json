@@ -1,0 +1,23 @@
+{
+  "entry": "shelf",
+  "params": {
+    "grid_x": 4,
+    "grid_y": 2,
+    "gusset": true
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "cells": 8,
+        "volume_mm3": 62246.36034748032
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 62246.36034748032
+      }
+    },
+    "tolerance": 1e-09
+  }
+}

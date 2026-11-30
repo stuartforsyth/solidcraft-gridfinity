@@ -3,21 +3,30 @@
 Filled in at Phase 6 of [../PLAN.md](../PLAN.md), held to the same
 source-and-confidence rule as [DIMENSIONS.md](DIMENSIONS.md).
 
-**Status: the Skådis T-clip's parameter *vocabulary* is known; every *value* is
-not.** See §Skådis below.
+**Status: the shelf is built; the mount is not.** `gridfinity.shelf` (plugin
+0.5.0) makes the deck, the back plate and the brace, and presents a flat back
+with **no seat geometry at all** — see §What the shelf presents today. The
+Skådis T-clip's parameter *vocabulary* is known and every *value* but one is
+not; the one that is measured is the seat, below.
 
-## Why this file exists now
+## Why this file exists
 
-Shelves are coming, with a **variety of connection systems** — Skådis T-mount
-clips first. That is a second axis of variation crossing the first (gridfinity
-grid × mount backend), so the architecture has to anticipate it rather than
-grow a second copy of the grid code. See PLAN.md §5 (`mount.rs`) and Phase 6.
+The shelf is here, and a **variety of connection systems** is coming — Skådis
+T-mount clips first. That is a second axis of variation crossing the first
+(gridfinity grid × mount backend), so the architecture has to anticipate it
+rather than grow a second copy of the grid code. See PLAN.md §5 and Phase 6.
+
+**`mount.rs` does not exist yet, deliberately.** PLAN.md §5 argues for the
+boundary before two backends exist; `shelf.rs` needs no backend to build a
+shelf with no seats in it, and an abstraction written against zero
+implementations is a guess. It goes in with the first seat, which is also the
+first time anything can check its shape.
 
 ## Backends, in intended order
 
 | # | Backend | Status |
 |---|---|---|
-| 1 | **IKEA Skådis T-mount clip** | parameter names recovered from the supplied Fusion archive; values pending STEP download + pegboard measurement; licence unresolved |
+| 1 | **IKEA Skådis T-mount clip** | the **seat is measured** (below) and the shelf is built around it; where the seats GO is still pending the board's hole pitch. Parameter names recovered from the supplied Fusion archive, values pending; licence unresolved |
 | 2 | French cleat | idea only |
 | 3 | Generic pegboard (1 in / 25 mm) | idea only |
 | 4 | Screw-to-wall / keyhole | idea only |
@@ -38,6 +47,51 @@ and the shelf builder knows nothing else about it.
   a T-clip and may force the clip to be a separate printed part)
 - its **engagement tolerances**, as parameters, because they are printer- and
   filament-dependent
+
+## What the shelf presents today
+
+Built 2026-11-30, `gridfinity.shelf`. Three pieces, none of which is a mount:
+
+| Piece | What it is |
+|---|---|
+| deck | the **baseplate** — same slab at `42n`, same pocket, same 4.65 — so a bin seats on a shelf exactly as it seats on a plate |
+| back plate | a plain slab, `shelf_back` thick, `shelf_back_below` + 4.65 + `shelf_back_above` tall |
+| brace | one 45° rib per cell boundary under the deck, suppressible from the parameters table |
+
+**The back plate defaults to 5.400 mm thick, and that number is the seat's.**
+It is the only place where the shelf's geometry answers to the mount at all:
+a plate at least this thick can take a clip seat later without being thickened
+first. Nothing the shelf builds today reads it, so a shelf that is not going on
+a pegboard can have a thinner one. `shelf_back_above` defaults to 30 for the
+same reason — a seat is 28.3 across its diagonal.
+
+What is **not** there, and waits on the board measurements below: the seats
+themselves, and therefore any registration of the 42 mm grid against the
+board's pitch.
+
+## The clip seat — measured
+
+Measured 2026-11-29 from `Clip Seat.step`, read with
+
+```sh
+solidcraft-cli run --in "Clip Seat.step" --out … --quality finest
+```
+
+and sectioned. The exported solid comes back at 2367.02 mm³ against the STEP's
+2367.15 — faithful to 0.006% — so these are measurements of the author's own
+geometry rather than of a tessellation of it.
+
+| Quantity | Value | Conf | How |
+|---|---|---|---|
+| Seat outline | 20 × 20, at 45° | measured | half-diagonal 14.142 = 10√2, both axes |
+| Seat depth | 5.400 | measured | bounding box, exact |
+| Ledge depth | 2.400 | measured | the flat plateau in section |
+| Front bore | Ø5.2 | measured | wall at x = 2.600 |
+| Seat volume | 2367.02 mm³ | measured | against 2367.15 from the STEP |
+| Faces | 20 | measured | 1 cone, 5 cylinders, 6 planes, 8 other |
+
+This is the whole of what the shelf takes from the clip, and it is why
+`spec::default::SHELF_BACK` is 5.4 rather than a round number.
 
 ## Skådis — the T-clip, as far as it is known
 

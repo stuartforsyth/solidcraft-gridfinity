@@ -1,7 +1,7 @@
 //! Which names a single Gridfinity object owns.
 //!
-//! Every Gridfinity object is made by its own action — a bin, a baseplate, and
-//! later a shelf — and a design may hold several of them. SolidCraft's
+//! Every Gridfinity object is made by its own action — a bin, a baseplate, a
+//! lid, a shelf — and a design may hold several of them. SolidCraft's
 //! namespaces are all **design-wide and flat**: parameters, feature names, body
 //! names and configuration rule ids. There is no scoping to borrow (checked
 //! against 0.51.1: `parameters.add` takes a name, a unit and a comment, and
@@ -51,6 +51,7 @@ pub enum Kind {
     Bin,
     Baseplate,
     Lid,
+    Shelf,
 }
 
 impl Kind {
@@ -60,6 +61,7 @@ impl Kind {
             Kind::Bin => "bin",
             Kind::Baseplate => "plate",
             Kind::Lid => "lid",
+            Kind::Shelf => "shelf",
         }
     }
 
@@ -69,6 +71,7 @@ impl Kind {
             Kind::Bin => "Bin",
             Kind::Baseplate => "Baseplate",
             Kind::Lid => "Lid",
+            Kind::Shelf => "Shelf",
         }
     }
 }

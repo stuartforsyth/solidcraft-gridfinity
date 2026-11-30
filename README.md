@@ -2,14 +2,14 @@
 
 A [Gridfinity](https://gridfinity.xyz) generator for
 [SolidCraft](https://github.com/tangency-labs/solidcraft): bins, baseplates,
-lids and (later) wall-mounted shelves, as a sandboxed WebAssembly plugin.
+lids and wall shelves, as a sandboxed WebAssembly plugin.
 
-**Status: Phase 1 complete.** The plugin builds, installs, and makes both bins
-and baseplates — parametric, and editable afterwards in the parameters table.
-One design can hold several of them: a bin, its baseplate and another bin are
-each their own action, each placed clear of the last, each editable on its own.
-See [PLAN.md](PLAN.md) for the design and [HANDOFF.md](HANDOFF.md) for what is
-done and what is next.
+**Status: four object families build.** The plugin builds, installs, and makes
+bins, baseplates, lids and shelves — parametric, and editable afterwards in the
+parameters table. One design can hold several of them: a bin, its baseplate,
+another bin and a shelf to hang them on are each their own action, each placed
+clear of the last, each editable on its own. See [PLAN.md](PLAN.md) for the
+design and [HANDOFF.md](HANDOFF.md) for what is done and what is next.
 
 ## The idea
 
@@ -43,13 +43,13 @@ parameters.
 | **Bins** | compartments, scoop, label shelf; base holes none / magnet / +screw / **+printable slit**; lip **none / stacking / thin** — all built. Still to come: blank, storage, parts and eco variants |
 | **Baseplates** | plain, magnet, screw-together, weighted, skeletonised; sized by grid count **or fitted to a drawer** |
 | **Lids** | flat top or a stacking socket another bin seats on — both built. The plug is the bin's own foot profile with a fit allowance, so it needs no dimension the spec did not already have |
-| **Shelves** | gridfinity shelves with pluggable mount backends — **IKEA Skådis T-mount clip first** |
+| **Shelves** | a deck that **is** the baseplate, a back plate, and a brace of 45° ribs that switches off — all built. The **mount** is not: the clip seat is measured, but where the seats go needs four numbers off a real Skådis board |
 
 ## Layout
 
 ```
 spec/            the dimensions of record, each with source and confidence
-reference/       hand-built .sc proofs (Phase 0), the spec made geometry
+reference/       .sc proofs the sweeps drive, and imported reference geometry
 gridfinity/      the plugin package that ships (plugin.json, .wasm, icons, tests)
 gridfinity-src/  the Rust crate that builds the component
 scripts/         bake-wit.sh pins the WIT; sweep.py and multi.py are the guards

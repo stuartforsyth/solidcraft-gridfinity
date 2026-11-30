@@ -1,16 +1,18 @@
 # Handoff
 
-**Last worked: 2026-11-29.** Plugin **0.4.1**, against SolidCraft **0.51.1**.
-The plugin makes **bins, baseplates and lids**, several of them in one design,
-and a person has seen the dialog draw for the first time in the project's life.
+**Last worked: 2026-11-30.** Plugin **0.5.0**, against SolidCraft **0.51.1**.
+The plugin makes **bins, baseplates, lids and wall shelves**, several of them
+in one design, and a person has seen the dialog draw for the first time in the
+project's life.
 
 History is in [CHANGELOG.md](CHANGELOG.md) — this file is only what to do next.
 
 ---
 
-## ⚠ Two things are waiting on Stuart
+## ⚠ Three things are waiting on Stuart
 
-Neither blocks the other, and the second blocks real work.
+None blocks another. The second is all that is left of Phase 6; the third is a
+preference, not a blocker.
 
 ### 1. Print a bin, a baseplate and a lid
 
@@ -19,15 +21,26 @@ arithmetic and against four independently measured reference models, and none
 of that proves a bin drops into a baseplate. It is the cheapest check left and
 the only one that can invalidate everything else.
 
-A 1×1 bin, a 2×2 baseplate and a 1×1 lid is about an hour of printing.
+A 1×1 bin, a 2×2 baseplate and a 1×1 lid is about an hour of printing. A 1×1
+shelf would add a quarter of an hour and check the same mating surface a third
+way.
 
-### 2. Four numbers off a real Skådis board, and one decision
+### 2. Four numbers off a real Skådis board
 
-**This is what blocks the shelf.** See *Next* below.
+**This is all that is left of the shelf.** The deck, the back plate and the
+brace are built; the **seats** are not, and where they go is set by the board,
+not by the shelf.
 
 - hole pitch across · hole pitch down · hole size · panel thickness
-- and: **at what depth should the shelf's gusset default to on?** Three cells
-  is the guess; Stuart knows what he will actually hang on it.
+
+### 3. One question about the brace, which is not blocking
+
+The shelf's brace is **off by default** and switched from the parameters
+table. The open question is whether it should instead default to *on* past some
+depth — three cells was the guess — which means `from_json` picking the default
+the way a drawer measurement picks a cell count. Nothing is blocked either way:
+say the word and it is a few lines. Stuart knows what he will actually hang on
+one.
 
 ---
 
@@ -53,7 +66,8 @@ The guards:
 ```sh
 scripts/sweep.py reference/bin-2x1x3.sc
 scripts/sweep.py reference/baseplate-3x2.sc --kind baseplate
-scripts/multi.py                 # four objects in one design, on the real engine
+scripts/sweep.py reference/shelf-3x1.sc --kind shelf
+scripts/multi.py                 # five objects in one design, on the real engine
 scripts/measure-stl.py <file>    # how every spec conflict here got settled
 ```
 
@@ -66,14 +80,16 @@ scripts/measure-stl.py <file>    # how every spec conflict here got settled
 | `gridfinity.bin` | body, feet, compartments, magnet and screw holes, printable slit, scoop, label shelf, stacking **or** thin lip |
 | `gridfinity.baseplate` | slab at `42n` exactly, one pocket patterned across the grid, **or sized to fit a drawer** |
 | `gridfinity.lid` | plate on a perimeter plug, flat top **or** a stacking socket. Nine features whatever the grid — no pattern at all |
-| several objects | a bin, a second bin, a baseplate and a lid in one design, each its own action, each placed clear of the last |
-| tests | **74 native, 24 plugin cases, 24 real-engine multi-object checks**, clippy clean |
+| `gridfinity.shelf` | a deck that **is** the baseplate, a back plate behind it, and a brace of 45° ribs under it that switches off. **No mount** — see below |
+| several objects | two bins, a baseplate, a lid and a shelf in one design, each its own action, each placed clear of the last |
+| tests | **84 native, 29 plugin cases, 42 real-engine multi-object checks**, clippy clean |
 | volumes | `volume.rs` computes what every variant should measure from the spec; every measured case agrees below 1e-9 |
-| the dialog | **confirmed working** for Bin. Lid's has never been opened |
+| the dialog | **confirmed working** for Bin. The Lid's and the Shelf's have never been opened |
 | spec | §7.1–§7.6 all resolved, every one **by measuring real models** |
 
-**Main is 24 commits ahead of `origin`, and CI last ran 2026-11-27.** Nothing
-from 2026-11-28 or -29 has been through the workflow. Pushing is a decision
+**Main is two dozen commits ahead of `origin`, and CI last ran 2026-11-27.**
+Nothing from 2026-11-28 onwards — the lid, the drawer fit, the shelf — has been
+through the workflow. Pushing is a decision
 nobody has taken yet; `cargo fmt --check` is CI's first step and the tree is
 clean on it now.
 
@@ -85,43 +101,38 @@ The phases in [PLAN.md](PLAN.md) are numbered by **difficulty**. This is the
 working order, changed 2026-11-29 at Stuart's direction — *usable first,
 complete later*. Nothing in Phase 6 depends on Phase 3, 4 or 5.
 
-### 1. Phase 6 — the Skådis shelf ← **in progress**
+### 1. Phase 6c — the seats ← **blocked, and it is the only shelf work left**
 
-A gridfinity deck that hangs on a pegboard. The design is drawn:
+The shelf is built (0.5.0): deck, back plate, brace. The design it came from:
 
 ```sh
 xdg-open docs/shelf-design.html
 ```
 
-**Three parts, and only the middle one has to be designed.** The deck is the
-baseplate profile this project already builds. The clip is a **separately
-printed part by its author's design**, so the shelf never models it — it
-presents a seat. The back plate is the new geometry.
-
 | Piece | State |
 |---|---|
-| deck (baseplate pockets) | buildable now, no new dimensions |
-| back plate | buildable now — **≥ 5.4 mm thick** wherever a seat sits |
-| gusset (45°, prints unsupported) | buildable now; a **suppressible option**, like the lid's socket, not a second object |
+| deck (baseplate pockets) | **built** — it *is* the baseplate, pinned by `the_deck_is_a_baseplate` |
+| back plate | **built**, 5.4 thick by default, which is the measured seat depth |
+| brace (45° ribs, suppressible) | **built**, one per cell boundary, off by default |
 | **seat positions** | **BLOCKED** — set by the board's hole pitch, which nobody here has measured |
 
-**The seat itself is measured** (2026-11-29), from `Clip Seat.step` read with
-`solidcraft-cli run --in … --out … --quality finest` and sectioned:
+**The seat itself is measured** (2026-11-29), and now lives in
+`spec/MOUNTS.md` rather than only in the design sketch: 20 × 20 at 45°, 5.400
+deep, 2.400 ledge, Ø5.2 front bore, 2367.02 mm³ against the STEP's 2367.15.
 
-| | |
-|---|---|
-| outline | 20 × 20 at 45°; half-diagonal 14.142 = 10√2 |
-| depth | 5.400 |
-| ledge | 2.400 |
-| front bore | Ø5.2 |
-| volume | 2367.02 mm³ against the STEP's 2367.15 — faithful to 0.006% |
+What the seat work will need beyond the four board numbers:
 
-Build the deck, back plate and gusset while the board numbers are outstanding.
-The seats go in last; everything else is independent of them.
+- **`mount.rs`**, which still does not exist, deliberately: an abstraction
+  written against zero implementations is a guess. It goes in with the first
+  seat, which is the first thing that can check its shape.
+- **Registration.** The board's pitch and 42 mm are not commensurate, so the
+  shelf has to choose a phase and expose the slack. Reuse the baseplate's
+  `fit_x`/`fit_y` idea rather than inventing a second mechanism.
+- A **minimum-thickness guard**: `back` is a parameter, so a seat can be asked
+  for on a plate too thin to hold one. That refusal belongs in
+  `Shelf::validate`, next to the brace's two.
 
-Its dimensions belong in `spec/MOUNTS.md`, which is still empty.
-
-### 2. Phase 4 — the UX layer
+### 2. Phase 4 — the UX layer ← **the next thing that can actually be done**
 
 Makes it pleasant rather than possible. Pictures per dropdown option,
 `plugin.preview` fast path, `storage@0.1` to reopen a populated dialog.
@@ -153,8 +164,8 @@ renderer's own rules — it has now caught four distinct faults — but the gene
 problem stands. **One screenshot is the whole of this project's evidence about
 its own user interface.**
 
-Still unseen by anyone: **the Lid dialog**, **Run actually building from a
-dialog**, and **the progress bar**. The progress calls provably reach the host
+Still unseen by anyone: **the Lid and Shelf dialogs**, **Run actually building
+from a dialog**, and **the progress bar**. The progress calls provably reach the host
 and do not trap, but `plugin test` surfaces `log` and not progress.
 
 **§7b — magnet baseplates: two generators, two constructions.**
@@ -173,8 +184,10 @@ findings as that generator's choices rather than the ecosystem's.
 
 **The Skådis T-clip's licence is still unread** (`reference/skadis/SOURCE.md`),
 and Stuart has said to leave it as it stands. The folder is gitignored and the
-repo is public, so nothing from it is redistributed. The shelf derives **no
-geometry** from the clip — it presents a seat, which is measured above.
+repo is public, so nothing from it is redistributed. The shelf as shipped
+derives **no geometry** from the clip at all: it presents a flat back plate,
+and the only number the clip contributes is the 5.4 mm the plate defaults to,
+which is a measurement of a dimension rather than any of its geometry.
 
 **Nothing has been printed.** See the top of this file.
 
