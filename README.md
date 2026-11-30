@@ -4,12 +4,48 @@ A [Gridfinity](https://gridfinity.xyz) generator for
 [SolidCraft](https://github.com/tangency-labs/solidcraft): bins, baseplates,
 lids and wall shelves, as a sandboxed WebAssembly plugin.
 
+### **[⬇ Download the plugin](releases/) — one 100 KB file, every platform**
+
+No account, no build tools: grab
+[gridfinity-0.6.0.zip](https://github.com/stuartforsyth/solidcraft-gridfinity/raw/main/releases/0.6.0/gridfinity-0.6.0.zip)
+and install it with **Preferences › Plugins › Install plugin…**. Needs
+SolidCraft 0.51.1 or newer. [Release notes](releases/0.6.0/RELEASE.md).
+
 **Status: four object families build.** The plugin builds, installs, and makes
 bins, baseplates, lids and shelves — parametric, and editable afterwards in the
 parameters table. One design can hold several of them: a bin, its baseplate,
 another bin and a shelf to hang them on are each their own action, each placed
 clear of the last, each editable on its own. See [PLAN.md](PLAN.md) for the
 design and [HANDOFF.md](HANDOFF.md) for what is done and what is next.
+
+## Install
+
+Every build is committed in **[`releases/`](releases/)** — download the zip
+straight from the repo, no account and no release page, then in SolidCraft:
+**Preferences › Plugins › Install plugin…** and pick it. **Bin**,
+**Baseplate**, **Lid** and **Shelf** appear in the menus, and are also MCP
+tools (`gridfinity.bin`, `gridfinity.baseplate`, `gridfinity.lid`,
+`gridfinity.shelf`), so an agent can drive them directly.
+
+**One file covers every platform.** The plugin is a WebAssembly component that
+imports nothing from the operating system — no files, no network, no clock — so
+the same zip installs on Linux, macOS and Windows, and on Linux it makes no
+difference which distribution or which packaging of SolidCraft you have. There
+is nothing to compile unless you want to change it.
+
+It needs **SolidCraft 0.51.1 or newer**, which the manifest declares: an older
+build refuses the plugin and says so rather than failing obscurely. Verified on
+0.51.1 and on 0.53.0.
+
+> **Nothing this plugin makes has ever been printed.** Every dimension is
+> checked against arithmetic and against independently measured reference
+> models, and none of that proves a bin drops into a baseplate or that a
+> Skådis clip twists into a shelf's seat. The shelf's clip spacing also rests
+> on one figure nobody has put calipers on — the board's 40 mm hole pitch — so
+> if that is wrong, every shelf is wrong the same way. Treat this as a test
+> release and please
+> [report what did not fit](https://github.com/stuartforsyth/solidcraft-gridfinity/issues),
+> with your SolidCraft version and your platform.
 
 ## The idea
 
@@ -52,7 +88,9 @@ spec/            the dimensions of record, each with source and confidence
 reference/       .sc proofs the sweeps drive, and imported reference geometry
 gridfinity/      the plugin package that ships (plugin.json, .wasm, icons, tests)
 gridfinity-src/  the Rust crate that builds the component
-scripts/         bake-wit.sh pins the WIT; sweep.py and multi.py are the guards
+releases/        the built plugin, per version, committed so it can be downloaded
+scripts/         bake-wit.sh pins the WIT; release.sh cuts a release;
+                 sweep.py and multi.py are the guards
 ```
 
 ## Build
@@ -75,9 +113,25 @@ solidcraft-cli plugin check gridfinity      # what Install would refuse
 solidcraft-cli plugin test  gridfinity      # tests/*.json on the real host
 ```
 
-Install with **Preferences › Plugins › Install plugin…**. Both entries are then
-also MCP tools (`gridfinity.bin`, `gridfinity.baseplate`), so Claude Code can
-drive them directly.
+`build.sh` writes both `dist/gridfinity/` and the installable
+`dist/gridfinity-<version>.zip`. Install it as above — the content hash changes
+with every build, so reinstall after each one.
+
+Note the zip deliberately ships **without** `tests/`, so `plugin test` against
+the zip only runs each entry's defaults. Gate a release on the folder:
+`solidcraft-cli plugin test gridfinity --require-cases` runs all 31 cases.
+
+To publish one, `scripts/release.sh` does the whole sequence — build, both
+gates, then `releases/<version>/` with a checksum and a notes file:
+
+```sh
+scripts/release.sh            # write releases/<version>/
+scripts/release.sh --push     # ... and commit and push it
+```
+
+It refuses to write anything until `plugin check` and all 31 cases pass on the
+real host, which is why a release is cut from a machine with SolidCraft on it
+rather than from CI.
 
 ## Attribution
 
@@ -93,4 +147,6 @@ reference consulted is listed, with its licence, in
 [kennetek/gridfinity-rebuilt-openscad](https://github.com/kennetek/gridfinity-rebuilt-openscad)
 (MIT), whose option vocabulary this plugin's dialog follows.
 
-MIT, see [LICENSE](LICENSE).
+By **Stuart Forsyth**, open source under the MIT licence — see
+[LICENSE](LICENSE). SolidCraft's plugin manifest has no author, homepage or
+licence field, so the zip carries this README and `LICENSE` instead.

@@ -7,6 +7,11 @@ Cargo.lock.orig
 dist/
 gridfinity/*.wasm
 
+# ... but releases/ IS tracked, zips and all. It is the only way someone can
+# download the built plugin, and most people come to download it rather than
+# build it. ~100 KB a version. scripts/release.sh writes it.
+!releases/
+
 # SolidCraft exports regenerated from .sc
 reference/*.3mf
 reference/*.stl

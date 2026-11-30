@@ -507,6 +507,50 @@ mod manifest {
                 .unwrap_or_else(|(f, why)| panic!("{name} defaults are refused: {f}: {why}"));
         }
     }
+
+    /// The release's own identity. `build.sh` names the zip from
+    /// `Cargo.toml`, while the manifest carries the version the host installs
+    /// and reports, so a drift ships `gridfinity-0.7.0.zip` that calls itself
+    /// 0.6.0 — and the installed version is the one a bug report cites.
+    #[test]
+    fn the_manifest_version_is_the_crate_version() {
+        let m: Value = serde_json::from_str(MANIFEST).expect("the manifest is JSON");
+        assert_eq!(
+            m["version"].as_str().expect("a version"),
+            env!("CARGO_PKG_VERSION"),
+            "gridfinity/plugin.json and Cargo.toml disagree about the version"
+        );
+    }
+
+    /// The two manifest fields that only matter once it is downloaded rather
+    /// than built. The manifest schema is closed — it takes `id`, `name`,
+    /// `version`, `min_host_version`, `description`, `capabilities`,
+    /// `optional_capabilities`, `extensions`, `runtime`, `shaders`, `themes`
+    /// and `updates`, and nothing else: there is no `author`, `homepage` or
+    /// `license` field, so attribution lives in the README and LICENSE the
+    /// zip carries.
+    ///
+    /// `min_host_version` **is enforced**, measured directly: set to 99.0.0
+    /// the host refuses the plugin with "needs SolidCraft 99.0.0 or newer;
+    /// this version of SolidCraft is 0.53.0". Without it, a host too old to
+    /// serve `craft:plugin@0.2.0` gives an opaque load failure instead. The
+    /// floor is the WIT in `wit/PINNED`, not the newest host that works: the
+    /// 0.51.1-pinned component passes all 31 cases on 0.53.0, so raising it
+    /// would lock out tested versions for nothing.
+    #[test]
+    fn the_manifest_says_what_it_needs_and_where_to_update_from() {
+        let m: Value = serde_json::from_str(MANIFEST).expect("the manifest is JSON");
+        assert_eq!(
+            m["min_host_version"].as_str(),
+            Some("0.51.1"),
+            "the host floor must match wit/PINNED"
+        );
+        assert_eq!(
+            m["updates"]["github"].as_str(),
+            Some("stuartforsyth/solidcraft-gridfinity"),
+            "the host's update check reads this; a wrong repo silently never offers one"
+        );
+    }
 }
 
 #[cfg(test)]

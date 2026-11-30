@@ -7,7 +7,21 @@ shelf cuts its own clip seats, and **nothing in it is blocked any more**.
 
 Two days, two releases: 0.5.0 built the shelf (deck, back plate, brace) and
 0.6.0 added the mount, measured off the reference Stuart supplied in
-`reference/t-clip/`. Both are committed; neither is pushed.
+`reference/t-clip/`. **Both are committed and pushed** — `origin/main` has
+them; an earlier version of this file said otherwise and was wrong.
+
+**0.6.0 is now downloadable.** `releases/0.6.0/` holds the zip, a checksum and
+release notes, committed to the repo, so a stranger can install the plugin
+without an account or a toolchain — `releases/README.md` is the landing page
+and the README leads with the download. `scripts/release.sh` cuts the next one.
+What is **not** done: no git tag and no GitHub release, so the manifest's new
+`updates: {github: …}` check has nothing to find yet. See *Shipping it* in
+CLAUDE.md.
+
+**The host updated itself to 0.53.0 under us** (2026-12-01) and the
+0.51.1-pinned component is fine on it: `plugin check` clean, 31/31 cases,
+`multi.py` green. Do not re-bake the WIT — the old pin is the compatibility
+floor and it works on the newest host.
 
 History is in [CHANGELOG.md](CHANGELOG.md) — this file is only what to do next.
 

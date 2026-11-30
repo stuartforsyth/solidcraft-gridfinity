@@ -177,13 +177,22 @@ Where a design decision trades off, favour the several-objects-in-one-file case.
 | `spec/sources/README.md` | every source, by URL and commit, with its licence |
 | `reference/` | `.sc` proofs — hand-built for the bin and baseplate, plugin-generated for the shelf; `reference/skadis/` is the STEP drop zone |
 | `gridfinity/` | the package that ships |
+| `releases/` | the built plugin per version, **committed** so it can be downloaded; `releases/README.md` is the landing page |
 | `gridfinity-src/` | the Rust crate; `wit/plugin.wit` is **pinned** to the installed build |
 | `scripts/bake-wit.sh` | re-pin the WIT after a SolidCraft update |
+| `scripts/release.sh` | cut a release into `releases/`; gates on the real host first |
 | `scripts/multi.py` | the several-objects-in-one-design guard; `plugin test` cannot do it |
 | `scripts/sweep.py` | the parametric guard. `--kind bin\|baseplate\|shelf`, and `--prefix` for a design the plugin generated rather than a hand-built one |
 
 ## Environment facts worth not rediscovering
 
+- **The host is now 0.53.0; the component is still built against 0.51.1's WIT
+  and works on it.** `plugin check` clean, 31/31 `plugin test`, `multi.py`
+  green — measured 2026-12-01, after the AppImage updated itself mid-session.
+  `craft:plugin@0.2.0` is served across at least three minor versions, so the
+  0.51.1 pin is **an asset, not debt**: the oldest WIT known to work, running
+  on the newest host. Re-baking to 0.53.0 would raise `min_host_version` and
+  lock out tested versions for nothing. Do not re-pin without a reason.
 - Built against SolidCraft **0.51.1**, commit `6ee89ced…`, `craft:plugin@0.2.0`.
   The installed build advertises `commands@0.1/0.2`, `forms@0.1/0.2`,
   `ui@0.1/0.2`, `storage@0.1/0.2`, `dialog@0.1`, `formats@0.1/0.2`,
@@ -289,6 +298,39 @@ dialog that had never drawn, through every version up to 0.3.2.
   shipped example plugin.** Reasoning from the guide's prose cost two wrong
   releases; the source gave the answer at once. `FINDINGS.md` §0 has the
   post-mortem.
+
+## Shipping it
+
+**Most people will download the built plugin, not build it.** `releases/` is
+therefore committed — zips and all — against the repo's own habit of ignoring
+build output. `dist/` and `gridfinity/*.wasm` stay ignored: they are one
+laptop's output and nobody else can download them. `releases/README.md` is the
+landing page, `releases/<version>/` holds the zip, `SHA256SUMS` and notes, and
+the download link is a `raw/main/...` URL that needs no account.
+
+- **`scripts/release.sh` is the only way to cut one.** It refuses to write
+  until `plugin check` and all 31 `plugin test` cases pass on the real host,
+  refuses a dirty tree, and refuses to rebuild a published version in place.
+  **CI cannot be this gate** — SolidCraft is not on a runner — so a release is
+  cut from a machine with the app.
+- **The manifest schema is closed, and its error enumerates it:** `id`, `name`,
+  `version`, `min_host_version`, `description`, `capabilities`,
+  `optional_capabilities`, `extensions`, `runtime`, `shaders`, `themes`,
+  `updates`. There is **no `author`, `homepage` or `license` field** — the
+  author and the licence live in the `README.md` and `LICENSE` the zip carries.
+  Probe an unknown field with `plugin check` and the error names the whole set;
+  that is how this list was found.
+- **`min_host_version` is enforced.** Set to 99.0.0 the host refuses the plugin
+  with *"needs SolidCraft 99.0.0 or newer; this version of SolidCraft is
+  0.53.0"*. Set it to the **WIT pin**, not the newest host that works.
+- **`updates` takes exactly one field, `github`, a string `owner/repo`.** The
+  host checks GitHub releases through it. **Whether it finds our asset is
+  unverified** — the naming convention it expects is not documented here, and
+  testing it needs one release published and a second offered.
+- **The zip ships no `tests/`**, so `plugin test <zip>` runs each entry's
+  defaults only — four cases, not 31. Gate the **folder**.
+- **`plugin check` accepts a zip or a folder**, and a folder must be named
+  after the manifest's `id`.
 
 ## Host calls are not a constraint — a job gets a million
 

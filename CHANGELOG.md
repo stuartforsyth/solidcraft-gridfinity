@@ -4,6 +4,50 @@ Versions are the plugin's, as `plugin.json` reports them. Installing a new one
 replaces the old: the content hash changes on every rebuild, so SolidCraft
 treats it as a different package.
 
+## Unreleased — made downloadable
+
+**0.6.0 is now something a stranger can install.** No geometry changed; what
+changed is the distribution.
+
+- **`releases/` is committed to the repo**, zip and all, because most people
+  come to download the built plugin rather than build it. `gridfinity/*.wasm`
+  and `dist/` are still ignored — those are one laptop's build output, which
+  nobody else can download. `releases/README.md` is the landing page and
+  `releases/0.6.0/` holds the zip, a `SHA256SUMS` and release notes.
+- **`min_host_version: "0.51.1"`** in the manifest. It is enforced: set to
+  99.0.0, the host refuses the plugin with *"needs SolidCraft 99.0.0 or newer;
+  this version of SolidCraft is 0.53.0"*. Without it, a host too old to serve
+  `craft:plugin@0.2.0` fails obscurely instead.
+- **`updates: {github: "stuartforsyth/solidcraft-gridfinity"}`**, the manifest's
+  built-in update feed. **Unverified**: the asset-naming convention it expects
+  is not documented here, and the only way to test it is to publish one release
+  and see whether an installed copy is offered the next.
+- **The manifest schema is closed**, and its error message enumerates it: `id`,
+  `name`, `version`, `min_host_version`, `description`, `capabilities`,
+  `optional_capabilities`, `extensions`, `runtime`, `shaders`, `themes`,
+  `updates`. There is **no** `author`, `homepage` or `license` field, so
+  attribution lives in the `README.md` and `LICENSE` the zip carries.
+- **`scripts/release.sh`** cuts a release: build, `plugin check`, all 31
+  `plugin test` cases, then `releases/<version>/` with a checksum and notes.
+  It refuses to write anything until the gates pass, and refuses a dirty tree
+  or a version already published. CI cannot be that gate — SolidCraft is not
+  available on a runner — so a release is cut from a machine with the app.
+- **Two new guards** in the `manifest` test module: `plugin.json`'s version
+  must equal `CARGO_PKG_VERSION` (`build.sh` names the zip from one and the
+  host reports the other, so drift would ship a mislabelled release), and the
+  host floor and update repo must be the expected strings.
+- README now leads with the download rather than the build instructions.
+
+### Verified on a SolidCraft two minor versions newer than the pin
+
+The installed host is now **0.53.0**; the component is still built against
+**0.51.1**'s WIT (commit `6ee89ced`). `plugin check` is clean and **31/31**
+cases pass on it, as does `scripts/multi.py`. So `craft:plugin@0.2.0` is served
+across at least three minor versions, and **the 0.51.1 pin is an asset, not
+debt**: it is the oldest WIT known to work, and it runs on the newest host.
+Re-baking the WIT to 0.53.0 would raise `min_host_version` and lock out tested
+versions for no gain.
+
 ## 0.6.0 — 2026-12-01
 
 **The Skådis mount.** `gridfinity.shelf` now cuts seats for IKEA Skådis
