@@ -4,6 +4,83 @@ Versions are the plugin's, as `plugin.json` reports them. Installing a new one
 replaces the old: the content hash changes on every rebuild, so SolidCraft
 treats it as a different package.
 
+## 0.6.0 — 2026-12-01
+
+**The Skådis mount.** `gridfinity.shelf` now cuts seats for IKEA Skådis
+T-clips into the back plate: one near each end, on by default. The shelf is no
+longer a shelf that cannot hang.
+
+### Built from a reference, measured rather than transcribed
+
+Stuart supplied `reference/t-clip/`: the clip, the seat its author supplies,
+and a 1×5 shelf from this plugin with three seats cut into it by hand. Every
+number in the mount comes off those three files (`spec/MOUNTS.md`), read with
+`solidcraft-cli eval` and sectioned at `--quality finest`:
+
+- the clip's **foot is 4.8 × 14.8**, and the seat's slot is **5.2 × 15.2** —
+  so the one fit allowance in the whole mount is a measured **0.4 mm**;
+- the seat's outline is a **circle of Ø28.284 = 20√2**, which is the circle
+  the clip's 20 mm head sweeps as it twists. This **corrects** the 2026-11-29
+  entry, which recorded a 20 × 20 square at 45° inferred from a bounding box;
+- the recess is a **cone**, 7.70 at the ledge and 11.15 at the face: the
+  clearance the foot turns in. 48.99°, and the only angle in this project that
+  is not 45;
+- the **ledge is 2.400 from the wall face** and stays there when the plate is
+  thickened — it is what the clip clamps against, so the recess deepens
+  instead.
+
+The plugin cuts what the reference shelf actually has — the slot and the
+recess — not the author's full twist envelope, whose outer Ø28.284 cylinder
+the reference does not cut either. Two simplifications are recorded in
+`spec/MOUNTS.md` rather than buried, both on the author's slot draft.
+
+### Two clips, a whole number of holes apart
+
+The registration problem, and the whole of the answer: **seat spacing is
+always a multiple of the board's 40 mm hole pitch** — `floor((span_x −
+28.284)/40)*40`, as far apart as fits — with one seat when two will not. A 1×5
+shelf gets two, 160 apart. The reference's three seats are 68.28 apart, which
+is 40 mm of *plate* between the circles rather than 40 mm centre to centre;
+Stuart corrected it, and at most one of those three clips could have engaged.
+
+`shelf_mount_hole` is the one number here that is **stated rather than
+measured** — nobody in this project has put calipers on a board. If it is
+wrong, every shelf is wrong the same way and that one parameter fixes it.
+
+### An arc that swept the wrong way, caught by arithmetic
+
+The slot is a stadium: two lines and two semicircular caps.
+`sketch.arc.center_point` always sweeps **counter-clockwise from its start**,
+so the bottom cap given in the other order bulged over the top instead of
+under the bottom and the profile closed into a lens. The model built
+cleanly — one closed body, no warning — and cut a **5.2 mm round hole instead
+of a 15.2 mm slot**. Nothing but the volume check caught it: all four shelf
+cases came out 101.9 mm³ heavy, every one by the same amount.
+
+That is exactly the failure `volume.rs` exists for, and the fourth time this
+project has been saved by computing the answer from the spec instead of
+capturing it from the model.
+
+### The rounded ends are load-bearing for the arithmetic
+
+`volume::shelf_seat` adds the frustum and the slot with no overlap term,
+because every point of the slot lies inside the recess's smallest circle: a
+stadium 15.2 long reaches 7.6 from its centre, against the recess's 7.7. A
+5.2 × 15.2 *rectangle* would reach 8.03 and the sum would be wrong.
+`the_slot_hides_inside_the_recess` pins the inequality and `validate` refuses
+a slot edited past it.
+
+### Checked
+
+- 91 native tests, **31 plugin cases** (five shelves and two refusals), clippy
+  and fmt clean
+- the shelf sweep now drives the mount too: the seat count follows the width,
+  and `--param shelf_mount=0` switches the seats off exactly as the parameters
+  table does
+- `spec/MOUNTS.md` carries the clip, the seat and the shelf's placement rule,
+  each with its source and confidence; `reference/t-clip/` is gitignored but
+  for its README, because the repo is public and the clip's licence is unread
+
 ## 0.5.0 — 2026-11-30
 
 **Wall shelves.** A fourth entry, `gridfinity.shelf`: a Gridfinity deck on a

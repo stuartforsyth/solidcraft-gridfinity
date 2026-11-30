@@ -1,9 +1,9 @@
 # Handoff
 
-**Last worked: 2026-11-30.** Plugin **0.5.0**, against SolidCraft **0.51.1**.
-The plugin makes **bins, baseplates, lids and wall shelves**, several of them
-in one design, and a person has seen the dialog draw for the first time in the
-project's life.
+**Last worked: 2026-12-01.** Plugin **0.6.0**, against SolidCraft **0.51.1**.
+The plugin makes **bins, baseplates, lids and Skådis wall shelves**, several of
+them in one design. The shelf now cuts its own clip seats, so Phase 6 is
+feature-complete and **nothing in it is blocked any more**.
 
 History is in [CHANGELOG.md](CHANGELOG.md) — this file is only what to do next.
 
@@ -25,13 +25,17 @@ A 1×1 bin, a 2×2 baseplate and a 1×1 lid is about an hour of printing. A 1×1
 shelf would add a quarter of an hour and check the same mating surface a third
 way.
 
-### 2. Four numbers off a real Skådis board
+### 2. One number off a real Skådis board
 
-**This is all that is left of the shelf.** The deck, the back plate and the
-brace are built; the **seats** are not, and where they go is set by the board,
-not by the shelf.
+**The mount is built and the clips' spacing rests on a single figure nobody
+here has measured**: the board's **40 mm hole pitch**, which is Stuart's. Every
+seat spacing the plugin emits is a whole multiple of it, so if it is wrong,
+every shelf is wrong in the same way — and `shelf_mount_hole` fixes all of them
+at once.
 
-- hole pitch across · hole pitch down · hole size · panel thickness
+Calipers on a real Skådis would close it: hole pitch across and down, hole
+size, panel thickness. Everything else in the mount is measured off
+`reference/t-clip/` (`spec/MOUNTS.md`).
 
 ### 3. One question about the brace, which is not blocking
 
@@ -80,9 +84,9 @@ scripts/measure-stl.py <file>    # how every spec conflict here got settled
 | `gridfinity.bin` | body, feet, compartments, magnet and screw holes, printable slit, scoop, label shelf, stacking **or** thin lip |
 | `gridfinity.baseplate` | slab at `42n` exactly, one pocket patterned across the grid, **or sized to fit a drawer** |
 | `gridfinity.lid` | plate on a perimeter plug, flat top **or** a stacking socket. Nine features whatever the grid — no pattern at all |
-| `gridfinity.shelf` | a deck that **is** the baseplate, a back plate behind it, and a brace of 45° ribs under it that switches off. **No mount** — see below |
+| `gridfinity.shelf` | a deck that **is** the baseplate, a back plate behind it, a brace of 45° ribs, and **Skådis T-clip seats** — one near each end, a whole multiple of the board's hole pitch apart |
 | several objects | two bins, a baseplate, a lid and a shelf in one design, each its own action, each placed clear of the last |
-| tests | **84 native, 29 plugin cases, 42 real-engine multi-object checks**, clippy clean |
+| tests | **91 native, 31 plugin cases, 42 real-engine multi-object checks**, clippy clean |
 | volumes | `volume.rs` computes what every variant should measure from the spec; every measured case agrees below 1e-9 |
 | the dialog | **confirmed working** for Bin. The Lid's and the Shelf's have never been opened |
 | spec | §7.1–§7.6 all resolved, every one **by measuring real models** |
@@ -101,36 +105,19 @@ The phases in [PLAN.md](PLAN.md) are numbered by **difficulty**. This is the
 working order, changed 2026-11-29 at Stuart's direction — *usable first,
 complete later*. Nothing in Phase 6 depends on Phase 3, 4 or 5.
 
-### 1. Phase 6c — the seats ← **blocked, and it is the only shelf work left**
+### 1. Print one, and offer it up to a board ← **the only thing left in Phase 6**
 
-The shelf is built (0.5.0): deck, back plate, brace. The design it came from:
+The shelf is complete: deck, back plate, brace, clip seats. What has never
+happened is any of it touching a printer or a pegboard. Two things can only be
+settled that way:
 
-```sh
-xdg-open docs/shelf-design.html
-```
+- **the 0.4 mm fit** between the clip's foot (4.8 × 14.8, measured) and the
+  seat's slot (5.2 × 15.2, measured) — the one allowance in the mount;
+- **the two simplifications** `spec/MOUNTS.md` records: the author's slot
+  drafts from 5.2 to 5.8 through the plate and ours is straight at 5.2. If the
+  clip will not twist, that draft is the first thing to put back.
 
-| Piece | State |
-|---|---|
-| deck (baseplate pockets) | **built** — it *is* the baseplate, pinned by `the_deck_is_a_baseplate` |
-| back plate | **built**, 5.4 thick by default, which is the measured seat depth |
-| brace (45° ribs, suppressible) | **built**, one per cell boundary, off by default |
-| **seat positions** | **BLOCKED** — set by the board's hole pitch, which nobody here has measured |
-
-**The seat itself is measured** (2026-11-29), and now lives in
-`spec/MOUNTS.md` rather than only in the design sketch: 20 × 20 at 45°, 5.400
-deep, 2.400 ledge, Ø5.2 front bore, 2367.02 mm³ against the STEP's 2367.15.
-
-What the seat work will need beyond the four board numbers:
-
-- **`mount.rs`**, which still does not exist, deliberately: an abstraction
-  written against zero implementations is a guess. It goes in with the first
-  seat, which is the first thing that can check its shape.
-- **Registration.** The board's pitch and 42 mm are not commensurate, so the
-  shelf has to choose a phase and expose the slack. Reuse the baseplate's
-  `fit_x`/`fit_y` idea rather than inventing a second mechanism.
-- A **minimum-thickness guard**: `back` is a parameter, so a seat can be asked
-  for on a plate too thin to hold one. That refusal belongs in
-  `Shelf::validate`, next to the brace's two.
+A 1×1 shelf is about twenty minutes of printing and takes one clip.
 
 ### 2. Phase 4 — the UX layer ← **the next thing that can actually be done**
 

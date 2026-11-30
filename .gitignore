@@ -48,3 +48,10 @@ reference/gridfinity-rebuilt/*
 
 # Python leaves these when sweep.py is imported rather than run.
 __pycache__/
+
+# Same hazard again, and the sharpest one: a shelf STL with Skadis T-clip
+# seats in it is OUR geometry wrapped around SOMEBODY ELSE'S, whose licence is
+# still unread (reference/skadis/SOURCE.md). The .step files beside it are the
+# clip itself. None of it is redistributed.
+reference/t-clip/*
+!reference/t-clip/README.md

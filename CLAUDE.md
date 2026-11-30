@@ -9,9 +9,10 @@ only adds what is specific to this project.
 
 ## Status
 
-Plugin **0.5.0**: bins, baseplates, lids and **wall shelves**, several of them
-in one design. Phase 6's shelf is built except its seats, which wait on four
-measurements off a real Skådis board. [HANDOFF.md](HANDOFF.md) is the state.
+Plugin **0.6.0**: bins, baseplates, lids and **Skådis wall shelves**, several
+of them in one design. Phase 6 is feature-complete — the shelf cuts its own
+clip seats — and the only thing left in it is printing one.
+[HANDOFF.md](HANDOFF.md) is the state.
 
 ## The one idea the project rests on
 
@@ -96,6 +97,13 @@ Where a design decision trades off, favour the several-objects-in-one-file case.
   face is **coplanar** with the body's own face reads as sealed — overshoot it.
   The lid's hollow starts 1 mm below the lid and its flare cut runs past the
   slab's top. `FINDINGS.md` §3a.
+- **`sketch.arc.center_point` always sweeps counter-clockwise from its start.**
+  A cap given in the other order bulges the wrong way and the profile closes
+  into a lens — and the model still builds, one closed body, no warning. The
+  shelf's clip slot cut a 5.2 mm round hole instead of a 15.2 mm slot, and the
+  **only** thing that noticed was `volume.rs`: every case was 101.9 mm³ heavy,
+  all by the same amount. Traverse a closed profile one way round, as
+  `bin.rs`'s slit does.
 - **A boolean may meet a face exactly; what it may not do is seal a void.** The
   shelf's deck is a baseplate, so its pocket opens to the full 42 and its rear
   edge is a knife edge standing exactly on the plane the back plate's front
@@ -305,10 +313,11 @@ list is what is left over.
 
 Blocking:
 
-1. **Four numbers off a real Skådis board** — hole pitch across and down, hole
-   size, panel thickness. They are the only thing between the shelf and its
-   seats, and no file can supply them: the archive carries the author's idea of
-   a board, not a board.
+1. **The board's hole pitch is stated, not measured.** 40 mm, Stuart's figure.
+   Every seat spacing the plugin emits is a whole multiple of it, so a wrong
+   value makes every shelf wrong the same way — and `shelf_mount_hole` fixes
+   them all at once. Calipers on a real Skådis close it. Nothing is blocked
+   meanwhile; everything else in the mount is measured (`spec/MOUNTS.md`).
 2. **§7b — magnet baseplates: two generators, two constructions.** 7.65 against
    5.60, and kennetek's cell pocket is not the profile §7.1 settled. Blocks
    Phase 3's magnet variant. One properly-labelled magnet plate closes it.

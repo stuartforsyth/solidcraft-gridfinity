@@ -289,6 +289,39 @@ pub fn shelf_gusset(ribs: f64, leg: f64, thickness: f64) -> f64 {
     ribs * leg * leg / 2.0 * thickness
 }
 
+/// What one Skådis clip seat takes out of the back plate.
+///
+/// Two cuts, and they do **not** overlap in any way the arithmetic has to
+/// correct for, which is worth stating because it is not obvious:
+///
+/// - a **conical recess** from the plate's outer face down to the ledge, from
+///   `R_IN` at the bottom to `r_out(back)` at the face — a plain frustum;
+/// - a **through-slot** the clip's foot passes, 5.2 × 15.2 with semicircular
+///   ends, cut through the whole plate.
+///
+/// The slot is cut through the recess as well, so the two share the recess's
+/// depth. But every point of the slot lies inside the recess's *smallest*
+/// circle: a stadium 15.2 long reaches 7.6 from its centre at its furthest,
+/// and `R_IN` is 7.7. (A 5.2 × 15.2 **rectangle** would reach 8.03 and this
+/// would be false — the rounded ends are what make it true.) So the union is
+/// the frustum plus the slot's area over the ledge alone, with no overlap term
+/// and no integral. `the_slot_hides_inside_the_recess` pins the inequality,
+/// and `Shelf::validate` refuses a slot edited past it.
+pub fn shelf_seat(back: f64) -> f64 {
+    let (r_in, r_out) = (spec::mount::R_IN, spec::mount::r_out(back));
+    let frustum =
+        PI / 3.0 * spec::mount::recess(back) * (r_in * r_in + r_in * r_out + r_out * r_out);
+    frustum + slot_area() * spec::mount::LEDGE
+}
+
+/// The cross-section of the clip slot: a stadium, `SLOT_W` wide and `SLOT_L`
+/// long overall — a rectangle plus the two semicircular ends, which together
+/// are one circle.
+pub fn slot_area() -> f64 {
+    let (w, l) = (spec::mount::SLOT_W, spec::mount::SLOT_L);
+    w * (l - w) + PI * (w / 2.0).powi(2)
+}
+
 /// The prism a bin's body starts as, above the feet.
 pub fn body_prism(bx: f64, by: f64, above: f64) -> f64 {
     rrect(bx, by, spec::CORNER_R) * above

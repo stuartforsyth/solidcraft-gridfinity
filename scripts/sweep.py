@@ -26,7 +26,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from math import cos, pi, sin, sqrt
+from math import atan, cos, floor, pi, sin, sqrt, tan
 
 # Spec — see spec/DIMENSIONS.md. Values marked "agreed" there.
 PITCH, CLEARANCE, UNIT_H = 42.0, 0.5, 7.0
@@ -122,9 +122,43 @@ SHELF_BACK = 5.4
 SHELF_BELOW, SHELF_ABOVE = 20.0, 30.0
 SHELF_LEG, SHELF_RIB_T = 20.0, 2.4
 
+# The Skadis clip seat, MEASURED off reference/t-clip/ (spec/MOUNTS.md). Two
+# cuts: a through-slot the clip's foot passes, and a conical recess it twists
+# in, leaving SEAT_LEDGE of plate for it to clamp against. The board's hole
+# pitch is the one number here that was stated rather than measured.
+HOLE_PITCH = 40.0
+SEAT_HEAD = 20.0
+SEAT_D = sqrt(2) * SEAT_HEAD
+SEAT_SLOT_W, SEAT_SLOT_L = 5.2, 15.2
+SEAT_LEDGE = 2.4
+SEAT_R_IN, SEAT_R_OUT, SEAT_BACK_REF = 7.7, 11.15, 5.4
+
+
+def seat_volume(back: float) -> float:
+    """What one clip seat takes out of a plate `back` thick.
+
+    The frustum plus the slot over the ledge, with no overlap term: every
+    point of the slot lies inside the recess's smallest circle, because the
+    slot's ends are semicircles and so its furthest point is 7.6 against the
+    recess's 7.7. `the_slot_hides_inside_the_recess` in lib.rs pins it.
+    """
+    cone = atan((SEAT_R_OUT - SEAT_R_IN) / (SEAT_BACK_REF - SEAT_LEDGE))
+    recess = back - SEAT_LEDGE
+    r_out = SEAT_R_IN + recess * tan(cone)
+    frustum = pi / 3 * recess * (SEAT_R_IN**2 + SEAT_R_IN * r_out + r_out**2)
+    slot = SEAT_SLOT_W * (SEAT_SLOT_L - SEAT_SLOT_W) + pi * (SEAT_SLOT_W / 2) ** 2
+    return frustum + slot * SEAT_LEDGE
+
+
+def seats(span_x: float) -> tuple[int, float]:
+    """How many seats and how far apart: one near each end, as far apart as a
+    whole multiple of the board's hole pitch allows."""
+    steps = floor((span_x - SEAT_D) / HOLE_PITCH)
+    return (2 if steps >= 1 else 1), max(steps * HOLE_PITCH, HOLE_PITCH)
+
 
 def expected_shelf(gx: int, gy: int, gusset: int = 0, leg: float = SHELF_LEG,
-                   below: float = SHELF_BELOW,
+                   below: float = SHELF_BELOW, mount: int = 1,
                    ) -> tuple[float, tuple[float, float, float]]:
     """Volume of the shelf, from the spec. Nothing here reads the model.
 
@@ -138,6 +172,8 @@ def expected_shelf(gx: int, gy: int, gusset: int = 0, leg: float = SHELF_LEG,
     v = deck + px * SHELF_BACK * height
     if gusset:
         v += (gx + 1) * leg * leg / 2 * SHELF_RIB_T
+    if mount:
+        v -= seats(px)[0] * seat_volume(SHELF_BACK)
     return v, (px, SHELF_BACK + py, height)
 
 
@@ -321,27 +357,33 @@ def sweep_shelf(a, m: int) -> int:
     suppression toggle, which `--param` fires exactly as the parameters table
     does.
     """
-    # (grid_x, grid_y, gusset, leg, back_below)
-    cases = [(x, 1, 0, SHELF_LEG, SHELF_BELOW) for x in range(1, m + 1)]
-    cases += [(1, y, 0, SHELF_LEG, SHELF_BELOW) for y in range(2, 5)]
-    cases += [(3, 2, 0, SHELF_LEG, SHELF_BELOW), (m, m, 0, SHELF_LEG, SHELF_BELOW)]
+    # (grid_x, grid_y, gusset, leg, back_below, mount)
+    cases = [(x, 1, 0, SHELF_LEG, SHELF_BELOW, 1) for x in range(1, m + 1)]
+    cases += [(1, y, 0, SHELF_LEG, SHELF_BELOW, 1) for y in range(2, 5)]
+    cases += [(3, 2, 0, SHELF_LEG, SHELF_BELOW, 1), (m, m, 0, SHELF_LEG, SHELF_BELOW, 1)]
     # braced, including the switch back off again and a rib of another size
-    cases += [(x, 1, 1, SHELF_LEG, SHELF_BELOW) for x in range(1, m + 1)]
-    cases += [(3, 2, 1, SHELF_LEG, SHELF_BELOW), (m, m, 1, SHELF_LEG, SHELF_BELOW),
-              (3, 2, 1, 12.0, SHELF_BELOW), (3, 2, 1, 30.0, 35.0),
-              (3, 2, 0, 30.0, 35.0)]
+    cases += [(x, 1, 1, SHELF_LEG, SHELF_BELOW, 1) for x in range(1, m + 1)]
+    cases += [(3, 2, 1, SHELF_LEG, SHELF_BELOW, 1), (m, m, 1, SHELF_LEG, SHELF_BELOW, 1),
+              (3, 2, 1, 12.0, SHELF_BELOW, 1), (3, 2, 1, 30.0, 35.0, 1),
+              (3, 2, 0, 30.0, 35.0, 1)]
+    # the mount off, and back on again: the seat count follows the width, so a
+    # 1-cell shelf takes one seat and everything wider takes two
+    cases += [(x, 1, 0, SHELF_LEG, SHELF_BELOW, 0) for x in (1, 3, m)]
+    cases += [(2, 1, 1, SHELF_LEG, SHELF_BELOW, 1), (2, 1, 0, SHELF_LEG, SHELF_BELOW, 0)]
     failures = 0
     with tempfile.TemporaryDirectory() as workdir:
-        for gx, gy, gusset, leg, below in cases:
+        for gx, gy, gusset, leg, below, mount in cases:
             label = (f"shelf {gx}x{gy}{' braced' if gusset else ''}"
+                     f"{'' if mount else ' no mount'}"
                      f"{'' if leg == SHELF_LEG and below == SHELF_BELOW else f' rib {leg:g}/{below:g}'}")
-            want_v, (sx, sy, sz) = expected_shelf(gx, gy, gusset, leg, below)
+            want_v, (sx, sy, sz) = expected_shelf(gx, gy, gusset, leg, below, mount)
             t0 = time.monotonic()
             got = measure(a.cli, a.design,
                           {f"{a.prefix}grid_x": gx, f"{a.prefix}grid_y": gy,
                            f"{a.prefix}gusset": gusset,
                            f"{a.prefix}gusset_leg": leg,
-                           f"{a.prefix}back_below": below},
+                           f"{a.prefix}back_below": below,
+                           f"{a.prefix}mount": mount},
                           workdir, a.timeout)
             secs = time.monotonic() - t0
             if "error" in got:

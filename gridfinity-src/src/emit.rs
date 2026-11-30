@@ -82,6 +82,7 @@ pub fn p(
 
 pub const UNITLESS: &str = "";
 pub const MM: &str = "mm";
+pub const DEG: &str = "deg";
 
 pub struct Design<'r, R: Runner> {
     runner: &'r mut R,
@@ -273,6 +274,10 @@ impl<'r, R: Runner> Design<'r, R> {
                 map.insert("taper".into(), json!("0 deg - 45 deg"));
                 map.insert("corner".into(), json!("round"));
             }
+            Taper::OutBy(angle) => {
+                map.insert("taper".into(), json!(self.scope.ex(angle)));
+                map.insert("corner".into(), json!("round"));
+            }
         }
         // The body belongs to the object, not to the feature, so it is the
         // scope's own name: `Bin`, `Bin 2`, `Baseplate`.
@@ -438,6 +443,34 @@ impl<'r, R: Runner> Design<'r, R> {
         Ok(())
     }
 
+    /// Start a sketch on XZ, whose x is world X and whose y is **world −Z**
+    /// (`sketch.create`'s own words: "on XZ, +X and -Z"). Its normal is +Y, so
+    /// `offset` is a world Y and an undirected extrude runs **away from the
+    /// wall**, out along +Y.
+    ///
+    /// The one plane that cuts into a shelf's back plate, which is the only
+    /// thing in this project that faces sideways.
+    pub fn sketch_xz(&mut self, name: &str, offset: &str) -> Result<(), String> {
+        let (name, offset) = (self.scope.feature(name), self.scope.ex(offset));
+        self.cmd(
+            "sketch.create",
+            json!({"plane": "XZ", "offset": offset, "name": name}),
+        )?;
+        Ok(())
+    }
+
+    /// One circle in the open sketch. `circle_grid` makes its own XY sketch;
+    /// this is for a profile drawn on a plane of the caller's choosing.
+    pub fn circle(&mut self, centre: (&str, &str), diameter: &str) -> Result<(), String> {
+        let centre = [self.scope.ex(centre.0), self.scope.ex(centre.1)];
+        let diameter = self.scope.ex(diameter);
+        self.cmd(
+            "sketch.circle.center",
+            json!({"center": centre, "diameter": diameter}),
+        )?;
+        Ok(())
+    }
+
     /// Start a sketch on YZ, whose x is world Y and whose y is world Z.
     /// Used for the profiles that are swept across a compartment rather than
     /// stamped on the grid: the scoop and the label shelf. `offset` is
@@ -576,10 +609,18 @@ pub enum Dir {
 #[derive(Clone, Copy)]
 pub enum Taper {
     None,
-    /// Widening along the extrusion direction.
+    /// Widening along the extrusion direction, at 45 degrees.
     Out,
-    /// Narrowing along it.
+    /// Narrowing along it, at 45 degrees.
     In,
+    /// Widening at an angle of the caller's choosing, as an expression
+    /// template over a parameter in degrees.
+    ///
+    /// Every other taper in this project is 45 degrees, because every other
+    /// one is Gridfinity's own geometry. The Skådis clip seat's recess is not:
+    /// it is a cone the clip's foot twists inside, and the angle is whatever
+    /// the measured radii say it is.
+    OutBy(&'static str),
 }
 
 #[derive(Clone, Copy)]

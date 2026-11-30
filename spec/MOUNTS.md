@@ -3,11 +3,12 @@
 Filled in at Phase 6 of [../PLAN.md](../PLAN.md), held to the same
 source-and-confidence rule as [DIMENSIONS.md](DIMENSIONS.md).
 
-**Status: the shelf is built; the mount is not.** `gridfinity.shelf` (plugin
-0.5.0) makes the deck, the back plate and the brace, and presents a flat back
-with **no seat geometry at all** — see §What the shelf presents today. The
-Skådis T-clip's parameter *vocabulary* is known and every *value* but one is
-not; the one that is measured is the seat, below.
+**Status: the shelf and its Skådis mount are both built.** `gridfinity.shelf`
+(plugin 0.6.0) makes the deck, the back plate, the brace, and **seats for
+Skådis T-clips** — two of them, one near each end, a whole multiple of the
+board's hole pitch apart. Every dimension of the seat is measured off
+`reference/t-clip/`; the one number that is *not* measured here is the board's
+own 40 mm hole pitch, which is Stuart's figure and still wants calipers.
 
 ## Why this file exists
 
@@ -50,50 +51,105 @@ and the shelf builder knows nothing else about it.
 
 ## What the shelf presents today
 
-Built 2026-11-30, `gridfinity.shelf`. Three pieces, none of which is a mount:
+Built 2026-12-01, `gridfinity.shelf`. Four pieces, and the mount is two cuts:
 
 | Piece | What it is |
 |---|---|
 | deck | the **baseplate** — same slab at `42n`, same pocket, same 4.65 — so a bin seats on a shelf exactly as it seats on a plate |
-| back plate | a plain slab, `shelf_back` thick, `shelf_back_below` + 4.65 + `shelf_back_above` tall |
+| back plate | a plain slab, `shelf_back` thick (5.4 by default, which is the seat's depth), `shelf_back_below` + 4.65 + `shelf_back_above` tall |
 | brace | one 45° rib per cell boundary under the deck, suppressible from the parameters table |
+| **clip seats** | a through-slot and a conical recess, cut into the back plate, one near each end |
 
-**The back plate defaults to 5.400 mm thick, and that number is the seat's.**
-It is the only place where the shelf's geometry answers to the mount at all:
-a plate at least this thick can take a clip seat later without being thickened
-first. Nothing the shelf builds today reads it, so a shelf that is not going on
-a pegboard can have a thinner one. `shelf_back_above` defaults to 30 for the
-same reason — a seat is 28.3 across its diagonal.
+### Where the seats go, which is the whole of the registration problem
 
-What is **not** there, and waits on the board measurements below: the seats
-themselves, and therefore any registration of the 42 mm grid against the
-board's pitch.
+**Two clips that are not a whole number of board holes apart cannot both reach
+a hole**, and a shelf whose seats are wrong does not hang. So:
 
-## The clip seat — measured
+- `shelf_mount_px`, the seat spacing, is **always a whole multiple of
+  `shelf_mount_hole`** — the largest that fits: `floor((span_x − 28.284)/40)*40`;
+- `shelf_mount_n` is **2** whenever one whole pitch fits, and 1 otherwise;
+- the pair is centred on the plate, and `shelf_mount_z` centres them in the
+  plate above the deck — which is where the reference puts them.
 
-Measured 2026-11-29 from `Clip Seat.step`, read with
+A 1×5 shelf (210 wide) therefore gets two seats **160 mm apart**, 80 either
+side of the centre. That is Stuart's own correction to the reference he built
+by hand, which has three seats 68.28 apart: 40 mm of *plate* between the
+circles rather than 40 mm centre to centre. 68.28 is not a multiple of 40, so
+at most one of those three clips could have engaged.
 
-```sh
-solidcraft-cli run --in "Clip Seat.step" --out … --quality finest
-```
+**Nothing here has been printed, and nothing has been offered up to a board.**
 
-and sectioned. The exported solid comes back at 2367.02 mm³ against the STEP's
-2367.15 — faithful to 0.006% — so these are measurements of the author's own
-geometry rather than of a tessellation of it.
+## The clip, measured
+
+`reference/t-clip/T-Clip for Painted Skadis.step`, read with
+`solidcraft-cli eval` and sectioned at `--quality finest`, 2026-12-01. One
+closed solid, 1180.268 mm³, 68 faces. Its long axis is Y below.
+
+| Part | Y | Section | What it does |
+|---|---|---|---|
+| head | −8.9 … −4 | up to **28.284** across | goes behind the board and twists to lock |
+| shaft | −2 … +5 | **4.8 × 5.0** | passes through the board's slot |
+| foot | +6 … +9 | **4.8 × 14.8** | sits in the attached part's seat — *this* is what the shelf must accept |
+| tip | +9 … +10.15 | 4.1 × 14.1 tapering to 1.9 × 11.9 | lead-in |
+
+28.284 is **20√2**: the head is a 20 mm bar, and 28.284 is the circle it
+sweeps as it twists. That is why the seat's outline is a circle of exactly
+that diameter.
+
+## The seat, measured
+
+`reference/t-clip/Clip Seat.step` — the clip author's own void for the
+attached part. 2367.15 mm³, 20 faces (1 cone, 5 cylinders, 6 planes, 8 other),
+5.400 deep.
+
+**Correction to the 2026-11-29 entry.** That recorded the outline as "20 × 20
+at 45°, half-diagonal 14.142", which was inferred from the bounding box. Read
+properly, the boundary loop is a **circle of radius 14.142** — every point of
+it is at that radius, and a rotated square's edge midpoints would be at 10.
+The 20 is real, but it is the clip head's length, not a square's side.
 
 | Quantity | Value | Conf | How |
 |---|---|---|---|
-| Seat outline | 20 × 20, at 45° | measured | half-diagonal 14.142 = 10√2, both axes |
-| Seat depth | 5.400 | measured | bounding box, exact |
-| Ledge depth | 2.400 | measured | the flat plateau in section |
-| Front bore | Ø5.2 | measured | wall at x = 2.600 |
-| Seat volume | 2367.02 mm³ | measured | against 2367.15 from the STEP |
-| Faces | 20 | measured | 1 cone, 5 cylinders, 6 planes, 8 other |
+| Outline | **Ø28.284** = 20√2 | measured | the boundary loop's radius, constant to 1e-4 |
+| Depth | 5.400 | measured | bounding box, exact |
+| Slot at the wall face | **5.2 × 15.2**, semicircular ends | measured | the face's inner loop: radius 2.600 … 7.600 |
+| Ledge | **2.400** from the wall face | measured | the flat plateau in section |
+| Recess cone | r **7.70** at the ledge → **11.15** at the far face | measured | the two loops, 3.0 mm apart |
+| Cone half-angle | 48.991° | derived | `atan((11.15 − 7.7)/3)` |
+| Volume | 2367.15 mm³ | measured | against 2367.02 from the finest mesh — 0.006% |
 
-This is the whole of what the shelf takes from the clip, and it is why
-`spec::default::SHELF_BACK` is 5.4 rather than a round number.
+The slot is the clip's foot plus **0.4 mm** in both directions (4.8 → 5.2,
+14.8 → 15.2). That is the one fit allowance in the mount, and it is a
+measurement rather than a guess.
 
-## Skådis — the T-clip, as far as it is known
+### What the plugin actually cuts, and what it leaves out
+
+The author's seat solid is a hollow twist envelope whose outer wall is the full
+Ø28.284 cylinder. **The reference shelf does not have that cylinder cut into
+it** — measured: its plate is full thickness at 13 mm from the seat's centre.
+What the reference *does* have, and what `shelf.rs` therefore emits, is the
+pair of cuts the clip actually needs:
+
+1. a **through-slot**, 5.2 × 15.2 with semicircular ends, for the foot;
+2. a **conical recess** from the plate's outer face down to the ledge, 7.70 at
+   the bottom and 11.15 at the face, for the foot to twist in.
+
+Checked by arithmetic against the reference mesh: those two come to
+**1022.33 mm³** a seat, against the 1020.1 the mesh measures — 0.2%, which is
+the tessellation of a cone, and in the direction tessellation always errs.
+
+Two simplifications are deliberate and recorded here rather than buried:
+
+- the author's slot **drafts** from 5.2 at the wall face to 5.8 at the ledge;
+  ours is straight at 5.2, the tighter figure, which is the one the foot's
+  4.8 has to pass;
+- the ledge's inner boundary follows the drafted slot in the author's part;
+  ours is the straight slot.
+
+Neither has been tested against a real clip. **Print one and try it** before
+trusting either.
+
+## Skådis — the T-clip, as far as it is known## Skådis — the T-clip, as far as it is known
 
 The reference CAD is in `reference/skadis/` (gitignored — this repo is public
 and the model's licence is **not yet resolved**). It arrived as an unpacked

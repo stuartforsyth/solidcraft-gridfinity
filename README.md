@@ -43,7 +43,7 @@ parameters.
 | **Bins** | compartments, scoop, label shelf; base holes none / magnet / +screw / **+printable slit**; lip **none / stacking / thin** — all built. Still to come: blank, storage, parts and eco variants |
 | **Baseplates** | plain, magnet, screw-together, weighted, skeletonised; sized by grid count **or fitted to a drawer** |
 | **Lids** | flat top or a stacking socket another bin seats on — both built. The plug is the bin's own foot profile with a fit allowance, so it needs no dimension the spec did not already have |
-| **Shelves** | a deck that **is** the baseplate, a back plate, and a brace of 45° ribs that switches off — all built. The **mount** is not: the clip seat is measured, but where the seats go needs four numbers off a real Skådis board |
+| **Shelves** | a deck that **is** the baseplate, a back plate, a brace of 45° ribs, and **IKEA Skådis T-clip seats** — one near each end, always a whole multiple of the board's hole pitch apart. Every seat dimension measured off the clip and the seat its author supplies |
 
 ## Layout
 

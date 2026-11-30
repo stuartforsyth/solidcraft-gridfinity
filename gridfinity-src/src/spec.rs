@@ -139,6 +139,69 @@ pub mod default {
     pub const LID_RIM: f64 = 1.2;
 }
 
+/// The Skådis T-clip mount, as the shelf has to present it.
+///
+/// Every value here is **measured** off the reference in `reference/t-clip/`
+/// — the clip, the seat the clip's author supplies, and a 1×5 shelf with three
+/// seats in it that Stuart built by hand — except [`HOLE`], which is the
+/// board's own hole pitch and came from Stuart rather than from calipers here.
+/// `spec/MOUNTS.md` records each one with its source.
+///
+/// The seat is two cuts and nothing else: a through-slot the clip's foot
+/// passes, and a conical recess the foot twists inside, leaving [`LEDGE`] of
+/// plate for it to clamp against.
+pub mod mount {
+    /// The board's hole pitch, and so the only spacing a pair of clips may
+    /// sit at: every seat spacing is a whole multiple of this.
+    ///
+    /// **Stated, not measured here.** Stuart's figure for a Skådis; nobody in
+    /// this project has put calipers on a board. `spec/MOUNTS.md` §Still to
+    /// measure.
+    pub const HOLE: f64 = 40.0;
+    /// The clip head's length. Measured: the clip is 28.284 across its head,
+    /// which is this times √2 — the head is a 20 mm bar and the seat's circle
+    /// is the circle it sweeps as it twists.
+    pub const HEAD: f64 = 20.0;
+    /// The slot the clip's **foot** passes through. Measured 5.2 × 15.2
+    /// against a foot of 4.8 × 14.8: 0.4 of clearance in both directions.
+    pub const SLOT_W: f64 = 5.2;
+    pub const SLOT_L: f64 = 15.2;
+    /// Plate left behind the recess, measured from the wall face. This is what
+    /// the clip clamps against, so it is the dimension that must not move when
+    /// the plate is made thicker — the recess deepens instead.
+    pub const LEDGE: f64 = 2.4;
+    /// The recess's radius where it meets the ledge, and at the plate's outer
+    /// face. Both measured on the reference's [`BACK_REF`] plate; only the
+    /// **angle** between them is carried to a plate of another thickness.
+    pub const R_IN: f64 = 7.7;
+    pub const R_OUT: f64 = 11.15;
+    /// The plate thickness the two radii were measured on.
+    pub const BACK_REF: f64 = 5.4;
+
+    /// The circle the clip's head sweeps, and so the seat's full footprint:
+    /// 28.284 = 20√2, measured on both the clip and the author's seat.
+    pub fn diameter() -> f64 {
+        std::f64::consts::SQRT_2 * HEAD
+    }
+
+    /// How far the recess reaches into a plate of thickness `back`.
+    pub fn recess(back: f64) -> f64 {
+        back - LEDGE
+    }
+
+    /// The recess cone's half-angle, in **radians**, derived from the two
+    /// measured radii on the plate they were measured on.
+    pub fn cone() -> f64 {
+        ((R_OUT - R_IN) / recess(BACK_REF)).atan()
+    }
+
+    /// The recess's radius at the face of a plate of thickness `back`: the
+    /// measured 11.15 when `back` is 5.4, and the same cone otherwise.
+    pub fn r_out(back: f64) -> f64 {
+        R_IN + recess(back) * cone().tan()
+    }
+}
+
 /// The smallest corner radius a lid's hollow may have.
 ///
 /// Not a Gridfinity dimension — a kernel accommodation, and a safe one. The

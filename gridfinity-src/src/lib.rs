@@ -1974,14 +1974,22 @@ mod tests {
         // The shelf: the deck is a baseplate, so only the back plate and the
         // ribs are new arithmetic.
         let shelves: &[(&str, Shelf, f64)] = &[
-            ("shelf-default", Shelf::default(), 40_994.399_188_697_04),
+            ("shelf-default", Shelf::default(), 38_949.746_553_510_944),
             (
                 "shelf-braced",
                 Shelf {
                     gusset: true,
                     ..Shelf::default()
                 },
-                42_914.399_188_697_04,
+                40_869.746_553_510_944,
+            ),
+            (
+                "shelf-no-mount",
+                Shelf {
+                    mount: false,
+                    ..Shelf::default()
+                },
+                40_994.399_188_697_04,
             ),
             (
                 "shelf-1x1",
@@ -1990,7 +1998,7 @@ mod tests {
                     grid_y: 1,
                     ..Shelf::default()
                 },
-                13_622.222_725_183_736,
+                12_599.896_407_590_688,
             ),
             (
                 "shelf-4x2-braced",
@@ -2000,7 +2008,7 @@ mod tests {
                     gusset: true,
                     ..Shelf::default()
                 },
-                62_246.360_347_480_32,
+                60_201.707_712_294_22,
             ),
         ];
 
@@ -2130,7 +2138,8 @@ mod tests {
                 ..Shelf::default()
             };
             let (span_x, _, height) = s.size();
-            let deck = s.volume() - volume::shelf_back(span_x, s.back, height);
+            let deck = s.volume() - volume::shelf_back(span_x, s.back, height)
+                + s.seats() as f64 * volume::shelf_seat(s.back);
             let plate = Baseplate {
                 grid_x: gx,
                 grid_y: gy,
@@ -2223,7 +2232,9 @@ mod tests {
                     .push(e["value"].as_bool().unwrap());
             }
         }
-        assert_eq!(seen.len(), 2, "the rib and its pattern");
+        // Four features are driven: the rib, its pattern, and the two seat
+        // cuts. Every one of them needs a pair.
+        assert_eq!(seen.len(), 4, "the rib, its pattern and the two seat cuts");
         for (feature, mut values) in seen {
             values.sort_unstable();
             assert_eq!(values, vec![false, true], "feature {feature}");
@@ -2236,7 +2247,12 @@ mod tests {
             .collect();
         assert_eq!(
             columns,
-            vec![&json!("Shelf Gusset"), &json!("Shelf Gusset grid")]
+            vec![
+                &json!("Shelf Gusset"),
+                &json!("Shelf Gusset grid"),
+                &json!("Shelf Clip recess cut"),
+                &json!("Shelf Clip slot cut")
+            ]
         );
         assert_eq!(r.args_for("config.row").len(), 1);
     }
@@ -2337,6 +2353,218 @@ mod tests {
         }
         .validate()
         .expect("an unbraced shelf does not care how long its suppressed ribs are");
+    }
+
+    #[test]
+    fn two_clips_always_sit_a_whole_number_of_holes_apart() {
+        // The registration problem, and the whole of the answer to it: a pair
+        // of clips that is not a whole multiple of the board's hole pitch
+        // apart cannot both reach a hole, and the shelf would not hang.
+        for gx in 1..=12u32 {
+            let s = Shelf {
+                grid_x: gx,
+                ..Shelf::default()
+            };
+            let (span_x, _, _) = s.size();
+            let pitch = s.mount_pitch();
+            let steps = pitch / spec::mount::HOLE;
+            assert!(
+                (steps - steps.round()).abs() < 1e-9,
+                "{gx} cells: {pitch} is not a multiple of {}",
+                spec::mount::HOLE
+            );
+            // One near each end, or one in the middle when two will not fit.
+            let seats = s.seats();
+            assert!(seats == 1 || seats == 2, "{gx} cells: {seats} seats");
+            // And they fit: the outermost circles stay on the plate.
+            let spread = (seats - 1) as f64 * pitch + spec::mount::diameter();
+            assert!(
+                spread <= span_x + 1e-9,
+                "{gx} cells: {seats} seats spread {spread} across {span_x}"
+            );
+            if seats == 2 {
+                // As far apart as a multiple of the hole pitch allows: one
+                // more step would not fit.
+                let next = pitch + spec::mount::HOLE + spec::mount::diameter();
+                assert!(next > span_x, "{gx} cells: {pitch} could have been wider");
+            }
+        }
+        // The reference Stuart built is 1x5 and 210 wide; it takes two seats
+        // 160 apart, which is his "80 mm either side of the centre".
+        let five = Shelf {
+            grid_x: 5,
+            grid_y: 1,
+            ..Shelf::default()
+        };
+        assert_eq!(five.seats(), 2);
+        assert!((five.mount_pitch() - 160.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_slot_hides_inside_the_recess() {
+        // `volume::shelf_seat` adds the frustum and the slot with no overlap
+        // term. That is only right because every point of the slot lies
+        // inside the recess's smallest circle — and it is true by 0.1 mm, so
+        // it is worth a test rather than a comment.
+        //
+        // The slot is a stadium, so its furthest point is the end of its long
+        // axis: half its length. A rectangle of the same size would reach its
+        // corner instead, and would NOT fit.
+        let furthest = spec::mount::SLOT_L / 2.0;
+        assert!(
+            furthest <= spec::mount::R_IN,
+            "the slot reaches {furthest} and the recess is {}",
+            spec::mount::R_IN
+        );
+        let as_a_rectangle = (spec::mount::SLOT_L / 2.0).hypot(spec::mount::SLOT_W / 2.0);
+        assert!(
+            as_a_rectangle > spec::mount::R_IN,
+            "the rounded ends are load-bearing for the arithmetic, and this \
+             says they are not"
+        );
+    }
+
+    #[test]
+    fn the_seat_is_the_shape_the_reference_shelf_has() {
+        // Measured off `reference/t-clip/1x5 shelf with skadis mount.stl`,
+        // which is a 1x5 braced shelf with three seats cut by hand. The mesh
+        // measures 68186.253 mm3 against a plain braced 1x5's 71246.576, so
+        // the three seats took 3060.32 mm3 out of it — 1020.1 each, against
+        // this crate's 1022.33. The 0.2% is the tessellation of a cone and
+        // two cylinders, which always under-measures.
+        let one = volume::shelf_seat(spec::mount::BACK_REF);
+        assert!((one - 1_022.326_317_593).abs() < 1e-6, "{one}");
+        let mesh_said = 3060.32 / 3.0;
+        assert!(
+            (one - mesh_said) / one < 3e-3,
+            "{one} against the mesh's {mesh_said}"
+        );
+        // And the seat's own anatomy, as measured on the author's STEP.
+        assert!((spec::mount::diameter() - 28.284_271_247_461_9).abs() < 1e-9);
+        assert!((spec::mount::cone().to_degrees() - 48.990_913_098).abs() < 1e-6);
+        // The recess radii come back at the measured pair on the plate they
+        // were measured on.
+        assert!((spec::mount::r_out(spec::mount::BACK_REF) - spec::mount::R_OUT).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_thicker_plate_keeps_the_clip_s_grip_and_deepens_the_recess() {
+        // The ledge is what the clip clamps against, so it must not move when
+        // the plate is thickened; the recess takes the difference, at the
+        // same cone angle.
+        let thick = Shelf {
+            back: 8.0,
+            ..Shelf::default()
+        };
+        assert!((spec::mount::recess(thick.back) - 5.6).abs() < 1e-9);
+        let steeper = spec::mount::r_out(thick.back);
+        assert!(steeper > spec::mount::R_OUT);
+        let angle = ((steeper - spec::mount::R_IN) / spec::mount::recess(thick.back)).atan();
+        assert!(
+            (angle - spec::mount::cone()).abs() < 1e-12,
+            "the cone changed"
+        );
+        // A thicker plate therefore takes more out, not less.
+        assert!(volume::shelf_seat(8.0) > volume::shelf_seat(spec::mount::BACK_REF));
+    }
+
+    #[test]
+    fn the_seats_are_two_cuts_that_never_grow_with_the_count() {
+        // The sketch carries the pattern, so one extrude-cut covers every
+        // seat — the same arrangement as the bin's holes, and for the same
+        // reason: `solid.hole` would not follow the parameters.
+        let r = shelf_built(&Shelf::default());
+        let wide = shelf_built(&Shelf {
+            grid_x: 12,
+            ..Shelf::default()
+        });
+        assert_eq!(r.calls.len(), wide.calls.len());
+        assert!(!r.commands().contains(&"solid.hole"));
+        let cuts: Vec<&str> = r
+            .args_for("solid.extrude")
+            .iter()
+            .filter(|a| a["operation"] == json!("cut"))
+            .map(|a| a["name"].as_str().unwrap())
+            .collect();
+        assert!(cuts.contains(&"Shelf Clip recess cut"), "{cuts:?}");
+        assert!(cuts.contains(&"Shelf Clip slot cut"), "{cuts:?}");
+        // The seats are cut sideways, which nothing else in this project is.
+        let planes: Vec<&Value> = r
+            .args_for("sketch.create")
+            .into_iter()
+            .map(|a| &a["plane"])
+            .collect();
+        assert_eq!(
+            planes.iter().filter(|p| ***p == json!("XZ")).count(),
+            2,
+            "the recess and the slot, both on XZ"
+        );
+    }
+
+    #[test]
+    fn a_shelf_with_no_mount_starts_with_its_seats_off() {
+        let plain = shelf_built(&Shelf {
+            mount: false,
+            ..Shelf::default()
+        });
+        let off: Vec<&str> = plain
+            .args_for("timeline.suppress")
+            .iter()
+            .flat_map(|a| a["features"].as_array().expect("features").iter())
+            .filter_map(Value::as_str)
+            .collect();
+        // The brace is off by default too, so both pairs are here.
+        assert_eq!(
+            off,
+            vec![
+                "Shelf Gusset",
+                "Shelf Gusset grid",
+                "Shelf Clip recess cut",
+                "Shelf Clip slot cut"
+            ]
+        );
+        // And the seats cost volume only when they are on.
+        let with = Shelf::default().volume();
+        let without = Shelf {
+            mount: false,
+            ..Shelf::default()
+        }
+        .volume();
+        assert!(without > with, "the seats remove material");
+        assert!((without - with - 2.0 * volume::shelf_seat(Shelf::default().back)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_shelf_refuses_a_seat_it_cannot_cut() {
+        let bad = |s: Shelf, field: &str| {
+            let (got, why) = s.validate().expect_err("should be refused");
+            assert_eq!(got, field, "refused the wrong field: {why}");
+        };
+        // A plate thinner than the ledge the clip clamps against.
+        bad(
+            Shelf {
+                back: 2.0,
+                ..Shelf::default()
+            },
+            "back",
+        );
+        // Not enough plate above the deck to hold a 28.3 mm seat.
+        bad(
+            Shelf {
+                back_above: 20.0,
+                ..Shelf::default()
+            },
+            "back_above",
+        );
+        // With the mount off, neither matters.
+        Shelf {
+            mount: false,
+            back: 2.0,
+            back_above: 20.0,
+            ..Shelf::default()
+        }
+        .validate()
+        .expect("a shelf with no seats does not care");
     }
 
     #[test]

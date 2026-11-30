@@ -37,7 +37,7 @@
 
 use serde_json::json;
 
-use crate::emit::{p, switched_by, Body, Design, Op, Param, Runner, Taper, MM, UNITLESS};
+use crate::emit::{p, switched_by, Body, Design, Op, Param, Runner, Taper, DEG, MM, UNITLESS};
 use crate::params::Shelf;
 use crate::scope::{self, Existing, Kind, Plan};
 use crate::spec;
@@ -105,6 +105,48 @@ fn parameters(s: &Shelf, at: &Plan) -> Vec<Param> {
           "DERIVED. One rib per cell boundary, counting both ends: a wider deck gets more ribs rather than longer spans. Do not edit."),
         p("gusset_px", "({span_x} - {gusset_t})/{grid_x}", MM,
           "DERIVED. Rib pitch, set so the first rib is flush with one end of the deck and the last with the other. Do not edit."),
+
+        // The Skadis T-clip mount. Two cuts and eleven numbers, every one of
+        // them measured off the reference in reference/t-clip/ except the
+        // board's own hole pitch, which is Stuart's figure. spec/MOUNTS.md.
+        p("mount", u32::from(s.mount).to_string(), UNITLESS,
+          "0 off, 1 on. Seats for Skadis T-clips in the back plate, switched through configuration rules. The clip itself is a separately printed part by its author's design; the shelf only presents the seat it twists into.").fav(),
+        p("mount_hole", n(spec::mount::HOLE), MM,
+          "The pegboard's hole pitch. STATED, not measured here: every seat spacing is a whole multiple of it, because two clips that are not a whole number of holes apart cannot both reach one. Measure your board and correct this first if the shelf will not hang.").fav(),
+        p("mount_head", n(spec::mount::HEAD), MM,
+          "The clip head's length. MEASURED. The seat's circle is the one this sweeps as the clip twists, so it is this times root 2."),
+        p("mount_d", "sqrt(2)*{mount_head}", MM,
+          "DERIVED 28.284, and measured at 28.284 on both the clip and the seat. The seat's full footprint. Do not edit."),
+        p("mount_slot_w", n(spec::mount::SLOT_W), MM,
+          "The slot the clip's foot passes through. MEASURED 5.2 against a foot of 4.8: 0.4 of clearance."),
+        p("mount_slot_l", n(spec::mount::SLOT_L), MM,
+          "The slot's length. MEASURED 15.2 against a foot of 14.8."),
+        p("mount_slot_r", "{mount_slot_w}/2", MM,
+          "DERIVED. The slot's ends are semicircles, which is what keeps the whole slot inside the recess. Do not edit."),
+        p("mount_ledge", n(spec::mount::LEDGE), MM,
+          "Plate left behind the recess, measured from the wall face. This is what the clip clamps against, so it stays put when the plate is thickened and the recess deepens instead. MEASURED."),
+        p("mount_recess", "{back} - {mount_ledge}", MM,
+          "DERIVED 3.0 on the measured 5.4 plate. How deep the recess cuts in from the outer face. Do not edit."),
+        p("mount_r_in", n(spec::mount::R_IN), MM,
+          "The recess's radius where it meets the ledge. MEASURED."),
+        p("mount_r_out", n(spec::mount::R_OUT), MM,
+          "The recess's radius at the plate's face, MEASURED on the 5.4 plate the reference used. Only the ANGLE between the two radii is carried to a plate of another thickness, which is why this is an input and not what the cut reads."),
+        p("mount_back_ref", n(spec::mount::BACK_REF), MM,
+          "The plate thickness the two recess radii were measured on. Do not edit: it is the context of a measurement, not a choice."),
+        p("mount_cone", "atan(({mount_r_out} - {mount_r_in})/({mount_back_ref} - {mount_ledge}))", DEG,
+          "DERIVED 48.99 deg. The recess is a cone because the clip's foot twists inside it, and this is the clearance that lets it. The one angle in this project that is not 45."),
+        p("mount_z", "{back_below} + {deck_h} + {back_above}/2", MM,
+          "DERIVED. The seats' height: centred in the plate above the deck, which is where the reference puts them. Do not edit — move them with back_above."),
+        p("mount_steps", "floor(({span_x} - {mount_d})/{mount_hole})", UNITLESS,
+          "DERIVED. How many whole hole pitches fit between the outermost seats. Do not edit."),
+        p("mount_n", "min(2, {mount_steps} + 1)", UNITLESS,
+          "DERIVED. One seat near each end, which is as many as a shelf needs and as few as will hold it; a shelf too narrow for two gets one. Edit it if you want more, and keep mount_px a multiple of mount_hole when you do."),
+        p("mount_px", "max({mount_steps}*{mount_hole}, {mount_hole})", MM,
+          "DERIVED. Seat spacing: the largest whole multiple of the hole pitch that fits. Do not edit without keeping it a multiple of mount_hole."),
+        p("mount_x0", "{x0} + ({span_x} - ({mount_n} - 1)*{mount_px})/2", MM,
+          "DERIVED. The first seat's centre, so the pair sits centred on the plate. Do not edit."),
+        p("over", "1", MM,
+          "How far a cut runs past the face it is meant to break through. Not a dimension: a cut whose end face is exactly coplanar with the body's own reads as sealed and SMLib refuses the boolean outright. It removes nothing extra, because past the face there is no material."),
     ]
 }
 
@@ -270,7 +312,105 @@ pub fn build<R: Runner>(runner: &mut R, s: &Shelf) -> Result<(u32, usize), Build
         "{pitch}",
     )?;
 
-    d.stage(0.95, "switching the brace to what was asked for")?;
+    d.stage(0.93, "the clip seats")?;
+
+    // The Skadis mount, and the only thing in this project that cuts sideways:
+    // an XZ sketch, whose x is world X and whose y is world MINUS Z, with its
+    // normal along +Y. So a cut sketched at the wall face runs out through the
+    // plate, and `0*{pitch} - {mount_z}` is a height above the floor.
+    //
+    // Two cuts, each one sketch patterned along X, so the seat count never
+    // adds features. Both are built whether or not the mount is wanted: a
+    // configuration rule cannot drive a feature that was never created.
+    //
+    // The recess first, the slot second. Each opens into something already
+    // open — the recess onto the plate's outer face, the slot into the recess
+    // at one end and out of the wall face at the other.
+    d.sketch_xz("Clip recess", "{y0} + {mount_ledge}")?;
+    d.circle(("{mount_x0}", "0*{pitch} - {mount_z}"), "2*{mount_r_in}")?;
+    d.sketch_grid(
+        &["c1".to_owned()],
+        "{mount_n}",
+        "{mount_px}",
+        "1",
+        "{mount_hole}",
+    )?;
+    d.finish_sketch()?;
+    // Tapered out at the cone's own angle rather than 45: the clip's foot
+    // twists in here, and the angle is whatever the two measured radii say.
+    // The cut runs `over` past the plate's face, which removes nothing extra
+    // — a taper's radius at a given depth does not change when the extrusion
+    // is made longer.
+    let recess = d.extrude(
+        "Clip recess cut",
+        "Clip recess",
+        "{mount_recess} + {over}",
+        Taper::OutBy("{mount_cone}"),
+        Op::Cut,
+        Body::Own,
+    )?;
+
+    // The slot: a stadium, two lines closed by two semicircular ends. Those
+    // ends are not decoration — they are what keeps every point of the slot
+    // inside the recess's smallest circle, which is what lets `volume.rs` add
+    // the two cuts with no overlap term.
+    d.sketch_xz("Clip slot", "{y0} - {over}")?;
+    let (lo, hi) = (
+        "0*{pitch} - {mount_z} - ({mount_slot_l}/2 - {mount_slot_r})",
+        "0*{pitch} - {mount_z} + ({mount_slot_l}/2 - {mount_slot_r})",
+    );
+    // Counter-clockwise all the way round, which is not decoration:
+    // `sketch.arc.center_point` always sweeps CCW from its start, so an arc
+    // given in the other order bulges the wrong way and the profile closes
+    // into a lens. Measured, by building it: the first attempt cut a 5.2 mm
+    // round hole instead of a 15.2 mm slot, and every case was 101.9 mm3 out.
+    // The right side, the top cap, the left side, the bottom cap.
+    d.line(
+        json!([
+            ["{mount_x0} + {mount_slot_r}", lo],
+            ["{mount_x0} + {mount_slot_r}", hi]
+        ]),
+        false,
+        Some(json!(["l1"])),
+    )?;
+    d.arc(
+        json!(["{mount_x0}", hi]),
+        json!("l1.end"),
+        json!(["{mount_x0} - {mount_slot_r}", hi]),
+    )?;
+    d.line(
+        json!(["a1.end", ["{mount_x0} - {mount_slot_r}", lo]]),
+        false,
+        Some(json!(["l2"])),
+    )?;
+    d.arc(
+        json!(["{mount_x0}", lo]),
+        json!("l2.end"),
+        json!("l1.start"),
+    )?;
+    d.sketch_grid(
+        &[
+            "l1".to_owned(),
+            "a1".to_owned(),
+            "l2".to_owned(),
+            "a2".to_owned(),
+        ],
+        "{mount_n}",
+        "{mount_px}",
+        "1",
+        "{mount_hole}",
+    )?;
+    d.finish_sketch()?;
+    let slot = d.extrude(
+        "Clip slot cut",
+        "Clip slot",
+        "{back} + 2*{over}",
+        Taper::None,
+        Op::Cut,
+        Body::Own,
+    )?;
+
+    d.stage(0.96, "switching the options to what was asked for")?;
     // A row has to exist before any rule is accepted, and the row is the
     // design's rather than this object's — asserting a name the table already
     // has just updates it, so a second object is harmless.
@@ -279,7 +419,7 @@ pub fn build<R: Runner>(runner: &mut R, s: &Shelf) -> Result<(u32, usize), Build
     // pattern with nothing to copy. And a PAIR each, because
     // `drive_suppression` applies while its condition holds and is not
     // reverted when it stops.
-    d.toggles(&switched_by(
+    let mut toggles = switched_by(
         "gusset",
         "eq",
         "ne",
@@ -288,10 +428,31 @@ pub fn build<R: Runner>(runner: &mut R, s: &Shelf) -> Result<(u32, usize), Build
             ("gusset", rib, "Gusset"),
             ("gussetgrid", rib_grid, "Gusset grid"),
         ],
-    ))?;
+    );
+    // The seats need one pair each and no more: their patterns live in the
+    // SKETCH rather than in a pattern feature, so there is nothing else to
+    // switch off with them.
+    toggles.extend(switched_by(
+        "mount",
+        "eq",
+        "ne",
+        "0",
+        &[
+            ("mountrecess", recess, "Clip recess cut"),
+            ("mountslot", slot, "Clip slot cut"),
+        ],
+    ));
+    d.toggles(&toggles)?;
+    // The rules govern later edits; they do not reach back and apply
+    // themselves, so the starting state is ours to set.
+    let mut off: Vec<&str> = Vec::new();
     if !s.gusset {
-        d.suppress_now(&["Gusset", "Gusset grid"])?;
+        off.extend(["Gusset", "Gusset grid"]);
     }
+    if !s.mount {
+        off.extend(["Clip recess cut", "Clip slot cut"]);
+    }
+    d.suppress_now(&off)?;
 
     d.stage(1.0, "done")?;
     d.view_fit()?;

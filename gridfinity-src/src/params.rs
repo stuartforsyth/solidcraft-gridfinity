@@ -667,6 +667,8 @@ pub struct Shelf {
     /// the rib is a 45° triangle.
     pub gusset_leg: f64,
     pub gusset_t: f64,
+    /// Cut Skådis T-clip seats into the back plate.
+    pub mount: bool,
 }
 
 impl Default for Shelf {
@@ -683,6 +685,9 @@ impl Default for Shelf {
             gusset: false,
             gusset_leg: spec::default::SHELF_GUSSET_LEG,
             gusset_t: spec::default::SHELF_GUSSET_T,
+            // On. A shelf is for hanging on something, and the plate already
+            // defaults to the thickness a seat needs.
+            mount: true,
         }
     }
 }
@@ -706,6 +711,34 @@ impl Shelf {
             gusset: flag("gusset", d.gusset),
             gusset_leg: num("gusset_leg", d.gusset_leg),
             gusset_t: num("gusset_t", d.gusset_t),
+            mount: flag("mount", d.mount),
+        }
+    }
+
+    /// How far apart a pair of clip seats sit, and how many there are.
+    ///
+    /// **A whole multiple of the board's hole pitch, or the clips will not
+    /// both reach a hole.** That is the registration problem `spec/MOUNTS.md`
+    /// predicted, and this is the whole of the answer: put one seat near each
+    /// end, as far apart as a multiple of 40 allows, and centre the pair on
+    /// the plate. A shelf too narrow for two gets one in the middle.
+    ///
+    /// The model computes the same two numbers as expressions over `span_x`,
+    /// so widening the shelf in the parameters table moves the seats with it.
+    pub fn mount_pitch(&self) -> f64 {
+        let hole = spec::mount::HOLE;
+        let steps = ((self.size().0 - spec::mount::diameter()) / hole).floor();
+        (steps * hole).max(hole)
+    }
+
+    /// How many clip seats: two whenever one whole hole pitch fits between
+    /// them, otherwise one.
+    pub fn seats(&self) -> u32 {
+        let steps = ((self.size().0 - spec::mount::diameter()) / spec::mount::HOLE).floor();
+        if steps >= 1.0 {
+            2
+        } else {
+            1
         }
     }
 
@@ -741,6 +774,9 @@ impl Shelf {
             + volume::shelf_back(span_x, self.back, height);
         if self.gusset {
             v += volume::shelf_gusset(self.ribs() as f64, self.gusset_leg, self.gusset_t);
+        }
+        if self.mount {
+            v -= self.seats() as f64 * volume::shelf_seat(self.back);
         }
         v
     }
@@ -779,6 +815,55 @@ impl Shelf {
                 ),
             ));
         }
+        if self.mount {
+            // The seat is a recess with a ledge behind it: too thin a plate
+            // and there is no recess at all, and the clip has nothing to
+            // clamp.
+            if self.back <= spec::mount::LEDGE {
+                return Err(bad(
+                    "back",
+                    format!(
+                        "too thin for a clip seat: {} mm of it is the ledge the clip clamps \
+                         against, and the measured plate is {} mm. Thicken it, or turn the \
+                         mount off",
+                        spec::mount::LEDGE,
+                        spec::mount::BACK_REF
+                    ),
+                ));
+            }
+            // The seat is a circle the clip's head sweeps. It has to fit in
+            // the plate above the deck, which is what back_above sets.
+            let d = spec::mount::diameter();
+            if self.back_above < d {
+                return Err(bad(
+                    "back_above",
+                    format!(
+                        "a clip seat is {d:.3} mm across and the plate only reaches {} mm \
+                         above the deck",
+                        self.back_above
+                    ),
+                ));
+            }
+            // And across the plate, for the one seat a narrow shelf gets.
+            if self.size().0 < d {
+                return Err(bad(
+                    "grid_x",
+                    format!("a clip seat is {d:.3} mm across and the shelf is not that wide"),
+                ));
+            }
+            // `volume::shelf_seat` adds the frustum and the slot with no
+            // overlap term, which is only right while the slot stays inside
+            // the recess's smallest circle. It does, by 0.1 mm, and nothing
+            // in the dialog can change it — but the parameters table can.
+            if spec::mount::SLOT_L / 2.0 > spec::mount::R_IN {
+                return Err(bad(
+                    "mount",
+                    "the clip slot reaches outside the recess, which this plugin's \
+                     arithmetic does not describe",
+                ));
+            }
+        }
+
         // Checks that need more than one field, so the schema cannot make them.
         // Both only bite when the brace is on: with it off the ribs are built
         // and immediately suppressed, and their size means nothing.

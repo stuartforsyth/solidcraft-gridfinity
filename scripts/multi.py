@@ -204,9 +204,11 @@ def main() -> int:
         # offers names, because the configuration rules compare it with eq.
         # This is the check that the two halves of that arrangement meet.
         ("lid_style=0", "Lid", ["Bin", "Bin 2", "Baseplate", "Shelf"]),
-        # The shelf's brace is the same arrangement, and its grid drives two
-        # patterns rather than one: the deck's pockets and the ribs.
+        # The shelf's brace is the same arrangement, and its grid drives three
+        # patterns rather than one: the deck's pockets, the ribs, and the clip
+        # seats, whose COUNT follows the width through a floor() expression.
         ("shelf_gusset=0", "Shelf", ["Bin", "Bin 2", "Baseplate", "Lid"]),
+        ("shelf_mount=0", "Shelf", ["Bin", "Bin 2", "Baseplate", "Lid"]),
         ("shelf_grid_x=4", "Shelf", ["Bin", "Bin 2", "Baseplate", "Lid"]),
     ]:
         name, value = param.split("=")

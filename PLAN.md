@@ -400,11 +400,14 @@ something. The grid side is already solved by `profile.rs`; the new work is the
   side walls: nothing asked for them, and the deck holds the bins. `profile.rs`
   was not written — the pocket is twenty lines, and `lid.rs` had already chosen
   to repeat it rather than abstract over two call sites.
-- **6c — the Skadis backend. The only shelf work left, and blocked.** The seat
-  is measured (`spec/MOUNTS.md`) and the shipped shelf's back plate already
-  defaults to its 5.400 depth, so a shelf printed now can take one later. What
-  is missing is four numbers off a real board. Clip geometry, and the
-  registration problem: the
+- **6c — the Skadis backend. DONE 2026-12-01, plugin 0.6.0.** The shelf cuts
+  a through-slot and a conical recess per seat, one near each end, from
+  dimensions measured off the clip and the seat its author supplies
+  (`spec/MOUNTS.md`). It still does **not model the clip**, as 6d said it
+  would not. `mount.rs` was not written: the backend turned out to be two cuts
+  and eleven numbers, which is smaller than the abstraction that would hold
+  it, and a second backend is what should pull it out. The registration
+  problem: the
   pegboard pitch and the 42 mm grid are **not commensurate**, so the shelf has to
   choose a phase and expose the slack, exactly as the baseplate's `fit_x/fit_y`
   does for a drawer. Reuse that mechanism rather than inventing a second one.
