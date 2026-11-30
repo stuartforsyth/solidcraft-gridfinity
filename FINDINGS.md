@@ -333,6 +333,36 @@ shipped order is the first one — proven sequence, no reason to change it — b
 the comment in `shelf.rs` now says the other one builds, so nobody spends an
 afternoon working around a problem that is not there.
 
+## 3c. `sketch.arc.center_point` always sweeps counter-clockwise from its start
+
+Found 2026-12-01, cutting the shelf's clip slot, which is a stadium: two
+straight sides and two semicircular caps.
+
+The caps were given as `(centre, start, end)` in the order the profile is
+traversed. One of them — the bottom cap, traversed right to left — therefore
+asked for an arc that goes *under* the shape, but the command sweeps CCW from
+`start` whatever you meant, so it went over the top instead, crossed the other
+cap, and closed the profile into a lens.
+
+**Everything downstream reported success.** The sketch solved, the extrude cut,
+the body came back closed and single, and the feature carried no warning. What
+was actually cut was a **5.2 mm round hole where a 15.2 mm slot belonged**.
+
+The only thing that noticed was `volume.rs`: all four shelf cases came out
+**101.9 mm³ heavy, every one by the same amount**. A constant error across
+cases of different sizes is a shape that is wrong in one place, not arithmetic
+that is wrong everywhere — which is what sent the search to the sketch.
+
+Two transferable things:
+
+- **Traverse a closed profile one way round and let the arcs follow.**
+  `bin.rs`'s printable slit is the worked example: near side, far arc, far
+  side, near arc, all counter-clockwise. If the traversal wants a clockwise
+  arc, give that arc its endpoints the other way round — the curve's direction
+  does not matter to region-finding, only its geometry does.
+- **This is the fourth time an independent expectation caught something no
+  status flag did.** The others are in §4.
+
 ## 4. Verifying: the model will lie to you politely
 
 A cut that misses, a join that did not join, a pattern that stopped following

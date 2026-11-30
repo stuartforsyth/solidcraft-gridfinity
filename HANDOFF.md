@@ -1,29 +1,50 @@
 # Handoff
 
-**Last worked: 2026-12-01.** Plugin **0.6.0**, against SolidCraft **0.51.1**.
-The plugin makes **bins, baseplates, lids and Skådis wall shelves**, several of
-them in one design. The shelf now cuts its own clip seats, so Phase 6 is
-feature-complete and **nothing in it is blocked any more**.
+**Last worked: 2026-12-01.** Plugin **0.6.0** (`572f22f`), against SolidCraft
+**0.51.1**. The plugin makes **bins, baseplates, lids and Skådis wall
+shelves**, several of them in one design. Phase 6 is feature-complete: the
+shelf cuts its own clip seats, and **nothing in it is blocked any more**.
+
+Two days, two releases: 0.5.0 built the shelf (deck, back plate, brace) and
+0.6.0 added the mount, measured off the reference Stuart supplied in
+`reference/t-clip/`. Both are committed; neither is pushed.
 
 History is in [CHANGELOG.md](CHANGELOG.md) — this file is only what to do next.
+
+> **To actually use the shelf, install `dist/gridfinity-0.6.0.zip`**:
+> Preferences › Plugins › Install plugin…. The build running in the app is
+> older than the shelf — at the end of 2026-12-01 its tool list still read
+> `gridfinity_bin`, `_baseplate`, `_lid` and no `_shelf`. A plugin cannot be
+> installed headlessly, by design, so this is the one step nothing here can do
+> for you.
 
 ---
 
 ## ⚠ Three things are waiting on Stuart
 
-None blocks another. The second is all that is left of Phase 6; the third is a
-preference, not a blocker.
+None blocks another, and none blocks me. The first is the only thing left in
+Phase 6; the second is the one number the mount rests on; the third is a
+preference. Installing the zip, at the top of this file, is a fourth — and it
+is the one that decides whether any of this is usable today.
 
-### 1. Print a bin, a baseplate and a lid
+### 1. Print a shelf and put a real clip in it
 
-**Nothing has ever been printed.** Every dimension is verified against
-arithmetic and against four independently measured reference models, and none
-of that proves a bin drops into a baseplate. It is the cheapest check left and
-the only one that can invalidate everything else.
+**Nothing in this project has ever been printed.** Every dimension is verified
+against arithmetic and against independently measured reference models, and
+none of that proves a bin drops into a baseplate or a clip twists into a seat.
 
-A 1×1 bin, a 2×2 baseplate and a 1×1 lid is about an hour of printing. A 1×1
-shelf would add a quarter of an hour and check the same mating surface a third
-way.
+The shelf is now the most interesting print, because it has the only *fit* the
+project has ever claimed: **0.4 mm** between the clip's foot (4.8 × 14.8,
+measured) and the seat's slot (5.2 × 15.2, measured). A 1×1 shelf is about
+twenty minutes and takes one clip.
+
+If the clip will not twist, the first thing to put back is the **slot draft**:
+the author's slot opens from 5.2 at the wall face to 5.8 at the ledge and ours
+is straight at 5.2. That simplification is recorded in `spec/MOUNTS.md`, not
+buried.
+
+A 1×1 bin, a 2×2 baseplate and a 1×1 lid is another hour, and checks the
+mating surface three more ways.
 
 ### 2. One number off a real Skådis board
 
@@ -91,11 +112,12 @@ scripts/measure-stl.py <file>    # how every spec conflict here got settled
 | the dialog | **confirmed working** for Bin. The Lid's and the Shelf's have never been opened |
 | spec | §7.1–§7.6 all resolved, every one **by measuring real models** |
 
-**Main is two dozen commits ahead of `origin`, and CI last ran 2026-11-27.**
-Nothing from 2026-11-28 onwards — the lid, the drawer fit, the shelf — has been
-through the workflow. Pushing is a decision
-nobody has taken yet; `cargo fmt --check` is CI's first step and the tree is
-clean on it now.
+**Main is 2 commits ahead of `origin` (fetched 2026-12-01): 0.5.0 and
+0.6.0.** `origin/main` is at `4f58e2b`, so CI has never seen the shelf or its
+mount. Pushing is a decision nobody has taken yet. CI runs `cargo fmt --check`
+first and then clippy with `-D warnings`; the tree is clean on both, and the
+kernel-level gates (`plugin check`, `plugin test`) cannot run on a runner and
+were run here instead — 31/31.
 
 ---
 
@@ -104,6 +126,10 @@ clean on it now.
 The phases in [PLAN.md](PLAN.md) are numbered by **difficulty**. This is the
 working order, changed 2026-11-29 at Stuart's direction — *usable first,
 complete later*. Nothing in Phase 6 depends on Phase 3, 4 or 5.
+
+**Starting tomorrow, in one line:** install the zip, open the Shelf dialog,
+and tell me what it looks like — that is the one piece of evidence this
+project has never been able to gather for itself.
 
 ### 1. Print one, and offer it up to a board ← **the only thing left in Phase 6**
 
@@ -119,7 +145,7 @@ settled that way:
 
 A 1×1 shelf is about twenty minutes of printing and takes one clip.
 
-### 2. Phase 4 — the UX layer ← **the next thing that can actually be done**
+### 2. Phase 4 — the UX layer ← **the next thing that can be done at a keyboard**
 
 Makes it pleasant rather than possible. Pictures per dropdown option,
 `plugin.preview` fast path, `storage@0.1` to reopen a populated dialog.
@@ -170,11 +196,19 @@ Deferred to Phase 3 at Stuart's direction.
 findings as that generator's choices rather than the ecosystem's.
 
 **The Skådis T-clip's licence is still unread** (`reference/skadis/SOURCE.md`),
-and Stuart has said to leave it as it stands. The folder is gitignored and the
-repo is public, so nothing from it is redistributed. The shelf as shipped
-derives **no geometry** from the clip at all: it presents a flat back plate,
-and the only number the clip contributes is the 5.4 mm the plate defaults to,
-which is a measurement of a dimension rather than any of its geometry.
+and Stuart has said to leave it as it stands. **This changed character in
+0.6.0 and is worth a fresh look.** At 0.5.0 the shelf derived nothing from the
+clip but one thickness. At 0.6.0 it emits a seat whose slot, cone, ledge and
+circle are all *measured from the author's seat file* — eleven numbers in
+`spec/MOUNTS.md`, not copied geometry and not the author's full twist
+envelope, but considerably more than a thickness.
+
+No third-party file is redistributed: `reference/t-clip/` and
+`reference/skadis/` are gitignored but for their READMEs, and the ignore rule
+for the first was added the moment the folder appeared (`reference/*.stl` does
+**not** reach into a subfolder — the second time that has caught this project
+out). What is published is a table of measurements and the Rust that cuts to
+them.
 
 **Nothing has been printed.** See the top of this file.
 
