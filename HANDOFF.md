@@ -11,12 +11,13 @@ Two days, two releases: 0.5.0 built the shelf (deck, back plate, brace) and
 
 History is in [CHANGELOG.md](CHANGELOG.md) — this file is only what to do next.
 
-> **To actually use the shelf, install `dist/gridfinity-0.6.0.zip`**:
-> Preferences › Plugins › Install plugin…. The build running in the app is
-> older than the shelf — at the end of 2026-12-01 its tool list still read
-> `gridfinity_bin`, `_baseplate`, `_lid` and no `_shelf`. A plugin cannot be
-> installed headlessly, by design, so this is the one step nothing here can do
-> for you.
+> **Installed and used, 2026-12-01.** Stuart installed
+> `dist/gridfinity-0.6.0.zip` through Preferences › Plugins and built a shelf
+> with its mounts, a bin, a baseplate and a lid. That is the first time a
+> person has driven this plugin end to end, and it closes the project's
+> longest-standing open question — see *Open questions* below. Reinstall from
+> `dist/` after any rebuild: the content hash changes every time, and a plugin
+> cannot be installed headlessly by design.
 
 ---
 
@@ -109,7 +110,7 @@ scripts/measure-stl.py <file>    # how every spec conflict here got settled
 | several objects | two bins, a baseplate, a lid and a shelf in one design, each its own action, each placed clear of the last |
 | tests | **91 native, 31 plugin cases, 42 real-engine multi-object checks**, clippy clean |
 | volumes | `volume.rs` computes what every variant should measure from the spec; every measured case agrees below 1e-9 |
-| the dialog | **confirmed working** for Bin. The Lid's and the Shelf's have never been opened |
+| the dialogs | **all four confirmed by a person, 2026-12-01**: bin, baseplate, lid and shelf drew, and Run built from them |
 | spec | §7.1–§7.6 all resolved, every one **by measuring real models** |
 
 **Main is 2 commits ahead of `origin` (fetched 2026-12-01): 0.5.0 and
@@ -127,9 +128,9 @@ The phases in [PLAN.md](PLAN.md) are numbered by **difficulty**. This is the
 working order, changed 2026-11-29 at Stuart's direction — *usable first,
 complete later*. Nothing in Phase 6 depends on Phase 3, 4 or 5.
 
-**Starting tomorrow, in one line:** install the zip, open the Shelf dialog,
-and tell me what it looks like — that is the one piece of evidence this
-project has never been able to gather for itself.
+**Where the evidence now stops:** the plugin has been installed and driven by
+a person, and all four families build from their dialogs. What has never
+happened is any of it coming off a printer.
 
 ### 1. Print one, and offer it up to a board ← **the only thing left in Phase 6**
 
@@ -170,16 +171,26 @@ below. Its one ready item, drawer-fit sizing, shipped in 0.4.1.
 
 ## Open questions
 
-**Nothing in this repo tests what a person sees.** The dialog was dead in every
-version while every automated check passed, because they all pass parameters
-directly and never open one. The `manifest` module in `lib.rs` ports the
-renderer's own rules — it has now caught four distinct faults — but the general
-problem stands. **One screenshot is the whole of this project's evidence about
-its own user interface.**
+**Nothing in this repo tests what a person sees** — and on 2026-12-01 a person
+finally did. Stuart installed 0.6.0 and built a shelf with mounts, a bin, a
+baseplate and a lid: **all four dialogs draw, and Run builds from them.** That
+retires the question that had stood since the beginning, because the dialog was
+dead in every version up to 0.3.2 while every automated check passed, all of
+them passing parameters directly and never opening one.
 
-Still unseen by anyone: **the Lid and Shelf dialogs**, **Run actually building
-from a dialog**, and **the progress bar**. The progress calls provably reach the host
-and do not trap, but `plugin test` surfaces `log` and not progress.
+The guard stays: the `manifest` module in `lib.rs` ports the renderer's own
+rules and has caught four distinct faults. It is still the only thing standing
+between a schema change and a blank form, and it still cannot see a dialog.
+
+Two things remain unseen, neither blocking:
+
+- **the progress bar.** The calls provably reach the host and do not trap, but
+  `plugin test` surfaces `log` and not progress, so nobody has watched one
+  move. A 6×6×6 bin is half a minute of kernel work and the best place to look.
+- **editing in the parameters table afterwards**, which is the premise the
+  whole design rests on. `scripts/sweep.py` drives exactly that through
+  `--param` on the real engine, hundreds of cases deep, so it is well
+  evidenced — but not by a person with the table open.
 
 **§7b — magnet baseplates: two generators, two constructions.**
 gridfinitygenerator gives 4.65 on a flat 3.000 block; kennetek gives 5.600 with

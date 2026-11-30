@@ -259,6 +259,11 @@ Where a design decision trades off, favour the several-objects-in-one-file case.
 
 ## Before trusting a dialog change
 
+**All four dialogs were confirmed by a person on 2026-12-01** — bin,
+baseplate, lid and shelf drew, and Run built from each. That is evidence about
+*those* schemas on that build, not a guarantee about the next field added, so
+every rule below still stands.
+
 **`plugin check` does not check the dialog, and neither does `plugin test`.**
 An input schema the host cannot draw leaves Run greyed out under "This entry
 needs to be run from the agent or CLI", while every CLI and MCP path keeps

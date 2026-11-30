@@ -18,6 +18,12 @@ The costliest finding of the project, and the cheapest to have avoided.
 gave an empty dialog, Run greyed out, and an orange *"This entry needs to be
 run from the agent or CLI."*
 
+**Closed 2026-12-01**, by the only method that can close it: a person
+installed 0.6.0 and built a shelf with its mounts, a bin, a baseplate and a
+lid from the menu. All four dialogs draw and Run builds from them. Three
+releases were spent fixing this blind, and one install settled it — which is
+the finding, not the fix.
+
 ### The cause: dropdowns are string-only
 
 `stacking_lip` and `base_holes` were **integers with `oneOf`**. The renderer
