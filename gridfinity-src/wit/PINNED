@@ -6,6 +6,14 @@ at the commit of the installed SolidCraft build:
   wit package        : craft:plugin@0.2.0
   pinned on          : 2026-11-28
 
+LICENCE. This file is SolidCraft's, not ours, and is vendored verbatim because
+a component must be built against the exact WIT the host serves. SolidCraft is
+dual-licensed **MIT OR Apache-2.0** (tangency-labs/solidcraft, LICENSE-MIT and
+LICENSE-APACHE), both of which permit redistribution with the copyright notice
+retained; this paragraph is that notice. Copyright (c) 2026 SolidCraft
+contributors. The file has no header of its own and `bake-wit.sh` overwrites it
+byte-for-byte, which is why the notice lives here instead.
+
 DO NOT hand-edit, and do not take it from the repo's default branch: the copy on
 main already differs from this one, and SolidCraft refuses a component built
 against a WIT it does not serve ("built against craft:plugin@...").

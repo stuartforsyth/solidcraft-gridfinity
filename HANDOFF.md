@@ -35,33 +35,35 @@ History is in [CHANGELOG.md](CHANGELOG.md) — this file is only what to do next
 
 ---
 
-## ⚠ Three things are waiting on Stuart
+## ✅ The shelf works, in the real world
 
-None blocks another, and none blocks me. The first is the only thing left in
-Phase 6; the second is the one number the mount rests on; the third is a
-preference. Installing the zip, at the top of this file, is a fourth — and it
-is the one that decides whether any of this is usable today.
+**Printed and tested on 2026-12-01, on 0.8.0.** This is the line the whole
+project was waiting to cross: until now every number here was verified against
+arithmetic and against independently measured reference models, and none of
+that proved a single part fitted another. A printed shelf does.
 
-### 1. Print the FIXED shelf and check the bin clears the clip
+Three prints got there, and each of the first two found a real fault that
+nothing in the model could have caught:
 
-**Done once, and it paid for itself.** A shelf was printed on 2026-12-01 and a
-clip went into its seat and twisted — so the 0.4 mm fit between the clip's foot
-(4.8 × 14.8) and the seat's slot (5.2 × 15.2) is real, and the slot draft we
-left out is not missed.
+1. **The seat is right.** The clip goes in and twists, so the 0.4 mm between
+   its foot (4.8 × 14.8) and the slot (5.2 × 15.2) is a real fit, and the slot
+   draft `spec/MOUNTS.md` records leaving out is not missed.
+2. **A seated clip stood 3.75 proud of a 5.4 plate** and a bin could not reach
+   the back of the deck. 0.6.1's clip ledge fixed it.
+3. **The brace was the wrong shape** — 0.7.0 made it a right triangle that
+   dragged the plate down with it. 0.8.0's flat-bottomed web fixed it.
 
-What it found: **a seated clip stands 3.75 proud of a 5.4 plate**, and a bin
-pushed to the back of the deck fouls it. 0.6.1 sets the deck's cells 4.25
-forward of the plate — a plain ledge, the join untouched. `spec/MOUNTS.md`
-has the derivation and CHANGELOG 0.6.1 the reasoning.
+**0.8.0 carries all three and has been printed and used.**
 
-**That fix has not itself been printed.** A 1×1 shelf and a 1×1 bin is about
-half an hour and settles it: the bin should now drop into the rear cell with
-the clip in place.
+Still unprinted: a bin, a baseplate or a lid **on their own**. A 1×1 bin, a
+2×2 baseplate and a 1×1 lid is about an hour and checks the mating surface
+three more ways.
 
-A 2×2 baseplate and a 1×1 lid is another hour, and checks the mating surface
-three more ways — still unprinted.
+## ⚠ Two things are waiting on Stuart
 
-### 2. One number off a real Skådis board
+Neither blocks the other, and neither blocks me.
+
+### 1. One number off a real Skådis board
 
 **The mount is built and the clips' spacing rests on a single figure nobody
 here has measured**: the board's **40 mm hole pitch**, which is Stuart's. Every
@@ -75,7 +77,7 @@ is left on the same board is the **hole pitch across and down**, and the hole
 size with it. Everything else in the mount is measured off `reference/t-clip/`
 (`spec/MOUNTS.md`).
 
-### 3. One question about the brace, which is not blocking
+### 2. One question about the brace, which is not blocking
 
 **Its size is settled** (0.7.0): a rib reaches the middle of the last row and
 the plate drops to meet it. What is still open is whether the brace should
@@ -149,9 +151,9 @@ working order, changed 2026-11-29 at Stuart's direction — *usable first,
 complete later*. Nothing in Phase 6 depends on Phase 3, 4 or 5.
 
 **Where the evidence now stops:** the plugin has been installed and driven by
-a person, all four families build from their dialogs, and **a shelf has come
-off a printer and taken a clip**. What has not been printed is the 0.6.1 fix,
-or a bin, baseplate or lid.
+a person, all four families build from their dialogs, and **a 0.8.0 shelf has
+been printed, hung and used**. What has not been printed is a bin, a baseplate
+or a lid on its own.
 
 ### 1. Offer it up to a board ← **the only thing left in Phase 6**
 
@@ -247,7 +249,7 @@ for the first was added the moment the folder appeared (`reference/*.stl` does
 out). What is published is a table of measurements and the Rust that cuts to
 them.
 
-**Nothing has been printed.** See the top of this file.
+**A shelf has been printed and works.** See the top of this file.
 
 ---
 

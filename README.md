@@ -37,11 +37,14 @@ It needs **SolidCraft 0.51.1 or newer**, which the manifest declares: an older
 build refuses the plugin and says so rather than failing obscurely. Verified on
 0.51.1 and on 0.53.0.
 
-> **One shelf has been printed; nothing else has.** It took a Skådis clip and
-> the clip twisted in, so the mount's one measured fit is real — and the print
-> immediately found an interference no arithmetic here would have caught, which
-> **0.6.1 fixes**. That fix has not itself been printed, and no bin, baseplate
-> or lid ever has.
+> **Printed and tested, 2026-12-01.** A shelf off this plugin has been
+> printed, fitted with a Skådis T-clip and used: the clip twists into its
+> seat, a bin clears the clip, and the brace is the shape it should be. Two
+> earlier prints found two real faults that no arithmetic here would have
+> caught, and both are fixed in what you are downloading.
+>
+> No bin, baseplate or lid has been printed on its own — only the shelf that
+> carries them.
 >
 > One figure about the pegboard is still **stated rather than measured** — its
 > 40 mm hole pitch, which decides whether a shelf hangs at all. Its thickness
@@ -149,6 +152,19 @@ reference consulted is listed, with its licence, in
 [spec/sources/README.md](spec/sources/README.md) — among them
 [kennetek/gridfinity-rebuilt-openscad](https://github.com/kennetek/gridfinity-rebuilt-openscad)
 (MIT), whose option vocabulary this plugin's dialog follows.
+
+Built on [SolidCraft](https://github.com/tangency-labs/solidcraft) (dual MIT
+OR Apache-2.0), whose `plugin.wit` interface file is vendored verbatim — it has
+to be, since a component is refused unless it was built against the exact WIT
+its host serves. The notice is kept in `gridfinity-src/wit/PINNED`. The
+compiled plugin also links `serde_json` and `wit-bindgen`, both MIT OR
+Apache-2.0.
+
+The Skådis shelf presents the attachment seat an IKEA Skådis T-clip twists
+into. **The clip is somebody else's design and none of it is redistributed
+here** — no geometry, no files. What is recorded is measurements taken off it,
+in [spec/MOUNTS.md](spec/MOUNTS.md), and the provenance in
+[reference/skadis/SOURCE.md](reference/skadis/SOURCE.md).
 
 By **Stuart Forsyth**, open source under the MIT licence — see
 [LICENSE](LICENSE). SolidCraft's plugin manifest has no author, homepage or

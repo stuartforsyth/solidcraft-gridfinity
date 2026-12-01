@@ -20,10 +20,11 @@ zip covers Linux, macOS and Windows, and on Linux it makes no difference which
 distribution you run or how SolidCraft was packaged. There are no per-platform
 downloads because there is nothing platform-specific to build.
 
-> **One shelf has been printed; nothing else has.** It took a Skådis clip and
-> the clip twisted in. The same print found an interference that 0.6.1 fixes —
-> and that fix is itself unprinted, as are the bin, the baseplate and the lid.
-> Please
+> **Printed and tested, 2026-12-01.** A shelf off this plugin has been
+> printed, fitted with a Skådis T-clip and used — the clip twists in, a bin
+> clears it, and the brace holds the deck. Getting there took two prints that
+> each found a real fault; both are fixed in 0.8.0. The bin, baseplate and lid
+> have not been printed on their own. Please
 > [report what did not fit](https://github.com/stuartforsyth/solidcraft-gridfinity/issues).
 
 ## Every version

@@ -25,6 +25,12 @@ Gridfinity itself is by [Zack Freedman](https://www.youtube.com/watch?v=ra_9zU-m
 
 ## SolidCraft
 
+**SolidCraft is dual-licensed MIT OR Apache-2.0.** One file of it is
+**vendored**, the only vendored third-party file in this repo:
+`gridfinity-src/wit/plugin.wit`, verbatim, because a component must be built
+against the exact WIT its host serves. The notice MIT requires is in
+`gridfinity-src/wit/PINNED`. Everything else below is read, not copied.
+
 | Source | What it gives |
 |---|---|
 | [tangency-labs/solidcraft](https://github.com/tangency-labs/solidcraft) `docs/book/src/dev/plugins.md` | The plugin authoring guide: manifest, WIT, build, check, test, install |

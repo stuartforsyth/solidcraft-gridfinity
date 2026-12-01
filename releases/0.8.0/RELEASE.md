@@ -65,10 +65,15 @@ unbraced twin, the several-objects guard, and 97 unit tests — including the on
 that would have caught this had it existed: *the brace must not make the shelf
 taller*.
 
-## What is still not checked
+## Update, after this release was cut: it has been printed
 
-**None of this has been printed**, nor the 0.6.1 clip ledge. The board's 40 mm
-hole pitch is still a stated figure; its thickness is measured at 5.0.
+**A 0.8.0 shelf has been printed and tested, and it works.** That covers the
+0.6.1 clip ledge and this release's brace together, since a 0.8.0 shelf
+carries both. It is the first time anything this plugin makes has been
+confirmed by a physical part rather than by arithmetic.
+
+What is still unprinted: a bin, a baseplate or a lid on their own. The board's
+40 mm hole pitch is still a stated figure; its thickness is measured at 5.0.
 
 Please [report what did not fit](https://github.com/stuartforsyth/solidcraft-gridfinity/issues),
 with your SolidCraft version, your platform, and what you printed it on.
