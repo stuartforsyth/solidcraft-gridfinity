@@ -59,6 +59,7 @@ Built 2026-12-01, `gridfinity.shelf`. Four pieces, and the mount is two cuts:
 | back plate | a plain slab, `shelf_back` thick (5.4 by default, which is the seat's depth), `shelf_back_below` + 4.65 + `shelf_back_above` tall |
 | brace | one 45° rib per cell boundary under the deck, suppressible from the parameters table |
 | **clip seats** | a through-slot and a conical recess, cut into the back plate, one near each end |
+| **clip ledge** | a plain strip of deck between the plate and the first cell, so a bin clears a seated clip — `deck_set`, 4.25 by default. Found by printing one |
 
 ### Where the seats go, which is the whole of the registration problem
 
@@ -77,7 +78,53 @@ by hand, which has three seats 68.28 apart: 40 mm of *plate* between the
 circles rather than 40 mm centre to centre. 68.28 is not a multiple of 40, so
 at most one of those three clips could have engaged.
 
-**Nothing here has been printed, and nothing has been offered up to a board.**
+### Printed, 2026-12-01 — and it found a real interference
+
+**A shelf was printed and a clip put in it.** The seat fits: the clip goes in
+and twists. What the print found is something no amount of arithmetic here
+would have: **a seated clip stands proud of the plate's front face, and a bin
+pushed to the back of the deck fouls it.**
+
+The cause is a wrong inference, not a wrong measurement. `back` defaults to
+5.400 because that is the depth of the author's **seat void**. But the author's
+own parameter list has `PartMinimumThickness` — the attached part has to be
+*thicker* than the void it carries. We took the void's depth for the part's
+thickness, and the clip's tail had nowhere to go but forward.
+
+How far forward is arithmetic over two measured numbers and one stated one:
+
+| Quantity | Value | Conf | How |
+|---|---|---|---|
+| Clip reach past its locking face | **14.15** | measured | the STEP spans Y −8.9 … +10.15 and the head's front face is −4 |
+| Board thickness | 5.0 | **stated** | nominal painted Skådis — wants calipers, like the hole pitch |
+| **Proud of a 5.4 plate** | **3.75** | derived | `14.15 − board − back` |
+
+The plate's rear face lies on the board's **front** face, so a thicker board
+swallows more of the clip and a thicker plate buries more of it. The clip comes
+flush at `back` = 9.15 and is clear of a bin by the gap at 9.65.
+
+**The fix is a ledge, not a thicker plate.** The deck slab still begins at the
+plate's front face — the knife-edge join is untouched — but its first pocket is
+set `deck_set` further out, leaving a plain flat strip for the clip to stand
+over:
+
+```
+  wall
+  |####|  back plate, 5.4, unchanged
+  |####|=============================
+  |####| ledge |   cell   |   cell   |
+  |####|=============================
+   ^ clip stands over the ledge
+        |<--->| deck_set = max(0, proud + gap) = 4.25
+```
+
+`deck_set` is **applied whether or not the mount is on**, because a dimension
+here cannot follow a toggle (`drive_parameter` does not fire on
+`parameters.change`, CLAUDE.md), so a shelf that is not going on a pegboard
+sets it to 0 by hand. Thickening `back` past 9.65 takes it to 0 by itself.
+
+**Still not offered up to a board**, so the hole pitch and the board thickness
+are both still stated figures.
 
 ## The clip, measured
 

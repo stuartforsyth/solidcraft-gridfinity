@@ -89,13 +89,27 @@ fn parameters(s: &Shelf, at: &Plan) -> Vec<Param> {
         p("deck_z", "{back_below}", MM,
           "DERIVED. Where the deck's underside sits up the back plate. Do not edit — move the deck with back_below."),
         p("deck_y", "{grid_y}*{pitch}", MM,
-          "DERIVED. How deep the deck is, 42n exactly, with no clearance: the clearance lives in the bin. Do not edit."),
+          "DERIVED. How deep the deck's CELLS are, 42n exactly, with no clearance: the clearance lives in the bin. Do not edit."),
+        // The clip's reach is declared HERE, out of the mount group below,
+        // because `deck_set` and `span_y` are expressions over it and a
+        // parameter may only name ones already added. Tested the hard way:
+        // "unknown parameter `shelf_mount_proud`" from the host.
+        p("mount_clip_fwd", n(spec::mount::CLIP_FWD), MM,
+          "How far the clip reaches forward of its locking face, the face that bears on the back of the board. MEASURED: the clip spans Y -8.9 to +10.15 and its head's front face is at -4."),
+        p("mount_board_t", n(spec::mount::BOARD_T), MM,
+          "The pegboard's thickness. STATED, not measured here, like mount_hole: a nominal painted Skadis. The plate's rear face lies on the board's FRONT face, so a thicker board swallows more of the clip. Measure yours and correct this, and every shelf in the design follows.").fav(),
+        p("mount_gap", n(spec::mount::GAP), MM,
+          "Clearance left between a seated clip and the nearest bin. A CHOICE, not spec. A bin is 41.5 in a 42 cell, so 0.25 of it is already given by the bin's own inset; the rest is for a clip that has not pulled fully home.").fav(),
+        p("mount_proud", "{mount_clip_fwd} - {mount_board_t} - {back}", MM,
+          "DERIVED 3.75 on a 5.4 plate and a 5 mm board: how far a seated clip stands out of the plate's front face. This is what the deck's ledge is for. Do not edit — change mount_board_t or back."),
+        p("deck_set", "max(0, {mount_proud} + {mount_gap})", MM,
+          "DERIVED. The flat ledge between the back plate and the first cell. A seated clip stands proud of the plate and a bin pushed to the back would foul it — FOUND BY PRINTING ONE, 2026-12-01. The deck slab still starts at the plate's front face, so the join is unchanged; this much of it simply has no pocket in it. Applied whether or not the mount is on, because a dimension here cannot follow a toggle: set it to 0 by hand if the shelf is not going on a pegboard.").fav(),
         p("back_h", "{back_below} + {deck_h} + {back_above}", MM,
           "DERIVED. The back plate's height, and the shelf's. Do not edit."),
         p("span_x", "{grid_x}*{pitch}", MM,
           "DERIVED. The footprint along X. The deck and the back plate are both exactly this wide. Placing the next object reads this. Do not edit."),
-        p("span_y", "{back} + {deck_y}", MM,
-          "DERIVED. The footprint along Y: the plate's thickness plus the deck's depth. Do not edit."),
+        p("span_y", "{back} + {deck_set} + {deck_y}", MM,
+          "DERIVED. The footprint along Y: the plate, the clip ledge and the deck's cells, which sit behind one another rather than overlapping. Do not edit."),
         p("gusset", u32::from(s.gusset).to_string(), UNITLESS,
           "0 off, 1 on. A row of 45 degree ribs under the deck, switched through configuration rules. A shelf is a cantilever: the deeper it is, the more the deck wants to droop, and past about three cells the honest answer is a brace rather than a thicker plate.").fav(),
         p("gusset_leg", n(s.gusset_leg), MM,
@@ -108,7 +122,10 @@ fn parameters(s: &Shelf, at: &Plan) -> Vec<Param> {
 
         // The Skadis T-clip mount. Two cuts and eleven numbers, every one of
         // them measured off the reference in reference/t-clip/ except the
-        // board's own hole pitch, which is Stuart's figure. spec/MOUNTS.md.
+        // board's own hole pitch and thickness, which are Stuart's figures.
+        // spec/MOUNTS.md. Four more — the clip's reach, the board's thickness,
+        // the bin gap and the resulting overhang — sit up with the deck,
+        // because the deck's ledge is an expression over them.
         p("mount", u32::from(s.mount).to_string(), UNITLESS,
           "0 off, 1 on. Seats for Skadis T-clips in the back plate, switched through configuration rules. The clip itself is a separately printed part by its author's design; the shelf only presents the seat it twists into.").fav(),
         p("mount_hole", n(spec::mount::HOLE), MM,
@@ -169,7 +186,7 @@ pub fn build<R: Runner>(runner: &mut R, s: &Shelf) -> Result<(u32, usize), Build
         "Deck outline",
         "{deck_z}",
         ("{x0}", "{y0} + {back}"),
-        ("{x0} + {span_x}", "{y0} + {back} + {deck_y}"),
+        ("{x0} + {span_x}", "{y0} + {back} + {deck_set} + {deck_y}"),
         "{deck_r}",
     )?;
     d.extrude(
@@ -217,11 +234,11 @@ pub fn build<R: Runner>(runner: &mut R, s: &Shelf) -> Result<(u32, usize), Build
     ] {
         let lo = (
             format!("{{x0}} + {inset}"),
-            format!("{{y0}} + {{back}} + {inset}"),
+            format!("{{y0}} + {{back}} + {{deck_set}} + {inset}"),
         );
         let hi = (
             format!("{{x0}} + {{pitch}} - {inset}"),
-            format!("{{y0}} + {{back}} + {{pitch}} - {inset}"),
+            format!("{{y0}} + {{back}} + {{deck_set}} + {{pitch}} - {inset}"),
         );
         d.rrect(sketch, plane, (&lo.0, &lo.1), (&hi.0, &hi.1), radius)?;
         d.extrude(feature, sketch, dist, taper, Op::Cut, Body::Own)?;

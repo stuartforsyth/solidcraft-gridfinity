@@ -9,9 +9,10 @@ only adds what is specific to this project.
 
 ## Status
 
-Plugin **0.6.0**: bins, baseplates, lids and **Skådis wall shelves**, several
-of them in one design. Phase 6 is feature-complete — the shelf cuts its own
-clip seats — and the only thing left in it is printing one.
+Plugin **0.6.1**: bins, baseplates, lids and **Skådis wall shelves**, several
+of them in one design, downloadable from `releases/`. Phase 6 is
+feature-complete and **a shelf has been printed and hung** — which found one
+real interference and fixed it in 0.6.1 (`spec/MOUNTS.md`).
 [HANDOFF.md](HANDOFF.md) is the state.
 
 ## The one idea the project rests on
@@ -159,6 +160,21 @@ Where a design decision trades off, favour the several-objects-in-one-file case.
   That is also how gridfinity is actually specified.
 - **A plain number never follows a parameter.** Repo convention, and here it is
   the whole point.
+- **A void's depth is not the part's thickness.** `back` defaulted to the
+  measured 5.400 of the author's clip-seat void, and a printed shelf showed the
+  clip standing **3.75 proud** of the plate with a bin unable to reach the back
+  of the deck. The author's own `PartMinimumThickness` says the attached part
+  must be *thicker* than the void. The clip reaches **14.15** past its locking
+  face (STEP spans Y −8.9…+10.15, head front face −4), the plate's rear face
+  lies on the board's **front** face, so `proud = 14.15 − board − back`. The
+  deck's cells are set `deck_set = max(0, proud + gap)` forward of the plate —
+  a plain ledge, the knife-edge join untouched. `spec/MOUNTS.md`.
+  **Nothing in the model caught this; a print did.**
+- **A parameter's expression may only name parameters already added.** The
+  mount's clip numbers had to move up beside the deck because `deck_set` and
+  `span_y` read them, and the host refuses the whole build otherwise:
+  *unknown parameter `shelf_mount_proud`*. Declaration order in
+  `parameters()` is a dependency order, not a presentation order.
 - **Every dimension traces to `spec/DIMENSIONS.md`**, with its source and
   confidence. Values marked `choice` are fit allowances, not spec — they must be
   user parameters, never constants.
@@ -360,11 +376,19 @@ list is what is left over.
 
 Blocking:
 
-1. **The board's hole pitch is stated, not measured.** 40 mm, Stuart's figure.
-   Every seat spacing the plugin emits is a whole multiple of it, so a wrong
-   value makes every shelf wrong the same way — and `shelf_mount_hole` fixes
-   them all at once. Calipers on a real Skådis close it. Nothing is blocked
-   meanwhile; everything else in the mount is measured (`spec/MOUNTS.md`).
+1. **Two numbers about the board are stated, not measured**, and one pass with
+   calipers closes both.
+   - **Hole pitch, 40 mm.** Every seat spacing is a whole multiple of it, so a
+     wrong value makes every shelf wrong the same way; `shelf_mount_hole`
+     fixes them all at once.
+   - **Board thickness, 5.0 mm** (new in 0.6.1). It sets how far a seated clip
+     stands proud of the plate, and so how wide the deck's clip ledge has to
+     be: `proud = 14.15 − board − back`. Too small a figure and the ledge is
+     wider than it needs; too large and the bin fouls the clip again.
+     `shelf_mount_board_t`.
+
+   Nothing is blocked meanwhile — everything else in the mount is measured
+   (`spec/MOUNTS.md`), and both are single parameters.
 2. **§7b — magnet baseplates: two generators, two constructions.** 7.65 against
    5.60, and kennetek's cell pocket is not the profile §7.1 settled. Blocks
    Phase 3's magnet variant. One properly-labelled magnet plate closes it.

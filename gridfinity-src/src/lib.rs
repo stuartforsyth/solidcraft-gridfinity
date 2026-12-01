@@ -2018,14 +2018,14 @@ mod tests {
         // The shelf: the deck is a baseplate, so only the back plate and the
         // ribs are new arithmetic.
         let shelves: &[(&str, Shelf, f64)] = &[
-            ("shelf-default", Shelf::default(), 38_949.746_553_510_944),
+            ("shelf-default", Shelf::default(), 41_439.821_553_510_95),
             (
                 "shelf-braced",
                 Shelf {
                     gusset: true,
                     ..Shelf::default()
                 },
-                40_869.746_553_510_944,
+                43_359.821_553_510_95,
             ),
             (
                 "shelf-no-mount",
@@ -2033,7 +2033,7 @@ mod tests {
                     mount: false,
                     ..Shelf::default()
                 },
-                40_994.399_188_697_04,
+                43_484.474_188_697_044,
             ),
             (
                 "shelf-1x1",
@@ -2042,7 +2042,7 @@ mod tests {
                     grid_y: 1,
                     ..Shelf::default()
                 },
-                12_599.896_407_590_688,
+                13_429.921_407_590_688,
             ),
             (
                 "shelf-4x2-braced",
@@ -2052,7 +2052,7 @@ mod tests {
                     gusset: true,
                     ..Shelf::default()
                 },
-                60_201.707_712_294_22,
+                63_521.807_712_294_22,
             ),
         ];
 
@@ -2171,10 +2171,76 @@ mod tests {
     }
 
     #[test]
+    fn the_ledge_is_a_plain_strip() {
+        // `volume::shelf_ledge` claims the deck's rounded corners drop out of
+        // the difference between a slab and a deeper one. Check it against the
+        // difference itself rather than trusting the algebra.
+        for (span_x, deck_y, set) in [
+            (42.0, 42.0, 3.75),
+            (210.0, 84.0, 3.75),
+            (126.0, 42.0, 0.0),
+            (84.0, 336.0, 11.1),
+        ] {
+            let difference =
+                volume::plate_slab(span_x, deck_y + set) - volume::plate_slab(span_x, deck_y);
+            let strip = volume::shelf_ledge(span_x, set);
+            assert!(
+                (difference - strip).abs() < 1e-9,
+                "{span_x}x{deck_y}+{set}: difference {difference}, strip {strip}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_thick_enough_plate_needs_no_ledge() {
+        // The ledge exists because the clip stands out of a 5.4 plate. A plate
+        // that swallows the clip needs none, and the figure must not go
+        // negative and quietly eat a cell.
+        let thin = Shelf {
+            back: 5.4,
+            ..Shelf::default()
+        };
+        assert!(
+            (thin.deck_set() - 4.25).abs() < 1e-9,
+            "a 5.4 plate and a 5 mm board leave 3.75 proud, plus 0.5 of gap: {}",
+            thin.deck_set()
+        );
+        // 9.15 is where the clip comes flush (14.15 - 5 board). Flush is not
+        // yet clear: the bin's rear face stands where the plate's front face
+        // is, so the gap is still owed. The ledge only reaches 0 once the
+        // clip is recessed by the whole gap, at 9.65.
+        let flush = Shelf {
+            back: 9.15,
+            ..Shelf::default()
+        };
+        assert!(
+            (flush.deck_set() - 0.5).abs() < 1e-9,
+            "a flush clip still owes the gap: {}",
+            flush.deck_set()
+        );
+        for back in [9.65, 12.0, 20.0] {
+            let thick = Shelf {
+                back,
+                ..Shelf::default()
+            };
+            assert_eq!(
+                thick.deck_set(),
+                0.0,
+                "a {back} plate recesses the clip past the gap, so no ledge"
+            );
+        }
+    }
+
+    #[test]
     fn the_deck_is_a_baseplate() {
         // Not a resemblance — the same arithmetic. A bin seats on a shelf
         // exactly as it seats on a plate, which is the whole reason the shelf
         // is cheap to build: no dimension in it is a new specification value.
+        //
+        // Since 0.6.1 the deck also carries a plain ledge at the back, to hold
+        // a bin clear of a seated clip. Take it off and what is left must
+        // still be a baseplate to the bit — the ledge is added material, not a
+        // change to the grid.
         for (gx, gy) in [(1, 1), (3, 1), (5, 2)] {
             let s = Shelf {
                 grid_x: gx,
@@ -2183,7 +2249,8 @@ mod tests {
             };
             let (span_x, _, height) = s.size();
             let deck = s.volume() - volume::shelf_back(span_x, s.back, height)
-                + s.seats() as f64 * volume::shelf_seat(s.back);
+                + s.seats() as f64 * volume::shelf_seat(s.back)
+                - volume::shelf_ledge(span_x, s.deck_set());
             let plate = Baseplate {
                 grid_x: gx,
                 grid_y: gy,

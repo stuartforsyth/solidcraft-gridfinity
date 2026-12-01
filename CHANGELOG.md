@@ -4,6 +4,60 @@ Versions are the plugin's, as `plugin.json` reports them. Installing a new one
 replaces the old: the content hash changes on every rebuild, so SolidCraft
 treats it as a different package.
 
+## 0.6.1 — 2026-12-01
+
+**The first fix found by printing one.** A shelf was printed, a clip went into
+its seat and twisted — and then a bin would not go to the back of the deck.
+
+### The clip stands proud of the plate, and the bin has nowhere to go
+
+`back` defaulted to **5.400** because that is the depth of the author's *seat
+void*. But the author's own parameter list has `PartMinimumThickness`: the
+attached part is meant to be **thicker** than the void it carries. Taking the
+void's depth for the part's thickness left the clip's tail nowhere to go but
+forward, into the space a bin's rear wall occupies.
+
+How far forward is arithmetic over the measurements already here:
+
+- the clip reaches **14.15** past its locking face — `reference/t-clip/`'s STEP
+  spans Y −8.9 … +10.15 and `spec/MOUNTS.md` puts the head's front face at −4;
+- the plate's rear face lies on the board's **front** face, so
+  **`proud = 14.15 − board − back`** — **3.75** on a 5.4 plate and a 5 mm board.
+
+### The fix is a ledge, not a thicker plate
+
+The deck slab still begins at the back plate's front face, so the knife-edge
+join `shelf.rs` was built around is untouched. What moves is the **first
+pocket**: `deck_set` sets the cells `max(0, proud + gap)` — **4.25** by default
+— further out, leaving a plain flat strip the clip stands over.
+
+A thicker plate also works and is now a real option: the clip comes flush at
+`back` 9.15 and `deck_set` reaches 0 at 9.65, so the ledge disappears by
+itself rather than having to be switched off.
+
+- **`mount_board_t` is the one number to correct**, like `mount_hole`: stated
+  at a nominal 5.0 and wanting calipers. Change it and every shelf follows.
+- **`deck_set` applies whether or not the mount is on.** A dimension here
+  cannot follow a toggle — `drive_parameter` does not fire on
+  `parameters.change` — so a shelf not going on a pegboard sets it to 0.
+- `mount_clip_fwd`, `mount_board_t`, `mount_gap` and `mount_proud` are declared
+  **with the deck**, not with the rest of the mount, because `deck_set` and
+  `span_y` are expressions over them and a parameter may only name ones already
+  added. The host said so plainly: *unknown parameter `shelf_mount_proud`*.
+
+### Checked three independent ways, as the rules here require
+
+The arithmetic in `volume.rs`, the independent Python model in `sweep.py` and
+the kernel's own measurement all agree to **1e-9** on every case. Two new unit
+tests: `the_ledge_is_a_plain_strip` (the deck's rounded corners cancel out of
+the difference, so the ledge is exactly `span_x·set·plate_h`) and
+`a_thick_enough_plate_needs_no_ledge` (flush at 9.15 still owes the gap; zero
+only at 9.65). `the_deck_is_a_baseplate` now takes the ledge off first and
+still matches a baseplate to the bit.
+
+31 plugin cases, shelf sweep **27/27**, `multi.py` green, `plugin check` clean.
+`reference/shelf-3x1.sc` regenerated from this build.
+
 ## Unreleased — made downloadable
 
 **0.6.0 is now something a stranger can install.** No geometry changed; what

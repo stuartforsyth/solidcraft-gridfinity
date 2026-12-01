@@ -133,6 +133,25 @@ SEAT_SLOT_W, SEAT_SLOT_L = 5.2, 15.2
 SEAT_LEDGE = 2.4
 SEAT_R_IN, SEAT_R_OUT, SEAT_BACK_REF = 7.7, 11.15, 5.4
 
+# How far the clip reaches forward of its locking face — the face that bears on
+# the back of the board. MEASURED: the clip spans Y -8.9 to +10.15 and its
+# head's front face is at -4. The board's own thickness is STATED, like the
+# hole pitch. CLIP_GAP is a choice: clearance between a seated clip and a bin.
+CLIP_FWD = 14.15
+BOARD_T = 5.0
+CLIP_GAP = 0.5
+
+
+def deck_set(back: float) -> float:
+    """The flat ledge between the back plate and the first cell.
+
+    A seated clip stands `CLIP_FWD - BOARD_T - back` proud of the plate's front
+    face, and a bin pushed to the back of the deck would foul it — found by
+    printing one, 2026-12-01. Never negative: a plate thick enough to swallow
+    the clip needs no ledge.
+    """
+    return max(0.0, CLIP_FWD - BOARD_T - back + CLIP_GAP)
+
 
 def seat_volume(back: float) -> float:
     """What one clip seat takes out of a plate `back` thick.
@@ -169,12 +188,15 @@ def expected_shelf(gx: int, gy: int, gusset: int = 0, leg: float = SHELF_LEG,
     """
     deck, (px, py, _) = expected_baseplate(gx, gy)
     height = below + PLATE_H + SHELF_ABOVE
-    v = deck + px * SHELF_BACK * height
+    # The ledge is a plain rectangular strip: expected_baseplate subtracts the
+    # same four-corner term whatever the slab's depth, so it cancels here.
+    ledge = px * deck_set(SHELF_BACK) * PLATE_H
+    v = deck + ledge + px * SHELF_BACK * height
     if gusset:
         v += (gx + 1) * leg * leg / 2 * SHELF_RIB_T
     if mount:
         v -= seats(px)[0] * seat_volume(SHELF_BACK)
-    return v, (px, SHELF_BACK + py, height)
+    return v, (px, SHELF_BACK + deck_set(SHELF_BACK) + py, height)
 
 
 SCOOP_R = 21.0            # DIMENSIONS §6, scoop radius

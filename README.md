@@ -7,9 +7,9 @@ lids and wall shelves, as a sandboxed WebAssembly plugin.
 ### **[⬇ Download the plugin](releases/) — one 100 KB file, every platform**
 
 No account, no build tools: grab
-[gridfinity-0.6.0.zip](https://github.com/stuartforsyth/solidcraft-gridfinity/raw/main/releases/0.6.0/gridfinity-0.6.0.zip)
+[gridfinity-0.6.1.zip](https://github.com/stuartforsyth/solidcraft-gridfinity/raw/main/releases/0.6.1/gridfinity-0.6.1.zip)
 and install it with **Preferences › Plugins › Install plugin…**. Needs
-SolidCraft 0.51.1 or newer. [Release notes](releases/0.6.0/RELEASE.md).
+SolidCraft 0.51.1 or newer. [Release notes](releases/0.6.1/RELEASE.md).
 
 **Status: four object families build.** The plugin builds, installs, and makes
 bins, baseplates, lids and shelves — parametric, and editable afterwards in the
@@ -37,13 +37,15 @@ It needs **SolidCraft 0.51.1 or newer**, which the manifest declares: an older
 build refuses the plugin and says so rather than failing obscurely. Verified on
 0.51.1 and on 0.53.0.
 
-> **Nothing this plugin makes has ever been printed.** Every dimension is
-> checked against arithmetic and against independently measured reference
-> models, and none of that proves a bin drops into a baseplate or that a
-> Skådis clip twists into a shelf's seat. The shelf's clip spacing also rests
-> on one figure nobody has put calipers on — the board's 40 mm hole pitch — so
-> if that is wrong, every shelf is wrong the same way. Treat this as a test
-> release and please
+> **One shelf has been printed; nothing else has.** It took a Skådis clip and
+> the clip twisted in, so the mount's one measured fit is real — and the print
+> immediately found an interference no arithmetic here would have caught, which
+> **0.6.1 fixes**. That fix has not itself been printed, and no bin, baseplate
+> or lid ever has.
+>
+> Two figures about the pegboard are still **stated rather than measured** —
+> its 40 mm hole pitch and its 5 mm thickness — and each is a single parameter
+> that corrects every shelf at once. Treat this as a test release and please
 > [report what did not fit](https://github.com/stuartforsyth/solidcraft-gridfinity/issues),
 > with your SolidCraft version and your platform.
 

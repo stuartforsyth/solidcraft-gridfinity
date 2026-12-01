@@ -752,14 +752,29 @@ impl Shelf {
     pub fn size(&self) -> (f64, f64, f64) {
         (
             self.grid_x as f64 * spec::PITCH,
-            self.back + self.deck_y(),
+            self.back + self.deck_set() + self.deck_y(),
             self.back_below + spec::plate_h() + self.back_above,
         )
     }
 
-    /// How deep the deck reaches out from the back plate.
+    /// How deep the deck's **cells** reach. `42n` exactly.
     pub fn deck_y(&self) -> f64 {
         self.grid_y as f64 * spec::PITCH
+    }
+
+    /// The flat ledge between the back plate and the first cell, which is
+    /// what keeps a bin clear of a seated clip.
+    ///
+    /// Found by printing one: at the 5.4 plate the clip stands 3.75 proud and
+    /// the bin cannot go back. See [`spec::mount::deck_set`].
+    ///
+    /// **It is applied whether or not the mount is on.** A dimension may not
+    /// follow a toggle here — `drive_parameter` does not fire on
+    /// `parameters.change`, so only whole features can be suppressed — and a
+    /// deck whose cells moved when `mount` was unticked would be exactly that.
+    /// A shelf that is not going on a pegboard sets this to 0 by hand.
+    pub fn deck_set(&self) -> f64 {
+        spec::mount::deck_set(self.back)
     }
 
     /// How many brace ribs: one per cell boundary, counting both ends.
@@ -770,6 +785,7 @@ impl Shelf {
     pub fn volume(&self) -> f64 {
         let (span_x, _, height) = self.size();
         let mut v = volume::plate_slab(span_x, self.deck_y())
+            + volume::shelf_ledge(span_x, self.deck_set())
             - (self.grid_x * self.grid_y) as f64 * volume::pocket()
             + volume::shelf_back(span_x, self.back, height);
         if self.gusset {

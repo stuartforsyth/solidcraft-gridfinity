@@ -42,24 +42,24 @@ Phase 6; the second is the one number the mount rests on; the third is a
 preference. Installing the zip, at the top of this file, is a fourth — and it
 is the one that decides whether any of this is usable today.
 
-### 1. Print a shelf and put a real clip in it
+### 1. Print the FIXED shelf and check the bin clears the clip
 
-**Nothing in this project has ever been printed.** Every dimension is verified
-against arithmetic and against independently measured reference models, and
-none of that proves a bin drops into a baseplate or a clip twists into a seat.
+**Done once, and it paid for itself.** A shelf was printed on 2026-12-01 and a
+clip went into its seat and twisted — so the 0.4 mm fit between the clip's foot
+(4.8 × 14.8) and the seat's slot (5.2 × 15.2) is real, and the slot draft we
+left out is not missed.
 
-The shelf is now the most interesting print, because it has the only *fit* the
-project has ever claimed: **0.4 mm** between the clip's foot (4.8 × 14.8,
-measured) and the seat's slot (5.2 × 15.2, measured). A 1×1 shelf is about
-twenty minutes and takes one clip.
+What it found: **a seated clip stands 3.75 proud of a 5.4 plate**, and a bin
+pushed to the back of the deck fouls it. 0.6.1 sets the deck's cells 4.25
+forward of the plate — a plain ledge, the join untouched. `spec/MOUNTS.md`
+has the derivation and CHANGELOG 0.6.1 the reasoning.
 
-If the clip will not twist, the first thing to put back is the **slot draft**:
-the author's slot opens from 5.2 at the wall face to 5.8 at the ledge and ours
-is straight at 5.2. That simplification is recorded in `spec/MOUNTS.md`, not
-buried.
+**That fix has not itself been printed.** A 1×1 shelf and a 1×1 bin is about
+half an hour and settles it: the bin should now drop into the rear cell with
+the clip in place.
 
-A 1×1 bin, a 2×2 baseplate and a 1×1 lid is another hour, and checks the
-mating surface three more ways.
+A 2×2 baseplate and a 1×1 lid is another hour, and checks the mating surface
+three more ways — still unprinted.
 
 ### 2. One number off a real Skådis board
 
@@ -143,22 +143,27 @@ working order, changed 2026-11-29 at Stuart's direction — *usable first,
 complete later*. Nothing in Phase 6 depends on Phase 3, 4 or 5.
 
 **Where the evidence now stops:** the plugin has been installed and driven by
-a person, and all four families build from their dialogs. What has never
-happened is any of it coming off a printer.
+a person, all four families build from their dialogs, and **a shelf has come
+off a printer and taken a clip**. What has not been printed is the 0.6.1 fix,
+or a bin, baseplate or lid.
 
-### 1. Print one, and offer it up to a board ← **the only thing left in Phase 6**
+### 1. Offer it up to a board ← **the only thing left in Phase 6**
 
-The shelf is complete: deck, back plate, brace, clip seats. What has never
-happened is any of it touching a printer or a pegboard. Two things can only be
-settled that way:
+The 2026-12-01 print settled the two things only a printer could:
 
-- **the 0.4 mm fit** between the clip's foot (4.8 × 14.8, measured) and the
-  seat's slot (5.2 × 15.2, measured) — the one allowance in the mount;
-- **the two simplifications** `spec/MOUNTS.md` records: the author's slot
-  drafts from 5.2 to 5.8 through the plate and ours is straight at 5.2. If the
-  clip will not twist, that draft is the first thing to put back.
+- **the 0.4 mm fit** between the clip's foot (4.8 × 14.8) and the seat's slot
+  (5.2 × 15.2) — it works, the clip twists in;
+- **the two simplifications** `spec/MOUNTS.md` records, the straight 5.2 slot
+  against the author's 5.2→5.8 draft — not missed.
 
-A 1×1 shelf is about twenty minutes of printing and takes one clip.
+And it found one thing arithmetic could not: the clip stands **3.75 proud** of
+a 5.4 plate and fouls a bin. Fixed in 0.6.1 with the deck's clip ledge; that
+fix is itself unprinted.
+
+What is still untested is **the board**. Both figures about it are stated
+rather than measured — the 40 mm hole pitch and the 5.0 mm thickness — and the
+second now matters as much as the first, because it sets the ledge's width.
+One pass with calipers closes both.
 
 ### 2. Phase 4 — the UX layer ← **the next thing that can be done at a keyboard**
 

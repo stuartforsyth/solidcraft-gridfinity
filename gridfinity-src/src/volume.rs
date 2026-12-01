@@ -269,6 +269,19 @@ pub fn plate_slab(px: f64, py: f64) -> f64 {
     rrect(px, py, spec::PLATE_R) * spec::plate_h()
 }
 
+/// The flat strip of deck between the back plate and the first cell, which is
+/// what holds a bin clear of a seated Skådis clip.
+///
+/// Exactly `span_x * set * plate_h`, with **no corner term**, even though the
+/// deck is a rounded rectangle: [`rrect`] subtracts `K * r²` for the four
+/// corners regardless of the slab's depth, so deepening it by `set` adds a
+/// plain rectangular strip and the correction cancels. The two-slab
+/// difference and this product agree to the bit, which
+/// `the_ledge_is_a_plain_strip` pins.
+pub fn shelf_ledge(span_x: f64, set: f64) -> f64 {
+    span_x * set * spec::plate_h()
+}
+
 /// A wall shelf's back plate: a plain slab, square-cornered.
 ///
 /// No rounding to account for, unlike every other prism here. The deck's 4 mm

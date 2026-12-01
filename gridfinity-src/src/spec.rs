@@ -178,6 +178,53 @@ pub mod mount {
     /// The plate thickness the two radii were measured on.
     pub const BACK_REF: f64 = 5.4;
 
+    /// How far the clip reaches **forward of its locking face** — the face
+    /// that bears on the back of the pegboard.
+    ///
+    /// Measured on `reference/t-clip/T-Clip for Painted Skadis.step`: the
+    /// solid spans Y −8.9 … +10.15, and `spec/MOUNTS.md` sections the head at
+    /// −8.9 … −4, so the locking face is −4 and the tip +10.15. 14.15 is the
+    /// difference, and it is the whole of the clip that has to be got out of
+    /// the bin's way.
+    pub const CLIP_FWD: f64 = 14.15;
+    /// The pegboard's own thickness.
+    ///
+    /// **Stated, not measured here**, like [`HOLE`] — a nominal painted
+    /// Skådis. It is the one unknown in [`proud`]: the plate's rear face sits
+    /// on the board's *front* face, so a thicker board swallows more of the
+    /// clip. Calipers on a real board close it, and one parameter then
+    /// corrects every shelf in the design.
+    pub const BOARD_T: f64 = 5.0;
+    /// Clearance left between a seated clip and the nearest bin.
+    ///
+    /// A **choice**, not spec, so it is a user parameter rather than a
+    /// constant anywhere the model can reach. A bin is 41.5 in a 42 cell, so
+    /// 0.25 of this is already given by the bin's own inset; the rest is for
+    /// a clip that does not pull fully home.
+    pub const GAP: f64 = 0.5;
+
+    /// How far a seated clip stands proud of the back plate's front face.
+    ///
+    /// The plate's rear face lies against the board's front face, which is
+    /// `BOARD_T` forward of the clip's locking face, so the clip reaches
+    /// `CLIP_FWD - BOARD_T` past the plate's rear face and `back` of that is
+    /// inside the plate. **Measured against a print on 2026-12-01: at the
+    /// 5.4 default this is 3.75, and it fouled a bin.**
+    pub fn proud(back: f64) -> f64 {
+        CLIP_FWD - BOARD_T - back
+    }
+
+    /// How far the deck's **cells** are set forward of the back plate, so a
+    /// bin clears a seated clip.
+    ///
+    /// The deck slab still begins at the plate's front face — the knife-edge
+    /// join is unchanged — and this much of it is a plain flat ledge before
+    /// the first pocket. Never negative: a plate thick enough to swallow the
+    /// clip needs no ledge.
+    pub fn deck_set(back: f64) -> f64 {
+        (proud(back) + GAP).max(0.0)
+    }
+
     /// The circle the clip's head sweeps, and so the seat's full footprint:
     /// 28.284 = 20√2, measured on both the clip and the author's seat.
     pub fn diameter() -> f64 {

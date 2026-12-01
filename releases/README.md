@@ -3,9 +3,9 @@
 The built plugin lives here, in git, so downloading it needs no account, no
 release page and no build tools. Pick the latest version, install it, done.
 
-## Latest: 0.6.0
+## Latest: 0.6.1
 
-**[⬇ Download gridfinity-0.6.0.zip](https://github.com/stuartforsyth/solidcraft-gridfinity/raw/main/releases/0.6.0/gridfinity-0.6.0.zip)**  (100 KB)
+**[⬇ Download gridfinity-0.6.1.zip](https://github.com/stuartforsyth/solidcraft-gridfinity/raw/main/releases/0.6.1/gridfinity-0.6.1.zip)**  (100 KB)
 
 Then in SolidCraft: **Preferences › Plugins › Install plugin…** and pick the
 zip you just downloaded. **Bin**, **Baseplate**, **Lid** and **Shelf** appear
@@ -20,17 +20,18 @@ zip covers Linux, macOS and Windows, and on Linux it makes no difference which
 distribution you run or how SolidCraft was packaged. There are no per-platform
 downloads because there is nothing platform-specific to build.
 
-> **Nothing this plugin makes has ever been printed.** Dimensions are checked
-> against arithmetic and against independently measured reference models;
-> neither proves that a bin drops into a baseplate or that a Skådis clip
-> twists into a shelf's seat. Please
+> **One shelf has been printed; nothing else has.** It took a Skådis clip and
+> the clip twisted in. The same print found an interference that 0.6.1 fixes —
+> and that fix is itself unprinted, as are the bin, the baseplate and the lid.
+> Please
 > [report what did not fit](https://github.com/stuartforsyth/solidcraft-gridfinity/issues).
 
 ## Every version
 
 | Version | Date | Download | Needs | What changed |
 |---|---|---|---|---|
-| **0.6.0** | 2026-12-01 | [zip](https://github.com/stuartforsyth/solidcraft-gridfinity/raw/main/releases/0.6.0/gridfinity-0.6.0.zip) · [notes](0.6.0/RELEASE.md) | SolidCraft ≥ 0.51.1 | First public build. Bins, baseplates, lids and Skådis wall shelves |
+| **0.6.1** | 2026-12-01 | [zip](https://github.com/stuartforsyth/solidcraft-gridfinity/raw/main/releases/0.6.1/gridfinity-0.6.1.zip) · [notes](0.6.1/RELEASE.md) | SolidCraft ≥ 0.51.1 | **Shelf fix found by printing one**: a seated clip fouled the bin, so the deck's cells step clear of it |
+| 0.6.0 | 2026-12-01 | [zip](https://github.com/stuartforsyth/solidcraft-gridfinity/raw/main/releases/0.6.0/gridfinity-0.6.0.zip) · [notes](0.6.0/RELEASE.md) | SolidCraft ≥ 0.51.1 | First public build. Bins, baseplates, lids and Skådis wall shelves |
 
 ## Checking what you downloaded
 
