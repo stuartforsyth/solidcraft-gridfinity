@@ -82,5 +82,12 @@ measured** — its 40 mm hole pitch and its 5 mm thickness. The thickness now
 matters as much as the pitch, because it sets how wide the ledge has to be;
 both are single parameters that correct every shelf at once.
 
+### Update, after this release was cut
+
+**The board's thickness was measured at 5.0** and matches the nominal this
+release shipped with, so the 4.25 mm ledge above is right for a standard
+Skådis and **0.6.1 needs no reissue**. The 40 mm hole pitch is still a stated
+figure, and it is the one that decides whether a shelf hangs at all.
+
 Please [report what did not fit](https://github.com/stuartforsyth/solidcraft-gridfinity/issues),
 with your SolidCraft version, your platform, and what you printed it on.

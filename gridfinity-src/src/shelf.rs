@@ -97,7 +97,7 @@ fn parameters(s: &Shelf, at: &Plan) -> Vec<Param> {
         p("mount_clip_fwd", n(spec::mount::CLIP_FWD), MM,
           "How far the clip reaches forward of its locking face, the face that bears on the back of the board. MEASURED: the clip spans Y -8.9 to +10.15 and its head's front face is at -4."),
         p("mount_board_t", n(spec::mount::BOARD_T), MM,
-          "The pegboard's thickness. STATED, not measured here, like mount_hole: a nominal painted Skadis. The plate's rear face lies on the board's FRONT face, so a thicker board swallows more of the clip. Measure yours and correct this, and every shelf in the design follows.").fav(),
+          "The pegboard's thickness. MEASURED at 5.0 on a Skadis, 2026-12-01. The plate's rear face lies on the board's FRONT face, so a thicker board swallows more of the clip and needs less of a deck ledge. Boards vary: measure yours if a seated clip does not sit where this predicts, and every shelf in the design follows.").fav(),
         p("mount_gap", n(spec::mount::GAP), MM,
           "Clearance left between a seated clip and the nearest bin. A CHOICE, not spec. A bin is 41.5 in a 42 cell, so 0.25 of it is already given by the bin's own inset; the rest is for a clip that has not pulled fully home.").fav(),
         p("mount_proud", "{mount_clip_fwd} - {mount_board_t} - {back}", MM,

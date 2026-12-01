@@ -189,11 +189,14 @@ pub mod mount {
     pub const CLIP_FWD: f64 = 14.15;
     /// The pegboard's own thickness.
     ///
-    /// **Stated, not measured here**, like [`HOLE`] — a nominal painted
-    /// Skådis. It is the one unknown in [`proud`]: the plate's rear face sits
-    /// on the board's *front* face, so a thicker board swallows more of the
-    /// clip. Calipers on a real board close it, and one parameter then
-    /// corrects every shelf in the design.
+    /// **Measured** on Stuart's board, 2026-12-01 — the nominal and the
+    /// measurement agree, so the 0.6.1 geometry was right as shipped. It is
+    /// the governing term in [`proud`]: the plate's rear face sits on the
+    /// board's *front* face, so a thicker board swallows more of the clip.
+    ///
+    /// Still only a **default** for anyone else. Boards vary, and
+    /// `shelf_mount_board_t` moves every shelf in a design at once.
+    /// Unlike [`HOLE`], which is still a stated figure.
     pub const BOARD_T: f64 = 5.0;
     /// Clearance left between a seated clip and the nearest bin.
     ///

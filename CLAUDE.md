@@ -376,19 +376,16 @@ list is what is left over.
 
 Blocking:
 
-1. **Two numbers about the board are stated, not measured**, and one pass with
-   calipers closes both.
-   - **Hole pitch, 40 mm.** Every seat spacing is a whole multiple of it, so a
-     wrong value makes every shelf wrong the same way; `shelf_mount_hole`
-     fixes them all at once.
-   - **Board thickness, 5.0 mm** (new in 0.6.1). It sets how far a seated clip
-     stands proud of the plate, and so how wide the deck's clip ledge has to
-     be: `proud = 14.15 − board − back`. Too small a figure and the ledge is
-     wider than it needs; too large and the bin fouls the clip again.
-     `shelf_mount_board_t`.
+1. **The board's hole pitch is the last stated number.** 40 mm, Stuart's
+   figure. Every seat spacing the plugin emits is a whole multiple of it, so a
+   wrong value makes every shelf wrong the same way — and a shelf whose seats
+   are the wrong multiple apart does not hang at all. `shelf_mount_hole` fixes
+   them all at once. Nothing is blocked meanwhile.
 
-   Nothing is blocked meanwhile — everything else in the mount is measured
-   (`spec/MOUNTS.md`), and both are single parameters.
+   Its companion is **closed**: the board's thickness was measured at **5.0**
+   on 2026-12-01, matching the nominal, so 0.6.1's `deck_set` of 4.25 was
+   right as shipped. Everything else in the mount is measured
+   (`spec/MOUNTS.md`).
 2. **§7b — magnet baseplates: two generators, two constructions.** 7.65 against
    5.60, and kennetek's cell pocket is not the profile §7.1 settled. Blocks
    Phase 3's magnet variant. One properly-labelled magnet plate closes it.

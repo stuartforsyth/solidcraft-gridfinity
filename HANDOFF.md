@@ -10,7 +10,7 @@ Two days, two releases: 0.5.0 built the shelf (deck, back plate, brace) and
 `reference/t-clip/`. **Both are committed and pushed** — `origin/main` has
 them; an earlier version of this file said otherwise and was wrong.
 
-**0.6.0 is now downloadable.** `releases/0.6.0/` holds the zip, a checksum and
+**0.6.0 and 0.6.1 are downloadable.** `releases/0.6.0/` holds the zip, a checksum and
 release notes, committed to the repo, so a stranger can install the plugin
 without an account or a toolchain — `releases/README.md` is the landing page
 and the README leads with the download. `scripts/release.sh` cuts the next one.
@@ -22,6 +22,13 @@ CLAUDE.md.
 0.51.1-pinned component is fine on it: `plugin check` clean, 31/31 cases,
 `multi.py` green. Do not re-bake the WIT — the old pin is the compatibility
 floor and it works on the newest host.
+
+**The source is one doc change ahead of the published 0.6.1.** The board's
+thickness moved from *stated* to *measured* (5.0, same number), so
+`shelf_mount_board_t`'s description in the parameters table changed and the
+built `.wasm` therefore differs from the zip in `releases/0.6.1/`. **No
+geometry changed and no reissue is needed** — 0.6.1 as published is correct for
+a 5 mm board. Roll it into the next release, whatever that turns out to be.
 
 History is in [CHANGELOG.md](CHANGELOG.md) — this file is only what to do next.
 
@@ -69,9 +76,11 @@ seat spacing the plugin emits is a whole multiple of it, so if it is wrong,
 every shelf is wrong in the same way — and `shelf_mount_hole` fixes all of them
 at once.
 
-Calipers on a real Skådis would close it: hole pitch across and down, hole
-size, panel thickness. Everything else in the mount is measured off
-`reference/t-clip/` (`spec/MOUNTS.md`).
+**Panel thickness is now done** — 5.0, measured 2026-12-01, which confirmed
+the nominal and so confirmed 0.6.1's 4.25 deck ledge without a reissue. What
+is left on the same board is the **hole pitch across and down**, and the hole
+size with it. Everything else in the mount is measured off `reference/t-clip/`
+(`spec/MOUNTS.md`).
 
 ### 3. One question about the brace, which is not blocking
 
@@ -160,10 +169,11 @@ And it found one thing arithmetic could not: the clip stands **3.75 proud** of
 a 5.4 plate and fouls a bin. Fixed in 0.6.1 with the deck's clip ledge; that
 fix is itself unprinted.
 
-What is still untested is **the board**. Both figures about it are stated
-rather than measured — the 40 mm hole pitch and the 5.0 mm thickness — and the
-second now matters as much as the first, because it sets the ledge's width.
-One pass with calipers closes both.
+What is still untested is **the board's hole pitch**. Its thickness is now
+measured — 5.0 on 2026-12-01, matching the nominal, so 0.6.1's 4.25 ledge was
+right as shipped and needs no reissue. The 40 mm pitch is still Stuart's
+figure, and it is the one that decides whether a shelf hangs at all: two clips
+that are not a whole number of holes apart cannot both reach one.
 
 ### 2. Phase 4 — the UX layer ← **the next thing that can be done at a keyboard**
 

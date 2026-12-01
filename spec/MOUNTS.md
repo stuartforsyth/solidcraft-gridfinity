@@ -96,12 +96,17 @@ How far forward is arithmetic over two measured numbers and one stated one:
 | Quantity | Value | Conf | How |
 |---|---|---|---|
 | Clip reach past its locking face | **14.15** | measured | the STEP spans Y −8.9 … +10.15 and the head's front face is −4 |
-| Board thickness | 5.0 | **stated** | nominal painted Skådis — wants calipers, like the hole pitch |
+| Board thickness | **5.0** | measured | Stuart's board, 2026-12-01, in answer to a request for calipers. The nominal and the measurement agree, so the geometry shipped in 0.6.1 was already right |
 | **Proud of a 5.4 plate** | **3.75** | derived | `14.15 − board − back` |
 
 The plate's rear face lies on the board's **front** face, so a thicker board
 swallows more of the clip and a thicker plate buries more of it. The clip comes
 flush at `back` = 9.15 and is clear of a bin by the gap at 9.65.
+
+**The 5.0 was confirmed on a real board on 2026-12-01**, so `deck_set` = 4.25
+is right for that board rather than merely plausible. It is still a *default*
+for anyone else: boards vary, and `shelf_mount_board_t` is the one parameter
+that moves every shelf in a design if theirs does.
 
 **The fix is a ledge, not a thicker plate.** The deck slab still begins at the
 plate's front face — the knife-edge join is untouched — but its first pocket is
@@ -123,8 +128,9 @@ here cannot follow a toggle (`drive_parameter` does not fire on
 `parameters.change`, CLAUDE.md), so a shelf that is not going on a pegboard
 sets it to 0 by hand. Thickening `back` past 9.65 takes it to 0 by itself.
 
-**Still not offered up to a board**, so the hole pitch and the board thickness
-are both still stated figures.
+**The hole pitch is the last stated figure.** The board's thickness is now
+measured; its 40 mm hole spacing is not, and a shelf whose seats are a wrong
+multiple apart does not hang at all.
 
 ## The clip, measured
 
@@ -273,7 +279,7 @@ idea of the board, not a board. Measure a real one with calipers:
 | Slot pitch, vertical | — | — | — |
 | Slot length and width | — | — | — |
 | Row stagger / phase | — | — | — |
-| Board thickness, painted and unpainted | — | — | — |
+| Board thickness | **5.0** | measured | Stuart's board, 2026-12-01. Sets how far a seated clip stands proud, and so the deck's ledge |
 
 Where the measurement and the archive disagree, that difference **is** the fit
 allowance, and it belongs in a parameter rather than a constant. Record which of

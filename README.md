@@ -43,9 +43,10 @@ build refuses the plugin and says so rather than failing obscurely. Verified on
 > **0.6.1 fixes**. That fix has not itself been printed, and no bin, baseplate
 > or lid ever has.
 >
-> Two figures about the pegboard are still **stated rather than measured** —
-> its 40 mm hole pitch and its 5 mm thickness — and each is a single parameter
-> that corrects every shelf at once. Treat this as a test release and please
+> One figure about the pegboard is still **stated rather than measured** — its
+> 40 mm hole pitch, which decides whether a shelf hangs at all. Its thickness
+> is measured. Both are single parameters that correct every shelf at once.
+> Treat this as a test release and please
 > [report what did not fit](https://github.com/stuartforsyth/solidcraft-gridfinity/issues),
 > with your SolidCraft version and your platform.
 
