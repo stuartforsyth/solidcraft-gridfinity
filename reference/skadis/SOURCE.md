@@ -5,8 +5,8 @@
 | | |
 |---|---|
 | Model | Skådis T-Clip System, [Printables #256896](https://www.printables.com/model/256896-skadis-t-clip-system/collections) |
-| Author | **TODO** — read off the model page |
-| **Licence** | **TODO — UNRESOLVED. Nothing here may be derived from, redistributed, or shipped until this is read off the model page and recorded.** This repository is public; everything in this folder is gitignored by default for that reason. |
+| Author | Named on the [model page](https://www.printables.com/model/256896-skadis-t-clip-system). Printables 403s automated fetching, so it is linked rather than transcribed — CC BY 4.0 §3(a)(2) allows attribution by a link to a resource carrying the creator information. |
+| **Licence** | **CC BY 4.0** — Creative Commons Attribution 4.0 International. Read off the model page 2026-12-01. Attribution required; remix allowed; commercial use allowed. Resolved — this was the project's last blocking licence question. |
 | Supplied | 2026-11-27, by the repo owner, as an **unpacked Fusion 360 archive** |
 | Internal design name | `Skadis Twist Lock v31` (folder says v32) |
 | Archive date | 2022-09-18 |
@@ -23,6 +23,22 @@ Skadis T-Clip v32/                      an unpacked .f3d (Fusion document contai
     Previews/small.png                  rendered preview (copied to ../preview.png)
 preview.png                             the same preview, for convenience
 ```
+
+## What CC BY 4.0 settles, and what it obliges
+
+**Settles:** deriving from this work is permitted, including commercially, and
+the files could be redistributed if there were a reason to. The folder stays
+gitignored by choice rather than necessity — there is no need to host somebody
+else's archive to keep our measurements honest.
+
+**Obliges:** attribution, wherever the work or an adaptation of it goes. The
+shelf's seat is measured off this clip, so the credit travels with the plugin:
+it is in the repo README, which ships inside the plugin zip, and in the shelf
+entry's own dialog text. CC BY carries **no share-alike**, so this plugin stays
+MIT; the attribution is a notice, not a licence on our code.
+
+Anyone publishing a shelf **made by** this plugin is distributing an adaptation
+of that interface, and should carry the same credit.
 
 **There is no STEP, STL or any neutral format here, and SolidCraft cannot read
 any of it.** `.smb` is Autodesk's native ShapeManager BREP format. The geometry

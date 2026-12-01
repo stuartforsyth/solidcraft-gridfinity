@@ -7,9 +7,9 @@ lids and wall shelves, as a sandboxed WebAssembly plugin.
 ### **[⬇ Download the plugin](releases/) — one 100 KB file, every platform**
 
 No account, no build tools: grab
-[gridfinity-0.8.0.zip](https://github.com/stuartforsyth/solidcraft-gridfinity/raw/main/releases/0.8.0/gridfinity-0.8.0.zip)
+[gridfinity-0.8.1.zip](https://github.com/stuartforsyth/solidcraft-gridfinity/raw/main/releases/0.8.1/gridfinity-0.8.1.zip)
 and install it with **Preferences › Plugins › Install plugin…**. Needs
-SolidCraft 0.51.1 or newer. [Release notes](releases/0.8.0/RELEASE.md).
+SolidCraft 0.51.1 or newer. [Release notes](releases/0.8.1/RELEASE.md).
 
 **Status: four object families build.** The plugin builds, installs, and makes
 bins, baseplates, lids and shelves — parametric, and editable afterwards in the
@@ -160,11 +160,24 @@ its host serves. The notice is kept in `gridfinity-src/wit/PINNED`. The
 compiled plugin also links `serde_json` and `wit-bindgen`, both MIT OR
 Apache-2.0.
 
-The Skådis shelf presents the attachment seat an IKEA Skådis T-clip twists
-into. **The clip is somebody else's design and none of it is redistributed
-here** — no geometry, no files. What is recorded is measurements taken off it,
-in [spec/MOUNTS.md](spec/MOUNTS.md), and the provenance in
-[reference/skadis/SOURCE.md](reference/skadis/SOURCE.md).
+### The Skådis clip
+
+The shelf presents the attachment seat an IKEA Skådis T-clip twists into. That
+seat is **measured off the
+[Skådis T-Clip System](https://www.printables.com/model/256896-skadis-t-clip-system)**
+on Printables, by its author, licensed
+**[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)** — attribution
+required, remix and commercial use allowed, no share-alike. Credit to that
+author for the clip and for the seat profile it twists into.
+
+**None of their work is redistributed here** — no geometry, no files. The clip
+is printed from their model; this plugin only cuts the seat. What this repo
+records is measurements taken off it, in [spec/MOUNTS.md](spec/MOUNTS.md), with
+the provenance in [reference/skadis/SOURCE.md](reference/skadis/SOURCE.md).
+
+If you publish a shelf made by this plugin, it carries that seat — please pass
+the credit on. CC BY asks for attribution, not for your work to change licence:
+this plugin stays MIT.
 
 By **Stuart Forsyth**, open source under the MIT licence — see
 [LICENSE](LICENSE). SolidCraft's plugin manifest has no author, homepage or

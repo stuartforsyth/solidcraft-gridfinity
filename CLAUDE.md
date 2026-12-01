@@ -412,9 +412,15 @@ Blocking:
 
 Not blocking:
 
-3. The Skådis T-clip model's **licence** — unresolved, and the repo is public,
-   so `reference/skadis/` is gitignored by default. The shelf as shipped
-   derives **no geometry** from it; settle this before any seat does.
+3. ~~The Skådis T-clip model's licence~~ — **resolved 2026-12-01: CC BY 4.0.**
+   Attribution required, remix and commercial use allowed, **no share-alike**,
+   so the plugin stays MIT and only owes a credit. The credit is in the repo
+   README (which ships inside the zip), the shelf's `mount` dialog text,
+   `spec/MOUNTS.md` and `spec/sources/README.md`. `reference/skadis/` and
+   `reference/t-clip/` stay gitignored **by choice now, not necessity** —
+   redistribution is permitted, there is just no reason to host someone else's
+   files. A shelf this plugin makes carries that seat, so anyone publishing one
+   should pass the credit on.
 4. **Every numeric value of the T-clip but the seat.** Its ten parameter
    *names* were recovered from the Fusion archive; the values were not, and
    guessing a fit tolerance is worse than having none. Closed by measuring a

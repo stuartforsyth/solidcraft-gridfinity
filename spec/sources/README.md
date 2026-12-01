@@ -20,7 +20,7 @@ Gridfinity itself is by [Zack Freedman](https://www.youtube.com/watch?v=ra_9zU-m
 
 | Source | What it gives | Notes |
 |---|---|---|
-| [Skådis T-Clip System, Printables #256896](https://www.printables.com/model/256896-skadis-t-clip-system/collections) | The T-mount clip geometry this project will target first | Printables blocks automated fetching (403) — **open it in a browser**, read the licence on the model page before using anything from it, and record what it states in `spec/MOUNTS.md` |
+| [Skådis T-Clip System, Printables #256896](https://www.printables.com/model/256896-skadis-t-clip-system) | The T-mount clip, and the seat its author supplies for the part it attaches to. The shelf's seat is **measured off these**. | **CC BY 4.0**, read off the model page 2026-12-01. Attribution required, remix and commercial use allowed, no share-alike. Credited in the repo README, which ships in the plugin zip, and in the shelf's dialog. Nothing of it is redistributed. |
 | The pegboard itself | Peg pitch, hole size, panel thickness | **Measure the real Skådis.** Per repo convention, record measurements with their confidence and source, and keep photo-derived estimates labelled as estimates |
 
 ## SolidCraft

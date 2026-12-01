@@ -132,6 +132,19 @@ sets it to 0 by hand. Thickening `back` past 9.65 takes it to 0 by itself.
 measured; its 40 mm hole spacing is not, and a shelf whose seats are a wrong
 multiple apart does not hang at all.
 
+## The clip's licence — CC BY 4.0, resolved
+
+The **Skådis T-Clip System**,
+[Printables #256896](https://www.printables.com/model/256896-skadis-t-clip-system),
+is licensed **CC BY 4.0**: attribution required, remix allowed, commercial use
+allowed, no share-alike. Read off the model page 2026-12-01, closing what had
+been this project's last blocking licence question.
+
+Everything below is **measured off that work**, so the credit travels with the
+plugin — the repo README ships inside the zip, and the shelf's `mount` field
+says so in the dialog. No file of the author's is redistributed here. CC BY
+imposes no share-alike, so the plugin itself stays MIT.
+
 ## The clip, measured
 
 `reference/t-clip/T-Clip for Painted Skadis.step`, read with

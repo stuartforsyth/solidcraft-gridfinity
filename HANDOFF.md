@@ -59,6 +59,14 @@ Still unprinted: a bin, a baseplate or a lid **on their own**. A 1×1 bin, a
 2×2 baseplate and a 1×1 lid is about an hour and checks the mating surface
 three more ways.
 
+**The clip's licence is resolved: CC BY 4.0** (2026-12-01), which was the
+project's last blocking licence question. Attribution required, remix and
+commercial use allowed, no share-alike — so the plugin stays MIT and owes a
+credit, which is now in the shipped README and the shelf's dialog. The one
+field still open is the **author's name**: Printables 403s automated fetching,
+so the attribution links the model page rather than naming them. Name them when
+you have it.
+
 ## ⚠ Two things are waiting on Stuart
 
 Neither blocks the other, and neither blocks me.

@@ -4,6 +4,53 @@ Versions are the plugin's, as `plugin.json` reports them. Installing a new one
 replaces the old: the content hash changes on every rebuild, so SolidCraft
 treats it as a different package.
 
+## 0.8.1 — 2026-12-01
+
+**Attribution, and the first release that has been printed.** No geometry
+changed; 0.8.0's model is byte-for-byte the same shelf.
+
+### The Skådis clip is CC BY 4.0, and the credit now ships
+
+The project's last blocking licence question, open since 2026-11-27, is
+closed. The **Skådis T-Clip System**
+([Printables #256896](https://www.printables.com/model/256896-skadis-t-clip-system))
+is **CC BY 4.0**: attribution required, remix allowed, commercial use allowed,
+**no share-alike**. So the plugin stays MIT and owes a credit — and a credit
+that lives only in a repo nobody reads is not one. It now appears:
+
+- in the **README that ships inside the plugin zip**;
+- in the **shelf's `mount` dialog text**, where someone cutting a seat sees it;
+- in `spec/MOUNTS.md`, `spec/sources/README.md` and
+  `reference/skadis/SOURCE.md`.
+
+A shelf this plugin makes carries that seat, so anyone publishing one is
+distributing an adaptation and should pass the credit on. The README says so.
+
+**The author's name is still linked rather than transcribed** — Printables 403s
+automated fetching, and CC BY 4.0 §3(a)(2) permits attribution by a link to a
+resource carrying the creator information. Naming them directly is better and
+is a one-line change when the name is to hand.
+
+`reference/skadis/` and `reference/t-clip/` stay gitignored **by choice now,
+not necessity**: redistribution is permitted, there is simply no reason to host
+somebody else's files to keep our own measurements honest.
+
+### The other vendored thing
+
+`gridfinity-src/wit/plugin.wit` is SolidCraft's, 438 lines, vendored verbatim
+because a component is refused unless built against the host's exact WIT. It is
+the **only** vendored third-party file in the repo. SolidCraft is dual
+**MIT OR Apache-2.0**; the notice both ask for is in `gridfinity-src/wit/PINNED`.
+No third-party CAD has ever been committed, in any revision — checked across
+the whole history, not just the working tree.
+
+### Printed and tested
+
+A 0.8.0 shelf has been **printed, fitted with a clip and used**. The clip
+twists into its seat, a bin clears the clip, the brace holds the deck. Until
+now every number here was verified against arithmetic and against measured
+reference models, and none of that proved one part fitted another.
+
 ## 0.8.0 — 2026-12-01
 
 **The brace is a flat-bottomed web, not a giant triangle. This supersedes
