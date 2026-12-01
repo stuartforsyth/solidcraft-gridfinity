@@ -35,8 +35,11 @@ import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$id/plugin.jso
 }
 
 dir="releases/$version"
-if [ -d "$dir" ] && [ "$force" = 0 ]; then
-  echo "$dir already exists - a published version is not rebuilt in place." >&2
+# Keyed on the zip, not the folder: writing the notes before cutting the
+# release is the natural order, and the folder existing for that reason is not
+# a published version.
+if [ -f "$dir/$id-$version.zip" ] && [ "$force" = 0 ]; then
+  echo "$dir/$id-$version.zip already exists - a published version is not rebuilt in place." >&2
   echo "  bump the version, or pass --force if it was never pushed." >&2
   exit 1
 fi
