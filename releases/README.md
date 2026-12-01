@@ -3,9 +3,9 @@
 The built plugin lives here, in git, so downloading it needs no account, no
 release page and no build tools. Pick the latest version, install it, done.
 
-## Latest: 0.7.0
+## Latest: 0.8.0
 
-**[⬇ Download gridfinity-0.7.0.zip](https://github.com/stuartforsyth/solidcraft-gridfinity/raw/main/releases/0.7.0/gridfinity-0.7.0.zip)**  (100 KB)
+**[⬇ Download gridfinity-0.8.0.zip](https://github.com/stuartforsyth/solidcraft-gridfinity/raw/main/releases/0.8.0/gridfinity-0.8.0.zip)**  (100 KB)
 
 Then in SolidCraft: **Preferences › Plugins › Install plugin…** and pick the
 zip you just downloaded. **Bin**, **Baseplate**, **Lid** and **Shelf** appear
@@ -30,7 +30,8 @@ downloads because there is nothing platform-specific to build.
 
 | Version | Date | Download | Needs | What changed |
 |---|---|---|---|---|
-| **0.7.0** | 2026-12-01 | [zip](https://github.com/stuartforsyth/solidcraft-gridfinity/raw/main/releases/0.7.0/gridfinity-0.7.0.zip) · [notes](0.7.0/RELEASE.md) | SolidCraft ≥ 0.51.1 | **The shelf's brace follows the grid**: it reaches the middle of the last row, and the plate grows down to meet it |
+| **0.8.0** | 2026-12-01 | [zip](https://github.com/stuartforsyth/solidcraft-gridfinity/raw/main/releases/0.8.0/gridfinity-0.8.0.zip) · [notes](0.8.0/RELEASE.md) | SolidCraft ≥ 0.51.1 | **The brace is a flat-bottomed web**: it reaches the middle of the last row without making the shelf any taller |
+| 0.7.0 ⚠️ | 2026-12-01 | [notes](0.7.0/RELEASE.md) | — | **Superseded — do not use.** Its brace was a right triangle that forced the plate to grow with it; a 6×6 braced shelf stood 270 mm tall. Fixed in 0.8.0 |
 | 0.6.1 | 2026-12-01 | [zip](https://github.com/stuartforsyth/solidcraft-gridfinity/raw/main/releases/0.6.1/gridfinity-0.6.1.zip) · [notes](0.6.1/RELEASE.md) | SolidCraft ≥ 0.51.1 | **Shelf fix found by printing one**: a seated clip fouled the bin, so the deck's cells step clear of it |
 | 0.6.0 | 2026-12-01 | [zip](https://github.com/stuartforsyth/solidcraft-gridfinity/raw/main/releases/0.6.0/gridfinity-0.6.0.zip) · [notes](0.6.0/RELEASE.md) | SolidCraft ≥ 0.51.1 | First public build. Bins, baseplates, lids and Skådis wall shelves |
 

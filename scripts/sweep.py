@@ -187,18 +187,17 @@ def gusset_reach(gy: int) -> float:
     return deck_set(SHELF_BACK) + (gy - 0.5) * PITCH
 
 
-def brace(gy: int, gusset: int, leg: float, below: float) -> tuple[float, float]:
-    """The rib's reach and the plate's drop, as the plugin resolves them.
+def brace(gy: int, leg: float, below: float) -> tuple[float, float]:
+    """The rib's reach and its depth, as the plugin resolves them.
 
-    `leg` 0 means auto, and an auto brace raises the plate to meet the rib: a
-    45-degree rib cannot reach out further than the plate reaches down. An
-    explicit reach is taken at its word and the plate left alone.
+    The rib is a TRAPEZOID: `reach` along the deck, `leg` down the plate, and
+    only the last `leg` of it ramping at 45 degrees. Because its bottom is
+    flat, it reaches as far out as it likes at whatever depth the plate
+    already has - the plate never grows to carry it. `leg` 0 means auto: take
+    the whole plate below the deck, clamped to the reach.
     """
-    if leg == 0.0:
-        reach = gusset_reach(gy)
-        drop = max(below, reach) if gusset else below
-        return min(reach, drop), drop
-    return leg, below
+    reach = gusset_reach(gy)
+    return reach, (min(below, reach) if leg == 0.0 else leg)
 
 
 def expected_shelf(gx: int, gy: int, gusset: int = 0, leg: float = SHELF_LEG,
@@ -212,14 +211,14 @@ def expected_shelf(gx: int, gy: int, gusset: int = 0, leg: float = SHELF_LEG,
     `gridfinity-src/src/lib.rs` is the same claim, stated there.
     """
     deck, (px, py, _) = expected_baseplate(gx, gy)
-    leg, below = brace(gy, gusset, leg, below)
+    reach, leg = brace(gy, leg, below)
     height = below + PLATE_H + SHELF_ABOVE
     # The ledge is a plain rectangular strip: expected_baseplate subtracts the
     # same four-corner term whatever the slab's depth, so it cancels here.
     ledge = px * deck_set(SHELF_BACK) * PLATE_H
     v = deck + ledge + px * SHELF_BACK * height
     if gusset:
-        v += (gx + 1) * leg * leg / 2 * SHELF_RIB_T
+        v += (gx + 1) * (reach * leg - leg * leg / 2) * SHELF_RIB_T
     if mount:
         v -= seats(px)[0] * seat_volume(SHELF_BACK)
     return v, (px, SHELF_BACK + deck_set(SHELF_BACK) + py, height)
@@ -433,9 +432,10 @@ def sweep_shelf(a, m: int) -> int:
             # setting gusset_leg to 0 here would mean a rib of no length, not
             # "reach the middle of the last row". back_below goes with it,
             # because the auto expression is what grows the plate to meet it.
+            if leg != 0.0 or below != SHELF_BELOW:
+                params[f"{a.prefix}back_below"] = below
             if leg != 0.0:
                 params[f"{a.prefix}gusset_leg"] = leg
-                params[f"{a.prefix}back_below"] = below
             got = measure(a.cli, a.design, params, workdir, a.timeout)
             secs = time.monotonic() - t0
             if "error" in got:

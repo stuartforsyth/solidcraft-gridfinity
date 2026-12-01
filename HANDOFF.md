@@ -5,11 +5,12 @@ now **0.53.0**. The plugin makes **bins, baseplates, lids and Skådis wall
 shelves**, several of them in one design. Phase 6 is feature-complete, a shelf
 has been **printed and hung**, and the two things that print found are fixed.
 
-Four releases in three days: 0.5.0 built the shelf, 0.6.0 added the mount,
-0.6.1 fixed the clip interference the print exposed, and 0.7.0 made the brace
-follow the grid. All committed and pushed.
+Five releases in three days: 0.5.0 built the shelf, 0.6.0 added the mount,
+0.6.1 fixed the clip interference the print exposed, 0.7.0 made the brace
+follow the grid **and got its shape wrong**, and 0.8.0 corrected it to a
+flat-bottomed web. All committed and pushed.
 
-**0.6.0, 0.6.1 and 0.7.0 are downloadable.** Each `releases/<version>/` holds
+**0.6.0, 0.6.1 and 0.8.0 are downloadable; 0.7.0 is marked superseded.** Each `releases/<version>/` holds
 the zip, a checksum and release notes, committed to the repo, so a stranger
 can install the plugin without an account or a toolchain —
 `releases/README.md` is the landing page and the README leads with the
@@ -82,11 +83,10 @@ the plate drops to meet it. What is still open is whether the brace should
 `from_json` picking the default the way a drawer measurement picks a cell
 count.
 
-It matters more than it did. A braced 4-deep shelf is now 186 mm tall with
-151 mm of plate below the deck, because a 45° rib reaching 151 out must reach
-151 down. That is the honest cost of bracing a 172 mm cantilever, but it is
-not a default to switch on without Stuart saying so. Say the word and it is a
-few lines.
+It is cheap again now. A braced shelf is exactly as tall as an unbraced one —
+0.8.0's rib has a flat bottom, so it costs material and nothing else. The
+argument against switching it on by default is now only the material. Say the
+word and it is a few lines.
 
 ---
 

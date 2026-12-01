@@ -9,11 +9,11 @@ only adds what is specific to this project.
 
 ## Status
 
-Plugin **0.7.0**: bins, baseplates, lids and **Skådis wall shelves**, several
+Plugin **0.8.0**: bins, baseplates, lids and **Skådis wall shelves**, several
 of them in one design, downloadable from `releases/`. Phase 6 is
 feature-complete and **a shelf has been printed and hung** — which found a
 clip interference (fixed in 0.6.1) and prompted the brace to follow the grid
-(0.7.0). [HANDOFF.md](HANDOFF.md) is the state.
+(0.7.0, corrected in 0.8.0). [HANDOFF.md](HANDOFF.md) is the state.
 
 ## The one idea the project rests on
 
@@ -171,6 +171,15 @@ Where a design decision trades off, favour the several-objects-in-one-file case.
   That is also how gridfinity is actually specified.
 - **A plain number never follows a parameter.** Repo convention, and here it is
   the whole point.
+- **Only the overhanging part of a rib needs to be 45°.** 0.7.0 scaled the
+  brace up as a right triangle standing on the plate, which forces reach and
+  drop to be equal, so the back plate had to grow with it — a 6×6 braced shelf
+  stood **269.9 mm tall and took 881 cm³**. The shape was wrong, not the cost:
+  a rib with a **flat bottom** and a 45° ramp only at its outer end reaches
+  just as far at the plate's own depth, and the flat run is not an overhang at
+  all. Every braced shelf is now the same height as an unbraced one. When a
+  constraint looks like it is forcing an absurd size, **check whether it
+  applies to the whole feature or only part of it.**
 - **A void's depth is not the part's thickness.** `back` defaulted to the
   measured 5.400 of the author's clip-seat void, and a printed shelf showed the
   clip standing **3.75 proud** of the plate with a bin unable to reach the back

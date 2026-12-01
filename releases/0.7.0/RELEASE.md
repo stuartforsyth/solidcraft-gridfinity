@@ -1,3 +1,11 @@
+> # ⚠️ Superseded by [0.8.0](../0.8.0/RELEASE.md) — do not use this brace
+>
+> The brace below is a right triangle standing on the plate, which forces the
+> rib to reach out only as far as it reaches down. The plate therefore had to
+> grow with it, and a 6×6 braced shelf came out **269.9 mm tall**. 0.8.0 gives
+> the rib a flat bottom and a 45° ramp, which reaches just as far at the
+> plate's own depth — every braced shelf is the same height as an unbraced one.
+
 # gridfinity 0.7.0
 
 **[⬇ gridfinity-0.7.0.zip](https://github.com/stuartforsyth/solidcraft-gridfinity/raw/main/releases/0.7.0/gridfinity-0.7.0.zip)**

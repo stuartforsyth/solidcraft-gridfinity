@@ -2025,7 +2025,7 @@ mod tests {
                     gusset: true,
                     ..Shelf::default()
                 },
-                48_072.221_553_510_96,
+                44_367.821_553_510_95,
             ),
             (
                 "shelf-no-mount",
@@ -2052,7 +2052,7 @@ mod tests {
                     gusset: true,
                     ..Shelf::default()
                 },
-                131_122.382_712_294_23,
+                74_861.807_712_294_22,
             ),
         ];
 
@@ -2401,14 +2401,35 @@ mod tests {
                 gusset: true,
                 ..Shelf::default()
             };
-            let leg = s.gusset_leg_at();
+            let reach = s.gusset_reach();
             assert!(
-                (leg - want).abs() < 1e-9,
-                "{grid_y} deep: rib reaches {leg}, wanted {want}"
+                (reach - want).abs() < 1e-9,
+                "{grid_y} deep: rib reaches {reach}, wanted {want}"
             );
-            // Always inside the deck it holds up, and always landing on plate.
-            assert!(leg < s.deck_set() + s.deck_y(), "{grid_y}: past the deck");
-            assert!(leg <= s.back_below_at(), "{grid_y}: nothing to land on");
+            // Inside the deck it holds up, landing on plate, ramp fitting
+            // inside the reach.
+            assert!(
+                reach <= s.deck_set() + s.deck_y(),
+                "{grid_y}: past the deck"
+            );
+            assert!(
+                s.gusset_leg_at() <= s.back_below_at(),
+                "{grid_y}: nothing to land on"
+            );
+            assert!(
+                s.gusset_leg_at() <= reach,
+                "{grid_y}: the ramp does not fit"
+            );
+            // And the plate is NOT dragged down with it: a flat-bottomed rib
+            // reaches as far out as it likes at the depth the plate already
+            // has. This is the whole point of the trapezoid, and 0.7.0
+            // shipped without it — a 6x6 braced shelf stood 269.9 tall.
+            assert_eq!(
+                s.back_below_at(),
+                20.0,
+                "{grid_y} deep: the brace must not make the shelf taller"
+            );
+            assert!(s.validate().is_ok(), "{grid_y}: refused");
         }
     }
 
@@ -2434,41 +2455,31 @@ mod tests {
         // The defect this guards: a term simply absent from `volume()` makes
         // the reply wrong without making anything fail.
         //
-        // Bracing now adds two things, not one: the ribs, and the plate they
-        // land on, since an automatic rib reaches the middle of the last row
-        // and a 45° rib cannot reach out further than the plate reaches down.
-        // Hold the plate equal to isolate the ribs.
+        // Bracing adds the ribs and nothing else — the plate is untouched,
+        // which is what a flat-bottomed rib buys over a triangular one.
         let braced = Shelf {
             gusset: true,
             ..Shelf::default()
         };
-        let plain = Shelf {
-            back_below: braced.back_below_at(),
-            ..Shelf::default()
-        };
+        let plain = Shelf::default();
         assert_eq!(
             plain.back_below_at(),
             braced.back_below_at(),
-            "the two must differ only by the ribs"
+            "bracing must not change the plate"
         );
         let added = braced.volume() - plain.volume();
         let ribs = plain.ribs() as f64;
         let leg = braced.gusset_leg_at();
+        let reach = braced.gusset_reach();
+        let trapezoid = reach * leg - leg * leg / 2.0;
         assert!(
-            (added - ribs * leg.powi(2) / 2.0 * braced.gusset_t).abs() < 1e-9,
+            (added - ribs * trapezoid * braced.gusset_t).abs() < 1e-9,
             "the brace adds {added}"
         );
-        // And the plate did grow: a 1-deep shelf's rib reaches 25.25, past the
-        // 20 the dialog asks for.
-        assert!(
-            (braced.back_below_at() - 25.25).abs() < 1e-9,
-            "the plate reaches {} below the deck",
-            braced.back_below_at()
-        );
-        assert!(
-            (leg - 25.25).abs() < 1e-9,
-            "the rib reaches {leg}, not the middle of the last row"
-        );
+        // A 1-deep shelf: 20 deep because that is all the plate there is,
+        // reaching 25.25 to the middle of its only row.
+        assert!((leg - 20.0).abs() < 1e-9, "the rib is {leg} deep");
+        assert!((braced.gusset_reach() - 25.25).abs() < 1e-9);
         // Four ribs on a 3-wide deck: one per cell boundary, both ends
         // included.
         assert_eq!(plain.ribs(), 4);

@@ -290,7 +290,16 @@ pub fn shelf_ledge(span_x: f64, set: f64) -> f64 {
 pub fn shelf_back(span_x: f64, thickness: f64, height: f64) -> f64 {
     span_x * thickness * height
 }
-/// A wall shelf's brace: `ribs` right-angled triangular prisms of equal legs.
+/// A wall shelf's brace: `ribs` trapezoidal prisms.
+///
+/// **Only the ramp is at 45°, and that is the only part that needs to be.** A
+/// right triangle with its vertical leg on the plate forces the rib to reach
+/// out exactly as far as it reaches down, which makes a deep shelf's brace
+/// demand an absurdly tall plate. A flat-bottomed web reaching `reach` out and
+/// `leg` down, with the last `leg` of it rising at 45°, holds the deck just as
+/// far out with none of that height — and the flat run is not an overhang at
+/// all, so nothing about printing it is worse. Stuart's correction, drawn over
+/// a screenshot, 2026-12-01.
 ///
 /// Nothing is subtracted for where they meet the rest of the shelf, and that is
 /// a claim rather than an omission: a rib occupies `y` from the plate's front
@@ -298,8 +307,11 @@ pub fn shelf_back(span_x: f64, thickness: f64, height: f64) -> f64 {
 /// and the deck **across faces** and interpenetrates neither. The same holds
 /// for the plate against the deck. `the_shelf_is_three_pieces_that_never_overlap`
 /// in `lib.rs` pins it.
-pub fn shelf_gusset(ribs: f64, leg: f64, thickness: f64) -> f64 {
-    ribs * leg * leg / 2.0 * thickness
+pub fn shelf_gusset(ribs: f64, reach: f64, leg: f64, thickness: f64) -> f64 {
+    // A trapezoid, not a triangle: `reach` along the deck, `leg` down the
+    // plate, and only the last `leg` of it ramping at 45°. Parallel sides
+    // `reach` and `reach - leg`, height `leg`.
+    ribs * (reach * leg - leg * leg / 2.0) * thickness
 }
 
 /// What one Skådis clip seat takes out of the back plate.

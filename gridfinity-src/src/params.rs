@@ -763,29 +763,24 @@ impl Shelf {
         self.gusset_leg == 0.0
     }
 
-    /// How far the plate actually reaches below the deck.
+    /// How far the plate reaches below the deck. Exactly what was asked for.
     ///
-    /// **A braced shelf's plate reaches down at least as far as its brace
-    /// reaches out**, because the rib is a 45° triangle and cannot do
-    /// otherwise — a rib hanging past the bottom of the plate has nothing to
-    /// land on. So an auto brace raises this to meet it.
-    ///
-    /// Only an *auto* brace does. Give an explicit `gusset_leg` and this is
-    /// left exactly as asked for, and a rib too long for it is refused rather
-    /// than silently growing the plate.
+    /// It used to grow to carry the brace, because a right-triangular rib
+    /// reaches out only as far as it reaches down. A trapezoidal rib does not
+    /// have that problem, so the plate is left alone.
     pub fn back_below_at(&self) -> f64 {
-        if self.gusset && self.gusset_auto() {
-            self.back_below.max(self.gusset_reach())
-        } else {
-            self.back_below
-        }
+        self.back_below
     }
 
-    /// One rib's reach. Clamped to the plate, so it always has something to
-    /// land on.
+    /// The rib's **45° ramp leg** — how far down the plate it drops, which is
+    /// also how long the ramp is along the deck, the two being equal at 45°.
+    ///
+    /// Auto takes the whole plate below the deck, so the rib's flat bottom
+    /// sits on the plate's bottom edge. Clamped to the reach, since the ramp
+    /// cannot be longer than the rib.
     pub fn gusset_leg_at(&self) -> f64 {
         if self.gusset_auto() {
-            self.gusset_reach().min(self.back_below_at())
+            self.back_below.min(self.gusset_reach())
         } else {
             self.gusset_leg
         }
@@ -838,7 +833,12 @@ impl Shelf {
             - (self.grid_x * self.grid_y) as f64 * volume::pocket()
             + volume::shelf_back(span_x, self.back, height);
         if self.gusset {
-            v += volume::shelf_gusset(self.ribs() as f64, self.gusset_leg_at(), self.gusset_t);
+            v += volume::shelf_gusset(
+                self.ribs() as f64,
+                self.gusset_reach(),
+                self.gusset_leg_at(),
+                self.gusset_t,
+            );
         }
         if self.mount {
             v -= self.seats() as f64 * volume::shelf_seat(self.back);
@@ -936,27 +936,42 @@ impl Shelf {
         // Both only bite when the brace is on: with it off the ribs are built
         // and immediately suppressed, and their size means nothing.
         if self.gusset {
+            // The rib's flat bottom sits on the plate, so it may not be
+            // deeper than the plate reaches.
             if self.gusset_leg_at() > self.back_below_at() {
                 return Err(bad(
                     "gusset_leg",
                     format!(
-                        "a {} mm rib has nothing to land on: the back plate only reaches \
-                         {} mm below the deck. Raise back_below, shorten the rib, or leave \
-                         it at 0 and it will reach the middle of the last row",
+                        "a {} mm deep rib has nothing to land on: the back plate only reaches \
+                         {} mm below the deck. Raise back_below, make the rib shallower, or \
+                         leave it at 0 and it will take the whole plate",
                         self.gusset_leg_at(),
                         self.back_below_at()
+                    ),
+                ));
+            }
+            // And its 45° ramp has to fit within its reach, or the ramp turns
+            // back on itself and the profile crosses.
+            if self.gusset_leg_at() > self.gusset_reach() {
+                return Err(bad(
+                    "gusset_leg",
+                    format!(
+                        "a {} mm deep rib cannot ramp up inside a {} mm reach: at 45 degrees \
+                         the ramp is as long as the rib is deep",
+                        self.gusset_leg_at(),
+                        self.gusset_reach()
                     ),
                 ));
             }
             // Against the whole slab, ledge included: the rib starts at the
             // plate's front face, which is where the ledge starts too.
             let deck = self.deck_set() + self.deck_y();
-            if self.gusset_leg_at() > deck {
+            if self.gusset_reach() > deck {
                 return Err(bad(
                     "gusset_leg",
                     format!(
                         "a {} mm rib reaches past the front of a {deck} mm deck",
-                        self.gusset_leg_at()
+                        self.gusset_reach()
                     ),
                 ));
             }

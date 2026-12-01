@@ -87,22 +87,8 @@ fn parameters(s: &Shelf, at: &Plan) -> Vec<Param> {
           "DERIVED. Where the brace wants to reach: THE MIDDLE OF THE LAST ROW. A rib stopping short of the last row leaves the part of the deck that bends most unheld; one running the full depth props the far edge, where there is least load. 25.25 one row deep, 151.25 four rows deep. Do not edit — it follows grid_y."),
         p("gusset", u32::from(s.gusset).to_string(), UNITLESS,
           "0 off, 1 on. A row of 45 degree ribs under the deck, switched through configuration rules. A shelf is a cantilever: the deeper it is, the more the deck wants to droop, and past about three cells the honest answer is a brace rather than a thicker plate.").fav(),
-        // A braced shelf's plate reaches down at least as far as its brace
-        // reaches out, because a 45 degree rib cannot do otherwise. Only for an
-        // AUTO brace: an explicit reach is taken at its word, and one too long
-        // for the plate is refused rather than silently growing it.
-        p("back_below",
-          if s.gusset_leg == 0.0 {
-              // `{gusset}` is 0 or 1, so this is plain arithmetic over it and
-              // NOT a dimension driven by a toggle: it recomputes on
-              // `parameters.change` the way no `config.rule` would, so ticking
-              // the brace on afterwards grows the plate to carry it.
-              format!("max({}, {{gusset}}*{{gusset_reach}})", n(s.back_below))
-          } else {
-              n(s.back_below)
-          },
-          MM,
-          "How far the back plate reaches BELOW the deck's underside. This is what the brace ribs land on; with the brace off it can go to 0. A braced shelf with an automatic rib raises it to meet the rib, because a 45 degree rib cannot reach further out than the plate reaches down.").fav(),
+        p("back_below", n(s.back_below), MM,
+          "How far the back plate reaches BELOW the deck's underside. This is what the brace ribs land on; with the brace off it can go to 0. The brace does NOT make it grow: a rib with a flat bottom reaches as far out as you like at whatever depth this is.").fav(),
         p("back_above", n(s.back_above), MM,
           "How far the back plate reaches ABOVE the deck. A choice, not spec: a clip seat is 20 square at 45 degrees, so 28.3 across its diagonal, and a plate this tall holds one clear of the deck.").fav(),
         p("deck_c1", n(spec::PLATE_C1), MM, "Deck pocket bottom chamfer, 45 deg. The baseplate's. Measured."),
@@ -136,7 +122,7 @@ fn parameters(s: &Shelf, at: &Plan) -> Vec<Param> {
               n(s.gusset_leg)
           },
           MM,
-          "How far each rib reaches, out along the deck and down the plate. The two are equal because the rib is a 45 degree triangle, which is what lets it print without support in the shelf's own orientation. Left at 0 in the dialog it reaches the MIDDLE OF THE LAST ROW and follows grid_y, clamped to the plate so it always has something to land on.").fav(),
+          "How deep each rib is, and so how long its 45 degree ramp is: the two are equal at 45 degrees. ONLY THE RAMP IS AT 45 - the rest of the rib's bottom is flat, which is why a long brace costs no extra height. Left at 0 it takes the whole plate below the deck. How far the rib reaches is gusset_reach, not this.").fav(),
         p("gusset_t", n(s.gusset_t), MM, "How thick each rib is."),
         p("gusset_n", "{grid_x} + 1", UNITLESS,
           "DERIVED. One rib per cell boundary, counting both ends: a wider deck gets more ribs rather than longer spans. Do not edit."),
@@ -325,10 +311,21 @@ pub fn build<R: Runner>(runner: &mut R, s: &Shelf) -> Result<(u32, usize), Build
     // `gusset` silently do nothing. Two features, no booleans against a
     // complicated body, so it is cheap enough to build and switch off.
     d.sketch_yz("Gusset profile", "{x0}")?;
+    // A trapezoid, traversed one way round: out along the deck's underside to
+    // `gusset_reach`, down the 45 degree ramp, back along the flat bottom to
+    // the plate, up the plate to the start.
+    //
+    // Only the ramp is at 45, and only the ramp has to be: it is the only part
+    // that overhangs. The flat run underneath holds the deck just as far out
+    // with none of the height a right-triangular rib would demand.
     d.line(
         json!([
             ["{y0} + {back}", "{deck_z}"],
-            ["{y0} + {back} + {gusset_leg}", "{deck_z}"],
+            ["{y0} + {back} + {gusset_reach}", "{deck_z}"],
+            [
+                "{y0} + {back} + {gusset_reach} - {gusset_leg}",
+                "{deck_z} - {gusset_leg}"
+            ],
             ["{y0} + {back}", "{deck_z} - {gusset_leg}"]
         ]),
         true,

@@ -4,6 +4,65 @@ Versions are the plugin's, as `plugin.json` reports them. Installing a new one
 replaces the old: the content hash changes on every rebuild, so SolidCraft
 treats it as a different package.
 
+## 0.8.0 — 2026-12-01
+
+**The brace is a flat-bottomed web, not a giant triangle. This supersedes
+0.7.0, which got it wrong — do not use 0.7.0's brace.**
+
+### What 0.7.0 got wrong
+
+0.7.0 made the rib reach the middle of the last row, which was right, but kept
+it a **right triangle with its vertical leg on the plate**. That shape forces
+reach and drop to be equal, so the plate had to grow to carry it: a 4-deep
+braced shelf became 186 mm tall, and a 6×6 became **269.9 mm tall and 881 cm³**.
+That was accepted as "what a 45° brace costs" when the real answer is that the
+shape was wrong.
+
+### The shape
+
+Stuart drew the fix over a screenshot. The rib drops to the plate's bottom,
+runs **flat** out along the deck, then ramps up at 45° to meet the deck near
+the far end — a trapezoid:
+
+```
+   |\___________________
+   |                     \        <- 45° ramp, the only overhang
+   |______________________\
+   ^ plate            ^ reach
+```
+
+**Only the ramp has to be 45°, because only the ramp is an overhang.** The flat
+run underneath is not an overhang at all, so nothing about printing it is
+worse — and it holds the deck just as far out with none of the height.
+
+| | 0.7.0 | 0.8.0 |
+|---|---|---|
+| 1-deep braced, height | 59.9 | **54.65** |
+| 4-deep braced, height | 185.9 | **54.65** |
+| 6×6 braced, height | 269.9 | **54.65** |
+| 6×6 braced, volume | 881,522 mm³ | **199,416 mm³** |
+
+The reach still follows the grid — the middle of the last row, 25.25 one row
+deep and 151.25 four — and the plate is back to being exactly what was asked
+for. `back_below` no longer grows, so the `{gusset}*{gusset_reach}` arithmetic
+0.7.0 introduced is gone with it. **The finding behind it stands** and is still
+recorded in CLAUDE.md: a toggle is a number, and arithmetic over it is not a
+configuration rule.
+
+### In the dialog
+
+`gusset_leg` is now the rib's **depth**, which is also its ramp length — the
+two are equal at 45°. 0 still means auto: take the whole plate below the deck.
+The field is retitled **Rib depth**; how far the rib reaches is worked out from
+the grid and is not a dialog field.
+
+### Checked
+
+`volume.rs`, `sweep.py` and the kernel agree to 1e-9 on every case. 31 plugin
+cases, shelf sweep **27/27** with every braced case now the same height as its
+unbraced twin, `multi.py` green, 97 unit tests. The one that would have caught
+this had it existed is now there: *the brace must not make the shelf taller*.
+
 ## 0.7.0 — 2026-12-01
 
 **The brace now follows the grid.** It used to reach a flat 20 mm whatever the
