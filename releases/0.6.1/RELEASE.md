@@ -1,6 +1,7 @@
 # gridfinity 0.6.1
 
 **[⬇ gridfinity-0.6.1.zip](https://github.com/stuartforsyth/solidcraft-gridfinity/raw/main/releases/0.6.1/gridfinity-0.6.1.zip)**
+· `sha256 769d06c24d5d4c7182795a353b05a6bdbf9b97d4f84fb06070198b3c1af1b353`
 
 Released 2026-12-01 by Stuart Forsyth, MIT. Needs SolidCraft 0.51.1 or newer.
 
