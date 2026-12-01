@@ -2025,7 +2025,7 @@ mod tests {
                     gusset: true,
                     ..Shelf::default()
                 },
-                43_359.821_553_510_95,
+                48_072.221_553_510_96,
             ),
             (
                 "shelf-no-mount",
@@ -2052,7 +2052,7 @@ mod tests {
                     gusset: true,
                     ..Shelf::default()
                 },
-                63_521.807_712_294_22,
+                131_122.382_712_294_23,
             ),
         ];
 
@@ -2392,19 +2392,82 @@ mod tests {
     }
 
     #[test]
+    fn the_brace_reaches_the_middle_of_the_last_row() {
+        // Stuart's rule, 2026-12-01: one row deep, a short rib; four rows
+        // deep, a long one. The middle of the last row is where it stops.
+        for (grid_y, want) in [(1, 25.25), (2, 67.25), (3, 109.25), (4, 151.25)] {
+            let s = Shelf {
+                grid_y,
+                gusset: true,
+                ..Shelf::default()
+            };
+            let leg = s.gusset_leg_at();
+            assert!(
+                (leg - want).abs() < 1e-9,
+                "{grid_y} deep: rib reaches {leg}, wanted {want}"
+            );
+            // Always inside the deck it holds up, and always landing on plate.
+            assert!(leg < s.deck_set() + s.deck_y(), "{grid_y}: past the deck");
+            assert!(leg <= s.back_below_at(), "{grid_y}: nothing to land on");
+        }
+    }
+
+    #[test]
+    fn an_explicit_rib_is_taken_at_its_word() {
+        // Auto grows the plate to meet the rib; an explicit reach must not,
+        // or a rib too long for its plate would be silently accommodated
+        // instead of refused.
+        let s = Shelf {
+            grid_y: 4,
+            gusset: true,
+            gusset_leg: 30.0,
+            back_below: 40.0,
+            ..Shelf::default()
+        };
+        assert_eq!(s.gusset_leg_at(), 30.0);
+        assert_eq!(s.back_below_at(), 40.0, "an explicit plate must not grow");
+        assert!(s.validate().is_ok());
+    }
+
+    #[test]
     fn the_brace_adds_material_and_nothing_else_does() {
         // The defect this guards: a term simply absent from `volume()` makes
         // the reply wrong without making anything fail.
-        let plain = Shelf::default();
+        //
+        // Bracing now adds two things, not one: the ribs, and the plate they
+        // land on, since an automatic rib reaches the middle of the last row
+        // and a 45° rib cannot reach out further than the plate reaches down.
+        // Hold the plate equal to isolate the ribs.
         let braced = Shelf {
             gusset: true,
             ..Shelf::default()
         };
+        let plain = Shelf {
+            back_below: braced.back_below_at(),
+            ..Shelf::default()
+        };
+        assert_eq!(
+            plain.back_below_at(),
+            braced.back_below_at(),
+            "the two must differ only by the ribs"
+        );
         let added = braced.volume() - plain.volume();
         let ribs = plain.ribs() as f64;
+        let leg = braced.gusset_leg_at();
         assert!(
-            (added - ribs * plain.gusset_leg.powi(2) / 2.0 * plain.gusset_t).abs() < 1e-9,
+            (added - ribs * leg.powi(2) / 2.0 * braced.gusset_t).abs() < 1e-9,
             "the brace adds {added}"
+        );
+        // And the plate did grow: a 1-deep shelf's rib reaches 25.25, past the
+        // 20 the dialog asks for.
+        assert!(
+            (braced.back_below_at() - 25.25).abs() < 1e-9,
+            "the plate reaches {} below the deck",
+            braced.back_below_at()
+        );
+        assert!(
+            (leg - 25.25).abs() < 1e-9,
+            "the rib reaches {leg}, not the middle of the last row"
         );
         // Four ribs on a 3-wide deck: one per cell boundary, both ends
         // included.
@@ -2435,12 +2498,14 @@ mod tests {
             "gusset_leg",
         );
         // And one longer than the deck would stick out past its front edge.
+        // 50 against a 46.25 deck: 42 of cells and 4.25 of clip ledge, which
+        // the rib reaches across too.
         bad(
             Shelf {
                 gusset: true,
                 grid_y: 1,
-                gusset_leg: 45.0,
-                back_below: 50.0,
+                gusset_leg: 50.0,
+                back_below: 60.0,
                 ..Shelf::default()
             },
             "gusset_leg",

@@ -4,6 +4,63 @@ Versions are the plugin's, as `plugin.json` reports them. Installing a new one
 replaces the old: the content hash changes on every rebuild, so SolidCraft
 treats it as a different package.
 
+## 0.7.0 — 2026-12-01
+
+**The brace now follows the grid.** It used to reach a flat 20 mm whatever the
+shelf's depth, which is a brace on a 1-deep shelf and a decoration on a 4-deep
+one.
+
+### The rule: reach the middle of the last row
+
+Stuart's, and it is the right compromise. A rib stopping short of the last row
+leaves the part of the deck that bends most unheld; a rib running the full
+depth props the far edge, where there is least load.
+
+```
+gusset_reach = deck_set + (grid_y - 0.5) * pitch
+```
+
+| Depth | Rib reach | Plate below the deck | Shelf height |
+|---|---|---|---|
+| 1 | 25.25 | 25.25 | 59.9 |
+| 2 | 67.25 | 67.25 | 101.9 |
+| 3 | 109.25 | 109.25 | 143.9 |
+| 4 | 151.25 | 151.25 | 185.9 |
+
+**The plate grows with it, and that is not optional.** The rib is a 45°
+triangle — the angle that lets it print without support — so it reaches out
+exactly as far as it reaches down, and a rib hanging past the bottom of the
+plate has nothing to land on. A deep braced shelf is therefore a tall object.
+If that is not wanted, give `gusset_leg` an explicit length and the plate is
+left exactly as asked for.
+
+### A toggle is a number, and arithmetic over it is not a configuration rule
+
+`back_below` is emitted as `max(<yours>, {gusset}*{gusset_reach})`. `gusset`
+is 0 or 1, so this is an ordinary expression and **recomputes on
+`parameters.change`** — tick the brace on in the parameters table long after
+the dialog closed and the plate grows to carry it. No `config.rule` can do
+that (`drive_parameter` fires only on `config.activate`, which is why this
+project bans toggle-driven dimensions), and the ban was always about rules
+rather than arithmetic. `scripts/sweep.py` proves it: its braced cases toggle
+`gusset` on a design seeded **unbraced**, and the plate follows — 27/27.
+
+### What changed, in the dialog
+
+- **Rib reach now defaults to 0, meaning "work it out"** — the baseplate's
+  `fit_x` convention. 0 was never a legal reach, so it was free as a sentinel
+  and nothing that used to work stops working.
+- An explicit reach is still taken at its word, still refused if it overhangs
+  the plate or the deck, and still leaves the plate alone.
+
+### Checked
+
+`volume.rs`, `sweep.py` and the kernel agree to 1e-9 on every case. 31 plugin
+cases, shelf sweep **27/27** including the toggle-on-afterwards cases,
+`multi.py` green, 97 unit tests — three new: the reach at 1, 2, 3 and 4 deep;
+an explicit rib not growing its plate; and the brace adding ribs *and* the
+plate they land on rather than ribs alone.
+
 ## 0.6.1 — 2026-12-01
 
 **The first fix found by printing one.** A shelf was printed, a clip went into

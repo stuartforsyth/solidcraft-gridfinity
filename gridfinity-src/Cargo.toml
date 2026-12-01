@@ -1,6 +1,6 @@
 [package]
 name = "gridfinity"
-version = "0.6.1"
+version = "0.7.0"
 edition = "2021"
 description = "Gridfinity bins and baseplates for SolidCraft, as an editable parametric model"
 license = "MIT"

@@ -1,34 +1,26 @@
 # Handoff
 
-**Last worked: 2026-12-01.** Plugin **0.6.0** (`572f22f`), against SolidCraft
-**0.51.1**. The plugin makes **bins, baseplates, lids and Skådis wall
-shelves**, several of them in one design. Phase 6 is feature-complete: the
-shelf cuts its own clip seats, and **nothing in it is blocked any more**.
+**Last worked: 2026-12-01.** Plugin **0.7.0**, against a SolidCraft that is
+now **0.53.0**. The plugin makes **bins, baseplates, lids and Skådis wall
+shelves**, several of them in one design. Phase 6 is feature-complete, a shelf
+has been **printed and hung**, and the two things that print found are fixed.
 
-Two days, two releases: 0.5.0 built the shelf (deck, back plate, brace) and
-0.6.0 added the mount, measured off the reference Stuart supplied in
-`reference/t-clip/`. **Both are committed and pushed** — `origin/main` has
-them; an earlier version of this file said otherwise and was wrong.
+Four releases in three days: 0.5.0 built the shelf, 0.6.0 added the mount,
+0.6.1 fixed the clip interference the print exposed, and 0.7.0 made the brace
+follow the grid. All committed and pushed.
 
-**0.6.0 and 0.6.1 are downloadable.** `releases/0.6.0/` holds the zip, a checksum and
-release notes, committed to the repo, so a stranger can install the plugin
-without an account or a toolchain — `releases/README.md` is the landing page
-and the README leads with the download. `scripts/release.sh` cuts the next one.
-What is **not** done: no git tag and no GitHub release, so the manifest's new
-`updates: {github: …}` check has nothing to find yet. See *Shipping it* in
-CLAUDE.md.
+**0.6.0, 0.6.1 and 0.7.0 are downloadable.** Each `releases/<version>/` holds
+the zip, a checksum and release notes, committed to the repo, so a stranger
+can install the plugin without an account or a toolchain —
+`releases/README.md` is the landing page and the README leads with the
+download. `scripts/release.sh` cuts the next one. What is **not** done: no git
+tag and no GitHub release, so the manifest's `updates: {github: …}` check has
+nothing to find yet. See *Shipping it* in CLAUDE.md.
 
 **The host updated itself to 0.53.0 under us** (2026-12-01) and the
 0.51.1-pinned component is fine on it: `plugin check` clean, 31/31 cases,
 `multi.py` green. Do not re-bake the WIT — the old pin is the compatibility
 floor and it works on the newest host.
-
-**The source is one doc change ahead of the published 0.6.1.** The board's
-thickness moved from *stated* to *measured* (5.0, same number), so
-`shelf_mount_board_t`'s description in the parameters table changed and the
-built `.wasm` therefore differs from the zip in `releases/0.6.1/`. **No
-geometry changed and no reissue is needed** — 0.6.1 as published is correct for
-a 5 mm board. Roll it into the next release, whatever that turns out to be.
 
 History is in [CHANGELOG.md](CHANGELOG.md) — this file is only what to do next.
 
@@ -84,12 +76,17 @@ size with it. Everything else in the mount is measured off `reference/t-clip/`
 
 ### 3. One question about the brace, which is not blocking
 
-The shelf's brace is **off by default** and switched from the parameters
-table. The open question is whether it should instead default to *on* past some
-depth — three cells was the guess — which means `from_json` picking the default
-the way a drawer measurement picks a cell count. Nothing is blocked either way:
-say the word and it is a few lines. Stuart knows what he will actually hang on
-one.
+**Its size is settled** (0.7.0): a rib reaches the middle of the last row and
+the plate drops to meet it. What is still open is whether the brace should
+**default to on** past some depth — three cells was the guess — which means
+`from_json` picking the default the way a drawer measurement picks a cell
+count.
+
+It matters more than it did. A braced 4-deep shelf is now 186 mm tall with
+151 mm of plate below the deck, because a 45° rib reaching 151 out must reach
+151 down. That is the honest cost of bracing a 172 mm cantilever, but it is
+not a default to switch on without Stuart saying so. Say the word and it is a
+few lines.
 
 ---
 

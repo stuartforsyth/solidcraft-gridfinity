@@ -9,11 +9,11 @@ only adds what is specific to this project.
 
 ## Status
 
-Plugin **0.6.1**: bins, baseplates, lids and **Skådis wall shelves**, several
+Plugin **0.7.0**: bins, baseplates, lids and **Skådis wall shelves**, several
 of them in one design, downloadable from `releases/`. Phase 6 is
-feature-complete and **a shelf has been printed and hung** — which found one
-real interference and fixed it in 0.6.1 (`spec/MOUNTS.md`).
-[HANDOFF.md](HANDOFF.md) is the state.
+feature-complete and **a shelf has been printed and hung** — which found a
+clip interference (fixed in 0.6.1) and prompted the brace to follow the grid
+(0.7.0). [HANDOFF.md](HANDOFF.md) is the state.
 
 ## The one idea the project rests on
 
@@ -63,6 +63,17 @@ Where a design decision trades off, favour the several-objects-in-one-file case.
   suppressed opposite the other. Sharing the slab does not work either: the two
   leave the wall at different heights, so its offset and height would have to
   change with the style.
+- **A toggle IS a number, and arithmetic over it is not a configuration rule.**
+  The rule below bans a dimension *driven by* a toggle, because
+  `drive_parameter` never fires on `parameters.change`. It does **not** ban an
+  ordinary expression over the toggle's own parameter: `gusset` is emitted as
+  0 or 1, so `max({back_below}, {gusset}*{gusset_reach})` recomputes the
+  moment the brace is ticked, exactly as any other expression does. That is
+  how the shelf's plate grows to carry a brace switched on *after* the dialog
+  closed. Proven by `scripts/sweep.py`: the braced cases toggle `gusset` on a
+  design seeded unbraced and the plate follows, 27/27. Use it when a dimension
+  genuinely must follow an option; use suppression when geometry must appear
+  or vanish.
 - **`drive_parameter` is unusable here. Only `drive_suppression` works.** A
   `drive_parameter` rule does **not** fire on `parameters.change` — it fires only
   on `config.activate`. Since this project's whole premise is "the parameters

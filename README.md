@@ -7,9 +7,9 @@ lids and wall shelves, as a sandboxed WebAssembly plugin.
 ### **[⬇ Download the plugin](releases/) — one 100 KB file, every platform**
 
 No account, no build tools: grab
-[gridfinity-0.6.1.zip](https://github.com/stuartforsyth/solidcraft-gridfinity/raw/main/releases/0.6.1/gridfinity-0.6.1.zip)
+[gridfinity-0.7.0.zip](https://github.com/stuartforsyth/solidcraft-gridfinity/raw/main/releases/0.7.0/gridfinity-0.7.0.zip)
 and install it with **Preferences › Plugins › Install plugin…**. Needs
-SolidCraft 0.51.1 or newer. [Release notes](releases/0.6.1/RELEASE.md).
+SolidCraft 0.51.1 or newer. [Release notes](releases/0.7.0/RELEASE.md).
 
 **Status: four object families build.** The plugin builds, installs, and makes
 bins, baseplates, lids and shelves — parametric, and editable afterwards in the
@@ -82,7 +82,7 @@ parameters.
 | **Bins** | compartments, scoop, label shelf; base holes none / magnet / +screw / **+printable slit**; lip **none / stacking / thin** — all built. Still to come: blank, storage, parts and eco variants |
 | **Baseplates** | plain, magnet, screw-together, weighted, skeletonised; sized by grid count **or fitted to a drawer** |
 | **Lids** | flat top or a stacking socket another bin seats on — both built. The plug is the bin's own foot profile with a fit allowance, so it needs no dimension the spec did not already have |
-| **Shelves** | a deck that **is** the baseplate, a back plate, a brace of 45° ribs, and **IKEA Skådis T-clip seats** — one near each end, always a whole multiple of the board's hole pitch apart. Every seat dimension measured off the clip and the seat its author supplies |
+| **Shelves** | a deck that **is** the baseplate, a back plate, a brace of 45° ribs **reaching the middle of the last row**, and **IKEA Skådis T-clip seats** — one near each end, always a whole multiple of the board's hole pitch apart. Every seat dimension measured off the clip and the seat its author supplies |
 
 ## Layout
 

@@ -68,8 +68,41 @@ fn parameters(s: &Shelf, at: &Plan) -> Vec<Param> {
         p("y0", n(at.y0), MM, "Where this shelf sits along Y. The back plate's rear face, which is the face that goes against the wall.").fav(),
         p("back", n(s.back), MM,
           "Back plate thickness. MEASURED, indirectly: a Skadis T-clip seat is 5.400 deep (spec/MOUNTS.md), so a plate this thick can still take a seat when the mount phase adds one. Nothing in this object needs it, so thin it freely if you are not hanging the shelf on a pegboard.").fav(),
-        p("back_below", n(s.back_below), MM,
-          "How far the back plate reaches BELOW the deck's underside. This is what the brace ribs land on; with the brace off it can go to 0.").fav(),
+        // The clip's reach and the brace's are declared HERE, ahead of
+        // `back_below` and out of the mount group below, because a parameter's
+        // expression may only name ones already added and `back_below`,
+        // `deck_set` and `span_y` are all expressions over these. Tested the
+        // hard way: "unknown parameter `shelf_mount_proud`" from the host.
+        p("mount_clip_fwd", n(spec::mount::CLIP_FWD), MM,
+          "How far the clip reaches forward of its locking face, the face that bears on the back of the board. MEASURED: the clip spans Y -8.9 to +10.15 and its head's front face is at -4."),
+        p("mount_board_t", n(spec::mount::BOARD_T), MM,
+          "The pegboard's thickness. MEASURED at 5.0 on a Skadis, 2026-12-01. The plate's rear face lies on the board's FRONT face, so a thicker board swallows more of the clip and needs less of a deck ledge. Boards vary: measure yours if a seated clip does not sit where this predicts, and every shelf in the design follows.").fav(),
+        p("mount_gap", n(spec::mount::GAP), MM,
+          "Clearance left between a seated clip and the nearest bin. A CHOICE, not spec. A bin is 41.5 in a 42 cell, so 0.25 of it is already given by the bin's own inset; the rest is for a clip that has not pulled fully home.").fav(),
+        p("mount_proud", "{mount_clip_fwd} - {mount_board_t} - {back}", MM,
+          "DERIVED 3.75 on a 5.4 plate and a 5 mm board: how far a seated clip stands out of the plate's front face. This is what the deck's ledge is for. Do not edit — change mount_board_t or back."),
+        p("deck_set", "max(0, {mount_proud} + {mount_gap})", MM,
+          "DERIVED. The flat ledge between the back plate and the first cell. A seated clip stands proud of the plate and a bin pushed to the back would foul it — FOUND BY PRINTING ONE, 2026-12-01. The deck slab still starts at the plate's front face, so the join is unchanged; this much of it simply has no pocket in it. Applied whether or not the mount is on, because a dimension here cannot follow a toggle: set it to 0 by hand if the shelf is not going on a pegboard.").fav(),
+        p("gusset_reach", "{deck_set} + ({grid_y} - 0.5)*{pitch}", MM,
+          "DERIVED. Where the brace wants to reach: THE MIDDLE OF THE LAST ROW. A rib stopping short of the last row leaves the part of the deck that bends most unheld; one running the full depth props the far edge, where there is least load. 25.25 one row deep, 151.25 four rows deep. Do not edit — it follows grid_y."),
+        p("gusset", u32::from(s.gusset).to_string(), UNITLESS,
+          "0 off, 1 on. A row of 45 degree ribs under the deck, switched through configuration rules. A shelf is a cantilever: the deeper it is, the more the deck wants to droop, and past about three cells the honest answer is a brace rather than a thicker plate.").fav(),
+        // A braced shelf's plate reaches down at least as far as its brace
+        // reaches out, because a 45 degree rib cannot do otherwise. Only for an
+        // AUTO brace: an explicit reach is taken at its word, and one too long
+        // for the plate is refused rather than silently growing it.
+        p("back_below",
+          if s.gusset_leg == 0.0 {
+              // `{gusset}` is 0 or 1, so this is plain arithmetic over it and
+              // NOT a dimension driven by a toggle: it recomputes on
+              // `parameters.change` the way no `config.rule` would, so ticking
+              // the brace on afterwards grows the plate to carry it.
+              format!("max({}, {{gusset}}*{{gusset_reach}})", n(s.back_below))
+          } else {
+              n(s.back_below)
+          },
+          MM,
+          "How far the back plate reaches BELOW the deck's underside. This is what the brace ribs land on; with the brace off it can go to 0. A braced shelf with an automatic rib raises it to meet the rib, because a 45 degree rib cannot reach further out than the plate reaches down.").fav(),
         p("back_above", n(s.back_above), MM,
           "How far the back plate reaches ABOVE the deck. A choice, not spec: a clip seat is 20 square at 45 degrees, so 28.3 across its diagonal, and a plate this tall holds one clear of the deck.").fav(),
         p("deck_c1", n(spec::PLATE_C1), MM, "Deck pocket bottom chamfer, 45 deg. The baseplate's. Measured."),
@@ -90,30 +123,20 @@ fn parameters(s: &Shelf, at: &Plan) -> Vec<Param> {
           "DERIVED. Where the deck's underside sits up the back plate. Do not edit — move the deck with back_below."),
         p("deck_y", "{grid_y}*{pitch}", MM,
           "DERIVED. How deep the deck's CELLS are, 42n exactly, with no clearance: the clearance lives in the bin. Do not edit."),
-        // The clip's reach is declared HERE, out of the mount group below,
-        // because `deck_set` and `span_y` are expressions over it and a
-        // parameter may only name ones already added. Tested the hard way:
-        // "unknown parameter `shelf_mount_proud`" from the host.
-        p("mount_clip_fwd", n(spec::mount::CLIP_FWD), MM,
-          "How far the clip reaches forward of its locking face, the face that bears on the back of the board. MEASURED: the clip spans Y -8.9 to +10.15 and its head's front face is at -4."),
-        p("mount_board_t", n(spec::mount::BOARD_T), MM,
-          "The pegboard's thickness. MEASURED at 5.0 on a Skadis, 2026-12-01. The plate's rear face lies on the board's FRONT face, so a thicker board swallows more of the clip and needs less of a deck ledge. Boards vary: measure yours if a seated clip does not sit where this predicts, and every shelf in the design follows.").fav(),
-        p("mount_gap", n(spec::mount::GAP), MM,
-          "Clearance left between a seated clip and the nearest bin. A CHOICE, not spec. A bin is 41.5 in a 42 cell, so 0.25 of it is already given by the bin's own inset; the rest is for a clip that has not pulled fully home.").fav(),
-        p("mount_proud", "{mount_clip_fwd} - {mount_board_t} - {back}", MM,
-          "DERIVED 3.75 on a 5.4 plate and a 5 mm board: how far a seated clip stands out of the plate's front face. This is what the deck's ledge is for. Do not edit — change mount_board_t or back."),
-        p("deck_set", "max(0, {mount_proud} + {mount_gap})", MM,
-          "DERIVED. The flat ledge between the back plate and the first cell. A seated clip stands proud of the plate and a bin pushed to the back would foul it — FOUND BY PRINTING ONE, 2026-12-01. The deck slab still starts at the plate's front face, so the join is unchanged; this much of it simply has no pocket in it. Applied whether or not the mount is on, because a dimension here cannot follow a toggle: set it to 0 by hand if the shelf is not going on a pegboard.").fav(),
         p("back_h", "{back_below} + {deck_h} + {back_above}", MM,
           "DERIVED. The back plate's height, and the shelf's. Do not edit."),
         p("span_x", "{grid_x}*{pitch}", MM,
           "DERIVED. The footprint along X. The deck and the back plate are both exactly this wide. Placing the next object reads this. Do not edit."),
         p("span_y", "{back} + {deck_set} + {deck_y}", MM,
           "DERIVED. The footprint along Y: the plate, the clip ledge and the deck's cells, which sit behind one another rather than overlapping. Do not edit."),
-        p("gusset", u32::from(s.gusset).to_string(), UNITLESS,
-          "0 off, 1 on. A row of 45 degree ribs under the deck, switched through configuration rules. A shelf is a cantilever: the deeper it is, the more the deck wants to droop, and past about three cells the honest answer is a brace rather than a thicker plate.").fav(),
-        p("gusset_leg", n(s.gusset_leg), MM,
-          "How far each rib reaches, out along the deck and down the plate. The two are equal because the rib is a 45 degree triangle, which is what lets it print without support in the shelf's own orientation.").fav(),
+        p("gusset_leg",
+          if s.gusset_leg == 0.0 {
+              "min({back_below}, {gusset_reach})".to_string()
+          } else {
+              n(s.gusset_leg)
+          },
+          MM,
+          "How far each rib reaches, out along the deck and down the plate. The two are equal because the rib is a 45 degree triangle, which is what lets it print without support in the shelf's own orientation. Left at 0 in the dialog it reaches the MIDDLE OF THE LAST ROW and follows grid_y, clamped to the plate so it always has something to land on.").fav(),
         p("gusset_t", n(s.gusset_t), MM, "How thick each rib is."),
         p("gusset_n", "{grid_x} + 1", UNITLESS,
           "DERIVED. One rib per cell boundary, counting both ends: a wider deck gets more ribs rather than longer spans. Do not edit."),

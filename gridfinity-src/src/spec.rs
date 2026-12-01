@@ -118,7 +118,7 @@ pub mod default {
     /// A brace rib's reach, out along the deck and down the plate. Equal
     /// because the rib is a 45° triangle, which prints unsupported in the
     /// shelf's own orientation. `choice`.
-    pub const SHELF_GUSSET_LEG: f64 = 20.0;
+    pub const SHELF_GUSSET_LEG: f64 = 0.0;
     /// A brace rib's thickness. `choice`: two 1.2 mm walls.
     pub const SHELF_GUSSET_T: f64 = 2.4;
 

@@ -665,6 +665,11 @@ pub struct Shelf {
     pub gusset: bool,
     /// One rib's reach, out along the deck and down the plate. Equal, because
     /// the rib is a 45° triangle.
+    ///
+    /// **0 means auto**: reach the middle of the last row, which is where a
+    /// brace earns its keep — a 1-deep shelf gets a short rib and a 4-deep one
+    /// a long rib. 0 was never a legal reach, so it is free as a sentinel, the
+    /// way the baseplate's `fit_x` uses it.
     pub gusset_leg: f64,
     pub gusset_t: f64,
     /// Cut Skådis T-clip seats into the back plate.
@@ -742,6 +747,50 @@ impl Shelf {
         }
     }
 
+    /// Where the brace wants to reach: **the middle of the last row**.
+    ///
+    /// Stuart's rule, 2026-12-01. A rib that stops short of the last row
+    /// leaves the part of the deck that bends most unsupported, and a rib that
+    /// runs the full depth is holding up the far edge where there is least
+    /// load. The middle of the last row is the honest compromise, and it makes
+    /// the brace follow the grid: 25.25 one row deep, 151.25 four rows deep.
+    pub fn gusset_reach(&self) -> f64 {
+        self.deck_set() + (self.grid_y as f64 - 0.5) * spec::PITCH
+    }
+
+    /// Whether the rib's reach is being worked out rather than dictated.
+    fn gusset_auto(&self) -> bool {
+        self.gusset_leg == 0.0
+    }
+
+    /// How far the plate actually reaches below the deck.
+    ///
+    /// **A braced shelf's plate reaches down at least as far as its brace
+    /// reaches out**, because the rib is a 45° triangle and cannot do
+    /// otherwise — a rib hanging past the bottom of the plate has nothing to
+    /// land on. So an auto brace raises this to meet it.
+    ///
+    /// Only an *auto* brace does. Give an explicit `gusset_leg` and this is
+    /// left exactly as asked for, and a rib too long for it is refused rather
+    /// than silently growing the plate.
+    pub fn back_below_at(&self) -> f64 {
+        if self.gusset && self.gusset_auto() {
+            self.back_below.max(self.gusset_reach())
+        } else {
+            self.back_below
+        }
+    }
+
+    /// One rib's reach. Clamped to the plate, so it always has something to
+    /// land on.
+    pub fn gusset_leg_at(&self) -> f64 {
+        if self.gusset_auto() {
+            self.gusset_reach().min(self.back_below_at())
+        } else {
+            self.gusset_leg
+        }
+    }
+
     /// Outer size: the footprint across, the footprint out from the wall, and
     /// the total height.
     ///
@@ -753,7 +802,7 @@ impl Shelf {
         (
             self.grid_x as f64 * spec::PITCH,
             self.back + self.deck_set() + self.deck_y(),
-            self.back_below + spec::plate_h() + self.back_above,
+            self.back_below_at() + spec::plate_h() + self.back_above,
         )
     }
 
@@ -789,7 +838,7 @@ impl Shelf {
             - (self.grid_x * self.grid_y) as f64 * volume::pocket()
             + volume::shelf_back(span_x, self.back, height);
         if self.gusset {
-            v += volume::shelf_gusset(self.ribs() as f64, self.gusset_leg, self.gusset_t);
+            v += volume::shelf_gusset(self.ribs() as f64, self.gusset_leg_at(), self.gusset_t);
         }
         if self.mount {
             v -= self.seats() as f64 * volume::shelf_seat(self.back);
@@ -815,8 +864,11 @@ impl Shelf {
         if !(0.4..=20.0).contains(&self.gusset_t) {
             return Err(bad("gusset_t", "0.4 to 20 mm"));
         }
-        if self.gusset_leg <= 0.0 {
-            return Err(bad("gusset_leg", "more than 0 mm"));
+        if self.gusset_leg < 0.0 {
+            return Err(bad(
+                "gusset_leg",
+                "0 to reach the middle of the last row, or a length",
+            ));
         }
         // The ribs are spaced so the outer two are flush with the ends of the
         // deck, which leaves `(span_x - gusset_t)/grid_x` between them. Ribs
@@ -884,23 +936,27 @@ impl Shelf {
         // Both only bite when the brace is on: with it off the ribs are built
         // and immediately suppressed, and their size means nothing.
         if self.gusset {
-            if self.gusset_leg > self.back_below {
+            if self.gusset_leg_at() > self.back_below_at() {
                 return Err(bad(
                     "gusset_leg",
                     format!(
                         "a {} mm rib has nothing to land on: the back plate only reaches \
-                         {} mm below the deck. Raise back_below or shorten the rib",
-                        self.gusset_leg, self.back_below
+                         {} mm below the deck. Raise back_below, shorten the rib, or leave \
+                         it at 0 and it will reach the middle of the last row",
+                        self.gusset_leg_at(),
+                        self.back_below_at()
                     ),
                 ));
             }
-            if self.gusset_leg > self.deck_y() {
+            // Against the whole slab, ledge included: the rib starts at the
+            // plate's front face, which is where the ledge starts too.
+            let deck = self.deck_set() + self.deck_y();
+            if self.gusset_leg_at() > deck {
                 return Err(bad(
                     "gusset_leg",
                     format!(
-                        "a {} mm rib reaches past the front of a {} mm deck",
-                        self.gusset_leg,
-                        self.deck_y()
+                        "a {} mm rib reaches past the front of a {deck} mm deck",
+                        self.gusset_leg_at()
                     ),
                 ));
             }

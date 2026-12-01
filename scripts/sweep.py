@@ -120,7 +120,8 @@ def expected_baseplate(gx: int, gy: int) -> tuple[float, tuple[float, float, flo
 # sets grid and brace and leaves the rest alone, so they have to match.
 SHELF_BACK = 5.4
 SHELF_BELOW, SHELF_ABOVE = 20.0, 30.0
-SHELF_LEG, SHELF_RIB_T = 20.0, 2.4
+# 0 is the auto reach: the middle of the last row. See `gusset_reach` below.
+SHELF_LEG, SHELF_RIB_T = 0.0, 2.4
 
 # The Skadis clip seat, MEASURED off reference/t-clip/ (spec/MOUNTS.md). Two
 # cuts: a through-slot the clip's foot passes, and a conical recess it twists
@@ -176,6 +177,30 @@ def seats(span_x: float) -> tuple[int, float]:
     return (2 if steps >= 1 else 1), max(steps * HOLE_PITCH, HOLE_PITCH)
 
 
+def gusset_reach(gy: int) -> float:
+    """Where the brace wants to reach: the middle of the last row.
+
+    Stuart's rule, 2026-12-01. A rib stopping short of the last row leaves the
+    part of the deck that bends most unheld; one running the full depth props
+    the far edge, where there is least load. 25.25 one row deep, 151.25 four.
+    """
+    return deck_set(SHELF_BACK) + (gy - 0.5) * PITCH
+
+
+def brace(gy: int, gusset: int, leg: float, below: float) -> tuple[float, float]:
+    """The rib's reach and the plate's drop, as the plugin resolves them.
+
+    `leg` 0 means auto, and an auto brace raises the plate to meet the rib: a
+    45-degree rib cannot reach out further than the plate reaches down. An
+    explicit reach is taken at its word and the plate left alone.
+    """
+    if leg == 0.0:
+        reach = gusset_reach(gy)
+        drop = max(below, reach) if gusset else below
+        return min(reach, drop), drop
+    return leg, below
+
+
 def expected_shelf(gx: int, gy: int, gusset: int = 0, leg: float = SHELF_LEG,
                    below: float = SHELF_BELOW, mount: int = 1,
                    ) -> tuple[float, tuple[float, float, float]]:
@@ -187,6 +212,7 @@ def expected_shelf(gx: int, gy: int, gusset: int = 0, leg: float = SHELF_LEG,
     `gridfinity-src/src/lib.rs` is the same claim, stated there.
     """
     deck, (px, py, _) = expected_baseplate(gx, gy)
+    leg, below = brace(gy, gusset, leg, below)
     height = below + PLATE_H + SHELF_ABOVE
     # The ledge is a plain rectangular strip: expected_baseplate subtracts the
     # same four-corner term whatever the slab's depth, so it cancels here.
@@ -400,13 +426,17 @@ def sweep_shelf(a, m: int) -> int:
                      f"{'' if leg == SHELF_LEG and below == SHELF_BELOW else f' rib {leg:g}/{below:g}'}")
             want_v, (sx, sy, sz) = expected_shelf(gx, gy, gusset, leg, below, mount)
             t0 = time.monotonic()
-            got = measure(a.cli, a.design,
-                          {f"{a.prefix}grid_x": gx, f"{a.prefix}grid_y": gy,
-                           f"{a.prefix}gusset": gusset,
-                           f"{a.prefix}gusset_leg": leg,
-                           f"{a.prefix}back_below": below,
-                           f"{a.prefix}mount": mount},
-                          workdir, a.timeout)
+            params = {f"{a.prefix}grid_x": gx, f"{a.prefix}grid_y": gy,
+                      f"{a.prefix}gusset": gusset,
+                      f"{a.prefix}mount": mount}
+            # An auto rib is an EXPRESSION in the design, so leave it alone:
+            # setting gusset_leg to 0 here would mean a rib of no length, not
+            # "reach the middle of the last row". back_below goes with it,
+            # because the auto expression is what grows the plate to meet it.
+            if leg != 0.0:
+                params[f"{a.prefix}gusset_leg"] = leg
+                params[f"{a.prefix}back_below"] = below
+            got = measure(a.cli, a.design, params, workdir, a.timeout)
             secs = time.monotonic() - t0
             if "error" in got:
                 print(f"FAIL {label:<30} {secs:6.1f}s  {got['error'][0]}")
